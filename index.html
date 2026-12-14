@@ -99,7 +99,7 @@ footer b{font-family:Cinzel,serif;color:var(--gold2)}
 <div id="g-slots" style="margin-top:8px;font-size:14px"></div>
 <details style="margin-top:6px"><summary style="color:#10223a">Advanced</summary><label style="margin-top:6px">Tracker address<input id="g-url" placeholder="https://…workers.dev"></label></details>
 </div>
-<button id="tour" style="margin-top:10px;background:#ff7a1a;color:#10223a">Take the tour</button> <button id="grpBtn" style="margin-top:10px;background:#10223a">Group sync: off</button> <button id="alertBtn" style="margin-top:10px;background:#10223a">Turn on alerts</button>
+<button id="tour" style="margin-top:10px;background:var(--gold);color:#1d1606">Take the tour</button> <button id="grpBtn" style="margin-top:10px;background:#10223a">Group sync: off</button> <button id="alertBtn" style="margin-top:10px;background:#10223a">Turn on alerts</button>
 </div></header>
 
 <style>
@@ -168,7 +168,7 @@ details summary{cursor:pointer;font-weight:600;font-size:14px;min-height:32px;di
 </div>
 <p class="warn" id="mcheck" hidden></p>
 <div class="row" style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
-<button id="lock" style="background:#ff7a1a;color:#10223a">Add all to Morning checklist</button><button class="alt" id="refresh">Refresh prices</button><button class="alt" id="clearx">Show hidden items</button>
+<button id="lock" style="background:var(--gold);color:#1d1606">Add all to Morning checklist</button><button class="alt" id="refresh">Refresh prices</button><button class="alt" id="clearx">Show hidden items</button>
 </div>
 <div id="tstrip" class="chips" style="margin-top:12px"></div>
 <p class="warn" id="bignote" hidden>Big-ticket puts most of the budget into 1–2 expensive items. Few of these trade each night, so offers often take longer than one night to fill, and one price drop hits harder. Risk setting does not apply here. Check the live price chart before buying. Note: on very expensive items the 2% tax (up to 5M) often eats most of the spread, so margins here are thin.</p>
@@ -317,7 +317,7 @@ async function load(){
 
 const pc=x=>x==null?'–':(x>0?'+':'')+(x*100).toFixed(1)+'%';
 const hline=h=>'<div class="kv sm"><span>7-day / 30-day trend</span><span class="'+(h[0]<0?'dn':'up')+'">'+pc(h[0])+' / '+pc(h[1])+'</span><span>Year low – high</span><span>'+fmt(h[3])+' – '+fmt(h[4])+'</span>'+(h[7]!=null?'<span>Overnight track record</span><span>'+Math.round(h[7]*100)+'% of '+h[8]+' nights won</span>':'')+'</div>';
-const ROW=(i,extra)=>'<tr><td><img src="'+IMG(i.ic)+'" alt="" width="24" height="24" style="vertical-align:middle;object-fit:contain"> <a href="#" data-lkgo="'+i.id+'">'+esc(i.n)+'</a>'+(BP().has(i.id)?' <span class="tag H" style="background:#ff7a1a;color:#10223a">Brett\'s pick</span>':'')+(extra||'')+'</td><td>'+i.b.toLocaleString()+'</td><td>'+i.s.toLocaleString()+'</td><td>'+fmt(i.m)+' ('+(i.r*100).toFixed(1)+'%)</td><td>'+(i.q0?i.q0.toLocaleString():'–')+'</td><td>'+(i.q0?'+'+fmt(i.tot):'–')+'</td><td>'+{H:'High',M:'Medium',L:'Low'}[i.c]+'</td><td>'+(i.q0?'+'+fmt(i.xp):'Over budget')+'</td></tr>';
+const ROW=(i,extra)=>'<tr><td><img src="'+IMG(i.ic)+'" alt="" width="24" height="24" style="vertical-align:middle;object-fit:contain"> <a href="#" data-lkgo="'+i.id+'">'+esc(i.n)+'</a>'+(BP().has(i.id)?' <span class="tag H" style="background:var(--gold);color:#1d1606">Brett\'s pick</span>':'')+(extra||'')+'</td><td>'+i.b.toLocaleString()+'</td><td>'+i.s.toLocaleString()+'</td><td>'+fmt(i.m)+' ('+(i.r*100).toFixed(1)+'%)</td><td>'+(i.q0?i.q0.toLocaleString():'–')+'</td><td>'+(i.q0?'+'+fmt(i.tot):'–')+'</td><td>'+{H:'High',M:'Medium',L:'Low'}[i.c]+'</td><td>'+(i.q0?'+'+fmt(i.xp):'Over budget')+'</td></tr>';
 const DN={H:'M',M:'L',L:'L'};
 function build(){
   const bank=parse($('bank').value),f2p=$('mem').value==='f',hrs=+$('hrs').value,R=RISK[$('risk').value],big=$('strat').value==='big',max=f2p?3:8;
@@ -366,7 +366,7 @@ function build(){
 
 const IMG=ic=>ic?'https://oldschool.runescape.wiki/images/'+encodeURIComponent(ic.replace(/ /g,'_')):'';
 const WIKI=n=>'https://oldschool.runescape.wiki/w/'+encodeURIComponent(n.replace(/ /g,'_'));
-const card=p=>{const placed=!!done[p.id];return '<div class="card'+(placed?' done':'')+'"><div class="hd"><img src="'+IMG(p.ic)+'" alt="" loading="lazy"><div><h3><a href="'+WIKI(p.n)+'" target="_blank" rel="noopener">'+esc(p.n)+'</a></h3><span class="tag '+p.c+'">'+{H:'High',M:'Medium',L:'Low'}[p.c]+' confidence</span>'+(BP().has(p.id)?' <span class="tag H" style="background:#ff7a1a;color:#10223a">Brett\'s pick</span>':'')+'</div></div>'+
+const card=p=>{const placed=!!done[p.id];return '<div class="card'+(placed?' done':'')+'"><div class="hd"><img src="'+IMG(p.ic)+'" alt="" loading="lazy"><div><h3><a href="'+WIKI(p.n)+'" target="_blank" rel="noopener">'+esc(p.n)+'</a></h3><span class="tag '+p.c+'">'+{H:'High',M:'Medium',L:'Low'}[p.c]+' confidence</span>'+(BP().has(p.id)?' <span class="tag H" style="background:var(--gold);color:#1d1606">Brett\'s pick</span>':'')+'</div></div>'+
  '<p class="act">Buy <b>'+p.q.toLocaleString()+'</b> at <b>'+p.b.toLocaleString()+'</b> gp<br>Sell tomorrow at <b>'+p.s.toLocaleString()+'</b> gp</p>'+
  '<div class="kv"><span>Cost</span><span>'+fmt(p.cost)+'</span><span>Margin each (after tax)</span><span>'+p.m.toLocaleString()+' gp ('+(p.r*100).toFixed(1)+'%)</span><span>Total if all '+p.q.toLocaleString()+' sell</span><span>+'+fmt(p.pro)+'</span><span>Likely profit</span><span class="big">+'+fmt(p.exp)+'</span></div>'+
  '<div class="row"><button class="alt" data-cp="'+p.b+'">Copy buy price</button><button data-placed="'+p.id+'"'+(placed?'':' class="alt"')+'>'+(placed?'✓ Offer placed':'I placed this offer')+'</button></div>'+
