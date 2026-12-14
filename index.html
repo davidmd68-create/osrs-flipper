@@ -85,6 +85,7 @@ details summary{cursor:pointer;font-weight:600;font-size:14px;min-height:32px;di
 <button role="tab" id="t-morn" aria-selected="false">Morning checklist</button>
 <button role="tab" id="t-day" aria-selected="false">Market today</button>
 <button role="tab" id="t-mkt" aria-selected="false">All live flips</button>
+<button role="tab" id="t-hist" aria-selected="false">Profit history</button>
 <button role="tab" id="t-help" aria-selected="false">How it works</button>
 </div>
 
@@ -99,6 +100,7 @@ details summary{cursor:pointer;font-weight:600;font-size:14px;min-height:32px;di
 <div class="row" style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
 <button id="lock" style="background:#ff7a1a;color:#10223a">Lock in tonight's plan</button><button id="copy">Copy plan</button><button class="alt" id="refresh">Refresh prices</button><button class="alt" id="clearx">Show hidden items</button>
 </div>
+<p class="warn" id="lockedb" hidden></p>
 <div class="plan" id="plan"></div>
 <h2>More picks</h2>
 <p style="color:var(--mut);font-size:14px;margin-top:0">Next best items at your budget per item. Tap Skip item on any card above and the next one here moves into the plan.</p>
@@ -115,6 +117,8 @@ details summary{cursor:pointer;font-weight:600;font-size:14px;min-height:32px;di
 <li>Each card tells you what to do: <b>Raise</b> (price went up, sell higher), <b>Sell at target</b>, <b>Sell at live</b> (falling, take the smaller profit), <b>Hold</b> (below target but steady or rising), or <b>Review</b> (price dropped under what you paid). Tap Copy sell price and list it.</li>
 <li>Re-run tonight's plan in the evening with your new total.</li>
 </ol>
+<div class="row" style="display:flex;gap:8px;flex-wrap:wrap;margin:12px 0"><button class="alt" id="pc-copy">Copy plan code (to share)</button><button class="alt" id="pc-load">Load a plan code</button></div>
+<div id="pc-box" hidden style="margin-bottom:12px"><label>Paste the plan code your partner sent<textarea id="pc-in" rows="3" style="font:14px monospace;padding:8px;border-radius:9px"></textarea></label><button id="pc-go" style="margin-top:8px">Load plan</button> <span id="pc-msg"></span></div>
 <div class="plan" id="morn"></div>
 </section>
 
@@ -139,6 +143,14 @@ th:first-child,td:first-child{text-align:left}td a{color:inherit;font-weight:600
 </style>
 <label style="margin-top:16px;max-width:320px">Search<input id="q" placeholder="Item name"></label>
 <div class="scroll"><table><thead><tr><th data-k="n">Item</th><th data-k="b">Buy offer</th><th data-k="s">Sell target</th><th data-k="m">Margin</th><th data-k="r">ROI</th><th data-k="l">Limit</th><th data-k="v">24h vol</th><th data-k="c">Confidence</th></tr></thead><tbody id="tb"></tbody></table></div>
+</section>
+
+<section id="v-hist" hidden>
+<h2>Profit history</h2>
+<div class="sum"><div><span>Total profit</span><b id="h-tot" class="p">0</b></div><div><span>Trades sold</span><b id="h-n">0</b></div><div><span>Win rate</span><b id="h-w">–</b></div><div><span>Best trade</span><b id="h-best">–</b></div></div>
+<div class="scroll" style="margin-top:14px"><table class="bk"><thead><tr><th>Date</th><th>Item</th><th>Qty</th><th>Bought</th><th>Sold</th><th>Profit</th><th></th></tr></thead><tbody id="h-tb"></tbody></table></div>
+<div class="row" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="alt" id="h-copy">Copy history (for a spreadsheet)</button></div>
+<p style="color:var(--mut);font-size:13px">Tap Mark as sold on a Morning checklist card to log a trade here. Profit is after the 2% GE tax. History is saved on this device.</p>
 </section>
 
 <section id="v-help" hidden style="max-width:72ch">
@@ -185,7 +197,7 @@ async function load(){
       const stab=Math.max(dh,dl),c=vol>=5000&&stab<.03?'H':vol>=500&&stab<.06?'M':'L';
       items.push({st:stab,id:m.id,n:m.name,mem:m.members,b,s,m:mg,r:mg/b,l:m.limit||0,v:vol,lv,hv,c,live:l.high,ic:m.icon,ex:m.examine,ha:m.highalch||0,lo:v.avgLowPrice,hi:v.avgHighPrice});}
     market(lat).catch(()=>{});
-    $('st').textContent='Live prices updated '+new Date().toLocaleTimeString()+' · '+items.length+' items with a margin · refreshes every 2 min';
+    lastOk=Date.now();$('st').textContent='Live prices updated '+new Date().toLocaleTimeString()+' · '+items.length+' items with a margin · refreshes every 2 min';
     build();
   }catch(e){$('st').textContent='Could not reach the OSRS Wiki price API. Check your connection; retrying in 2 minutes.'}
 }
@@ -220,10 +232,10 @@ const card=p=>'<div class="card'+(done[p.id]?' done':'')+'"><div class="hd"><img
  '<div class="kv sm"><span>24h price range</span><span>'+fmt(p.lo)+' – '+fmt(p.hi)+'</span><span>24h trades</span><span>'+fmt(p.v)+'</span><span>Buy limit (4h)</span><span>'+(p.l?p.l.toLocaleString():'?')+'</span><span>High alch</span><span>'+p.ha.toLocaleString()+' gp</span></div>'+
  '<details data-st="'+esc(p.n)+'"><summary>Item stats</summary><div class="stats">Loading…</div></details>'+
  '<div class="kv"><span>Buy offer tonight</span><span>'+p.b.toLocaleString()+' gp</span><span>Quantity</span><span>'+p.q.toLocaleString()+'</span><span>Cost</span><span>'+fmt(p.cost)+'</span><span>Sell target tomorrow</span><span>'+p.s.toLocaleString()+' gp</span><span>Margin after tax</span><span>'+p.m.toLocaleString()+' gp ('+(p.r*100).toFixed(1)+'%)</span><span>Best-case profit</span><span>+'+fmt(p.pro)+'</span><span>Likely profit</span><span class="big">+'+fmt(p.exp)+'</span></div><p class="ex" style="font-style:normal;font-size:13px">'+esc(p.why)+'</p>'+
- '<div class="row"><button class="alt" data-cp="'+p.b+'">Copy buy price</button><button class="alt" data-hide="'+p.id+'">Skip item</button></div>'+
+ '<div class="row"><button class="alt" data-cp="'+p.b+'">Copy buy price</button><button class="alt" data-hide="'+p.id+'">Skip item</button></div><a href="https://prices.runescape.wiki/osrs/item/'+p.id+'" target="_blank" rel="noopener" style="font-size:13px;color:var(--mut)">Live price chart ↗</a>'+
  '<label class="chk"><input type="checkbox" data-done="'+p.id+'"'+(done[p.id]?' checked':'')+'> Offer placed</label></div>';
 
-function lockPlan(){const lp={t:Date.now(),p:plan.map(p=>({id:p.id,n:p.n,ic:p.ic,b:p.b,s:p.s,q:p.q,fq:p.q,fb:p.b}))};S.set('lastPlan',lp);morning();return lp}
+function lockPlan(){setTimeout(banner,0);const lp={t:Date.now(),p:plan.map(p=>({id:p.id,n:p.n,ic:p.ic,b:p.b,s:p.s,q:p.q,fq:p.q,fb:p.b}))};S.set('lastPlan',lp);morning();return lp}
 function advise(p){const l=LAT[p.id],d=D24[p.id],h=H1[p.id];if(!l||!l.high)return{t:'No live price',c:'M',px:p.s,why:'No recent trades. Check the GE window.'};
   const live=l.high,net=x=>x-tax(x),buy=p.fb,tgt=p.s,up=h&&d&&h.avgHighPrice&&d.avgHighPrice?h.avgHighPrice/d.avgHighPrice-1:0;
   if(live>=tgt*1.02)return{t:'Raise: sell higher',c:'H',px:live,why:'Live price '+live.toLocaleString()+' is above your target. List at the live price for extra profit.'};
@@ -236,7 +248,7 @@ function morning(){const lp=S.get('lastPlan',null);if(!lp||!lp.p.length){$('morn
   $('morn').innerHTML=lp.p.map((p,k)=>{const a=advise(p),pr=Math.round((a.px-tax(a.px)-p.fb)*p.fq);
    return '<div class="card"><div class="hd"><img src="'+IMG(p.ic)+'" alt=""><div><h3>'+esc(p.n)+'</h3><span class="tag '+a.c+'">'+a.t+'</span></div></div>'+
    '<div class="kv"><span>Bought at</span><span><input data-mb="'+k+'" value="'+p.fb+'" inputmode="numeric" style="width:110px;min-height:36px;padding:4px 8px"></span><span>Quantity filled</span><span><input data-mq="'+k+'" value="'+p.fq+'" inputmode="numeric" style="width:110px;min-height:36px;padding:4px 8px"></span><span>Planned target</span><span>'+p.s.toLocaleString()+'</span><span>Live sell price</span><span>'+(LAT[p.id]&&LAT[p.id].high?LAT[p.id].high.toLocaleString():'–')+'</span><span>Sell at</span><span class="big">'+a.px.toLocaleString()+'</span><span>Profit at that price</span><span class="'+(pr>=0?'up':'dn')+'">'+(pr>=0?'+':'')+fmt(pr)+'</span></div>'+
-   '<p class="ex" style="font-style:normal">'+esc(a.why)+'</p><div class="row"><button class="alt" data-cp="'+a.px+'">Copy sell price</button></div></div>'}).join('')+
+   '<p class="ex" style="font-style:normal">'+esc(a.why)+'</p><div class="row"><button class="alt" data-cp="'+a.px+'">Copy sell price</button><button data-sold="'+k+'">'+(p.sold?'Sold ✓':'Mark as sold')+'</button></div><label class="chk" style="font-size:13px">Sold at <input data-sp="'+k+'" value="'+(p.sp||a.px)+'" inputmode="numeric" style="width:110px;min-height:36px;padding:4px 8px"></label></div>'}).join('')+
    '<p style="grid-column:1/-1;color:var(--mut);font-size:13px">Plan locked '+new Date(lp.t).toLocaleString()+'. Advice updates every 2 minutes with live prices. Fix the bought price and quantity if your offers filled differently.</p>'}
 document.addEventListener('change',e=>{const t=e.target,k=t.dataset.mb??t.dataset.mq;if(k===undefined)return;const lp=S.get('lastPlan',null);if(!lp)return;const v=parse(t.value);if(!v&&v!==0)return;if(t.dataset.mb!==undefined)lp.p[k].fb=v;else lp.p[k].fq=v;S.set('lastPlan',lp);morning()});
 function mkt(){const q=$('q').value.toLowerCase(),f2p=$('mem').value==='f';
@@ -284,7 +296,23 @@ $('copy').onclick=async()=>{lockPlan();const txt='Overnight GE plan ('+new Date(
   try{await navigator.clipboard.writeText(txt);$('copy').textContent='Copied!'}catch{$('copy').textContent='Copy blocked'}setTimeout(()=>$('copy').textContent='Copy plan',1500)};
 $('refresh').onclick=load;$('lock').onclick=()=>{lockPlan();$('lock').textContent='Locked! See Morning checklist';setTimeout(()=>$('lock').textContent='Lock in tonight\'s plan',2500)};$('clearx').onclick=()=>{hidden.clear();S.set('hidden',[]);build()};
 ['bank','mem','hrs','risk','slots'].forEach(id=>$(id).addEventListener('input',()=>{save();build()}));$('q').addEventListener('input',mkt);
-const views=['plan','morn','day','mkt','help'];views.forEach(v=>$('t-'+v).onclick=()=>{views.forEach(x=>{$('v-'+x).hidden=x!==v;$('t-'+x).setAttribute('aria-selected',x===v)})});
+const views=['plan','morn','day','mkt','hist','help'];views.forEach(v=>$('t-'+v).onclick=()=>{views.forEach(x=>{$('v-'+x).hidden=x!==v;$('t-'+x).setAttribute('aria-selected',x===v)})});
+let lastOk=Date.now();
+const HS={get:()=>S.get('hist',[]),set:h=>S.set('hist',h)};
+function hist(){const h=HS.get(),tot=h.reduce((a,x)=>a+x.p,0),w=h.filter(x=>x.p>0).length,b=h.reduce((m,x)=>x.p>(m?m.p:-Infinity)?x:m,null);
+ $('h-tot').textContent=(tot>=0?'+':'')+fmt(tot);$('h-n').textContent=h.length;$('h-w').textContent=h.length?Math.round(w/h.length*100)+'%':'–';$('h-best').textContent=b?'+'+fmt(b.p):'–';
+ $('h-tb').innerHTML=h.length?h.slice().reverse().map((x,j)=>'<tr><td>'+new Date(x.t).toLocaleDateString()+'</td><td>'+esc(x.n)+'</td><td>'+x.q.toLocaleString()+'</td><td>'+x.b.toLocaleString()+'</td><td>'+x.s.toLocaleString()+'</td><td class="'+(x.p>=0?'up':'dn')+'">'+(x.p>=0?'+':'')+fmt(x.p)+'</td><td><button class="alt" data-hdel="'+(h.length-1-j)+'" style="min-height:32px;padding:2px 10px;font-size:13px">Remove</button></td></tr>').join(''):'<tr><td colspan="7">No trades logged yet.</td></tr>'}
+function banner(){const lp=S.get('lastPlan',null),b=$('lockedb');if(!lp||!lp.p.length){b.hidden=true;return}b.hidden=false;b.textContent='You have a locked plan from '+new Date(lp.t).toLocaleString()+' ('+lp.p.length+' items). Open Morning checklist to sell. Locking a new plan replaces it.'}
+const enc=o=>btoa(unescape(encodeURIComponent(JSON.stringify(o)))),dec=t=>JSON.parse(decodeURIComponent(escape(atob(t.trim()))));
+$('pc-copy').onclick=async()=>{const lp=S.get('lastPlan',null);if(!lp){$('pc-copy').textContent='Lock a plan first';return}const code='OFL1:'+enc(lp);try{await navigator.clipboard.writeText(code);$('pc-copy').textContent='Code copied: send it to your partner'}catch{$('pc-box').hidden=false;$('pc-in').value=code;$('pc-msg').textContent='Copy the code above'}setTimeout(()=>$('pc-copy').textContent='Copy plan code (to share)',3000)};
+$('pc-load').onclick=()=>{$('pc-box').hidden=!$('pc-box').hidden};
+$('pc-go').onclick=()=>{try{const t=$('pc-in').value.trim().replace(/^OFL1:/,''),lp=dec(t);if(!lp.p||!lp.p.length)throw 0;S.set('lastPlan',lp);$('pc-msg').textContent='Loaded '+lp.p.length+' items.';morning();banner()}catch{$('pc-msg').textContent='That code did not work. Copy it again in full.'}};
+$('h-copy').onclick=async()=>{const h=HS.get(),txt='Date\tItem\tQty\tBought\tSold\tProfit\n'+h.map(x=>[new Date(x.t).toLocaleDateString(),x.n,x.q,x.b,x.s,x.p].join('\t')).join('\n');try{await navigator.clipboard.writeText(txt);$('h-copy').textContent='Copied: paste into Sheets or Excel'}catch{$('h-copy').textContent='Copy blocked'}setTimeout(()=>$('h-copy').textContent='Copy history (for a spreadsheet)',2500)};
+document.addEventListener('click',e=>{const t=e.target;
+ if(t.dataset.sold!==undefined){const lp=S.get('lastPlan',null),k=+t.dataset.sold,p=lp&&lp.p[k];if(!p||p.sold)return;const sp=parse(document.querySelector('[data-sp="'+k+'"]').value)||0;if(!sp)return;
+  p.sold=1;p.sp=sp;S.set('lastPlan',lp);const h=HS.get();h.push({t:Date.now(),id:p.id,n:p.n,q:p.fq,b:p.fb,s:sp,p:Math.round((sp-tax(sp)-p.fb)*p.fq)});HS.set(h);morning();hist()}
+ if(t.dataset.hdel!==undefined){const h=HS.get();h.splice(+t.dataset.hdel,1);HS.set(h);hist()}});
+setInterval(()=>{if(Date.now()-lastOk>6*60000)$('st').textContent='Warning: prices have not updated for '+Math.round((Date.now()-lastOk)/60000)+' minutes. Tap Refresh prices before trading.'},60000);
 const TOUR=[
 ['#bank','1. Set your budget','Type how much gold to invest, like 10m or 250m, or tap a quick button. Only put in what you can leave on the GE overnight.','plan'],
 ['#mem','2. Members or F2P','Members get 8 GE slots, F2P gets 3. The plan never uses more slots than you have, and F2P only shows F2P items.','plan'],
@@ -297,7 +325,8 @@ const TOUR=[
 ['#t-morn','9. In the morning','Collect what filled and cancel unfilled offers. Fix the quantity if an offer part-filled. Each card says Raise, Sell at target, Sell at live, Hold or Review, with the exact price to list at.','morn'],
 ['#t-day','10. Market today','Yesterday\'s market: gold traded, risers, fallers, most traded and high-alch profits.','day'],
 ['#t-mkt','11. All live flips','Every item with a margin right now, sortable and searchable.','mkt'],
-['#lock','Lock in your plan','After placing your offers, tap this. The plan, with your sell targets, is saved on this device for the morning. Copy plan also saves it and copies a text version you can paste into Discord or Notes.','plan'],
+['#lock','Lock in your plan','After placing your offers, tap this. The plan, with your sell targets, is saved on this device for the morning. Copy plan also saves it and copies a text version. To share with your partner, use Copy plan code on the Morning checklist: they paste it in with Load a plan code.','plan'],
+['#t-hist','Profit history','In the morning, tap Mark as sold on each card. The trade is logged here with your profit after tax, so you can see how the strategy is doing over time.','hist'],
 ['.warn','Before a real trade','Check each price in the GE window before you place the offer. If it is far from the buy price shown, skip the item. That\'s it. Good luck!','plan']];
 let ti=0;const showView=v=>$('t-'+v).click();
 function tour(i){document.querySelectorAll('.hl').forEach(e=>e.classList.remove('hl'));if(i<0||i>=TOUR.length){$('tv').hidden=true;S.set('toured',1);return}
@@ -305,6 +334,6 @@ function tour(i){document.querySelectorAll('.hl').forEach(e=>e.classList.remove(
  $('tv-h').textContent=h;$('tv-p').textContent=p;$('tv-n').textContent=(i+1)+' of '+TOUR.length;$('tv-b').disabled=i===0;$('tv-f').textContent=i===TOUR.length-1?'Done':'Next';$('tv').hidden=false}
 $('tour').onclick=()=>tour(0);$('tv-f').onclick=()=>tour(ti+1);$('tv-b').onclick=()=>tour(ti-1);$('tv-x').onclick=()=>tour(-1);
 document.addEventListener('keydown',e=>{if($('tv').hidden)return;if(e.key==='Escape')tour(-1);if(e.key==='ArrowRight')tour(ti+1);if(e.key==='ArrowLeft')tour(ti-1)});
-load().then(()=>{if(!S.get('toured',0))tour(0)});setInterval(load,120000);
+hist();banner();load().then(()=>{if(!S.get('toured',0))tour(0)});setInterval(load,120000);
 }
 </script></body></html>
