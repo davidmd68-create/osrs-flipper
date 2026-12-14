@@ -101,7 +101,7 @@ details summary{cursor:pointer;font-weight:600;font-size:14px;min-height:32px;di
 <div class="row" style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
 <button id="lock" style="background:#ff7a1a;color:#10223a">Lock in tonight's plan</button><button id="copy">Copy plan</button><button class="alt" id="refresh">Refresh prices</button><button class="alt" id="clearx">Show hidden items</button>
 </div>
-<p class="warn" id="bignote" hidden>Big-ticket puts most of the budget into 1–2 expensive items. Few of these trade each night, so offers often take longer than one night to fill, and one price drop hits harder. Risk setting does not apply here. Check the live price chart before buying.</p>
+<p class="warn" id="bignote" hidden>Big-ticket puts most of the budget into 1–2 expensive items. Few of these trade each night, so offers often take longer than one night to fill, and one price drop hits harder. Risk setting does not apply here. Check the live price chart before buying. Note: on very expensive items the 2% tax (up to 5M) often eats most of the spread, so margins here are thin.</p>
 <p class="warn" id="lockedb" hidden></p>
 <div class="plan" id="plan"></div>
 <h2>More picks</h2>
@@ -213,7 +213,7 @@ function build(){
   const cand=[];
   for(const i of items){
     if(hidden.has(i.id)||NOFLIP.has(i.id)||(f2p&&i.mem))continue;
-    if(big){if(i.b<minB||i.v<10||i.r<.004||i.r>.2)continue}
+    if(big){if(i.b<minB||i.v<10||i.r<.001||i.r>.2)continue}
     else if(i.v<R.minVol||i.r<R.minR||i.r>R.maxR)continue;
     const raw=Math.min(i.lv,i.hv)*hrs/24;if(!big&&raw<1)continue;const win=Math.max(.5,raw);
     const cap=Math.min(i.l||Infinity,Math.max(big?1:0,Math.floor(win*(big?.3:R.share))));
