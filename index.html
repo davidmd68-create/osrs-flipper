@@ -35,6 +35,7 @@ button.alt{background:transparent;color:inherit;border:1px solid var(--line)}
 </div>
 <div class="chips" aria-label="Quick budgets"></div>
 <div id="st">Loading live prices…</div>
+<button id="tour" style="margin-top:10px;background:#ff7a1a;color:#10223a">Take the tour</button>
 </div></header>
 
 <style>
@@ -58,6 +59,11 @@ button.alt{background:transparent;color:inherit;border:1px solid var(--line)}
 .card label.chk{flex-direction:row;align-items:center;gap:8px;font-weight:400;font-size:14px}
 .card input[type=checkbox]{min-height:0;width:20px;height:20px}
 .done{opacity:.55}
+.warn{margin:14px 0 0;padding:10px 14px;border-left:4px solid var(--acc);background:var(--card);border-radius:8px;font-size:14px}
+#tv{position:fixed;inset:auto 12px 12px 12px;max-width:440px;margin:auto;background:var(--bg);color:var(--ink);border:2px solid var(--acc);border-radius:14px;padding:16px;z-index:50;box-shadow:0 10px 40px #0008}
+#tv h3{margin:0 0 6px;font:600 20px Outfit,sans-serif}#tv p{margin:0 0 12px;font-size:15px}
+#tv .row{display:flex;gap:8px;justify-content:space-between;align-items:center}
+.hl{outline:4px solid var(--acc)!important;outline-offset:4px;border-radius:10px;position:relative;z-index:40}
 .hd{display:flex;gap:12px;align-items:center}
 .hd img{width:56px;height:56px;object-fit:contain;image-rendering:pixelated;background:var(--card);border-radius:10px;padding:6px;flex:none}
 .hd div{display:flex;flex-direction:column;gap:4px}
@@ -87,6 +93,7 @@ details summary{cursor:pointer;font-weight:600;font-size:14px;min-height:32px;di
 <div><span>Forecast return</span><b id="s-roi">–</b></div>
 <div><span>Slots used</span><b id="s-slot">–</b></div>
 </div>
+<p class="warn">Before you place real offers: check each price in the GE window first. Forecasts assume full fills at recent average prices. Real results are usually lower.</p>
 <div class="row" style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
 <button id="copy">Copy plan</button><button class="alt" id="refresh">Refresh prices</button><button class="alt" id="clearx">Show hidden items</button>
 </div>
@@ -131,12 +138,13 @@ th:first-child,td:first-child{text-align:left}td a{color:inherit;font-weight:600
 <h2>How the forecast works</h2>
 <p><b>Buy offer</b> = the 24-hour average instant-sell price, plus 1 gp. Low offers fill slowly, which is why overnight works.</p>
 <p><b>Sell target</b> = the 24-hour average instant-buy price, minus 1 gp. <b>Margin</b> is after the 2% GE tax (none under 50 gp, capped at 5M per item).</p>
-<p><b>Quantity</b> is capped by your share of the budget, the buy limit (resets every 4 hours, so an 8-hour night can fill it twice), and a fair share of the volume that trades while you're away.</p>
+<p><b>Quantity</b> is capped by your share of the budget, one 4-hour buy limit, and a fair share of the volume that trades while you're away. If an offer fills its limit early, you can place another one 4 hours after the first fill.</p><p><b>Not included:</b> Old school bonds. A bond bought on the GE becomes untradeable, so it can't be flipped.</p><p><b>Before a real trade:</b> check the price in the GE window. If the item is trading far from the buy offer shown here, skip it. Offers keep filling while you're logged out.</p>
 <p><b>Confidence</b>: High = heavily traded and the price is steady. Low = thinner trading or a jumpy price, so expect partial fills or a slower sell.</p>
 <p>Hidden: items with stale trades, prices far from their 24h average (likely manipulated), and margins too good to be true. Forecasts use recent averages and are not guaranteed. Prices move after game updates.</p>
 </section>
 </main>
 
+<div id="tv" hidden role="dialog" aria-label="Tour"><h3 id="tv-h"></h3><p id="tv-p"></p><div class="row"><span id="tv-n" style="font-size:13px;color:var(--mut)"></span><span style="display:flex;gap:6px"><button class="alt" id="tv-b">Back</button><button id="tv-x" class="alt">Close</button><button id="tv-f">Next</button></span></div></div>
 <script>
 {
 const B='https://prices.runescape.wiki/api/v1/osrs/',$=id=>document.getElementById(id);
@@ -146,6 +154,7 @@ let map=null,items=[],plan=[],hidden=new Set(S.get('hidden',[])),done=S.get('don
 const fmt=n=>{n=Math.round(n);const a=Math.abs(n);return a>=1e9?(n/1e9).toFixed(2)+'B':a>=1e7?(n/1e6).toFixed(1)+'M':a>=1e6?(n/1e6).toFixed(2)+'M':a>=1e5?(n/1e3).toFixed(0)+'K':n.toLocaleString()};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const parse=s=>{s=String(s).toLowerCase().replace(/[, gp]/g,'');const m=s.match(/^([\d.]+)([kmb]?)$/);if(!m)return 0;return +m[1]*({k:1e3,m:1e6,b:1e9}[m[2]]||1)};
+const NOFLIP=new Set([13190]);
 const tax=p=>p<50?0:Math.min(Math.floor(p*.02),5e6);
 
 [['1M',1e6],['5M',5e6],['10M',1e7],['25M',2.5e7],['50M',5e7],['100M',1e8],['500M',5e8]].forEach(([t,v])=>{const b=document.createElement('button');b.textContent=t;b.onclick=()=>{$('bank').value=t.toLowerCase();save();build()};document.querySelector('.chips').append(b)});
@@ -175,8 +184,8 @@ async function load(){
 
 function build(){
   const bank=parse($('bank').value),f2p=$('mem').value==='f',hrs=+$('hrs').value,R=RISK[$('risk').value],slots=f2p?3:8;
-  const cyc=Math.max(1,Math.floor(hrs/4));
-  const cand=items.filter(i=>!hidden.has(i.id)&&(!f2p||!i.mem)&&i.v>=R.minVol&&i.r>=R.minR&&i.r<=R.maxR&&Math.min(i.lv,i.hv)>=i.v*.2)
+  const cyc=1;
+  const cand=items.filter(i=>!hidden.has(i.id)&&!NOFLIP.has(i.id)&&(!f2p||!i.mem)&&i.v>=R.minVol&&i.r>=R.minR&&i.r<=R.maxR&&Math.min(i.lv,i.hv)>=i.v*.2)
    .map(i=>{const capQ=Math.min(i.l?i.l*cyc:Infinity,Math.floor(Math.min(i.lv,i.hv)*hrs/24*R.share));return{...i,capQ,w:i.r*(i.c==='H'?1.2:i.c==='M'?1:.7)}})
    .filter(i=>i.capQ>=1&&i.b<=bank*R.maxPct).sort((a,b)=>b.w-a.w);
   plan=[];let left=bank;
@@ -241,7 +250,7 @@ document.addEventListener('toggle',async e=>{const d=e.target;if(!d.open||!d.dat
     stCache[n]=(vals.length===14?vals.map((v,i)=>'<div>'+LB[i]+'<b>'+esc(v)+'</b></div>').join(''):'<div>No combat stats<b>–</b></div>')+w}
     box.innerHTML=stCache[n]}catch{box.textContent='Could not load stats. Open the wiki link.'}},true);
 document.addEventListener('click',async e=>{const t=e.target;
-  if(t.dataset.cp){t.dataset.lb=t.dataset.lb||t.textContent;try{await navigator.clipboard.writeText(t.dataset.cp);t.textContent='Copied'}catch{t.textContent=t.dataset.cp}{const o=t.dataset.lb||(t.dataset.lb=t.textContent==='Copied'?'Copy price':t.textContent);}setTimeout(()=>{if(t.textContent==='Copied')t.textContent=t.dataset.lb},1500)}
+  if(t.dataset.cp){t.dataset.lb=t.dataset.lb||t.textContent;try{await navigator.clipboard.writeText(t.dataset.cp);t.textContent='Copied'}catch{t.textContent=t.dataset.cp}setTimeout(()=>{if(t.textContent==='Copied')t.textContent=t.dataset.lb},1500)}
   if(t.dataset.hide){hidden.add(+t.dataset.hide);S.set('hidden',[...hidden]);build()}
   if(t.dataset.done){done[t.dataset.done]=t.checked;S.set('done',done);t.closest('.card').classList.toggle('done',t.checked)}
   if(t.dataset.k){dir=t.dataset.k===sk?-dir:-1;sk=t.dataset.k;mkt()}});
@@ -250,6 +259,24 @@ $('copy').onclick=async()=>{const txt='Overnight GE plan ('+new Date().toLocaleD
 $('refresh').onclick=load;$('clearx').onclick=()=>{hidden.clear();S.set('hidden',[]);build()};
 ['bank','mem','hrs','risk'].forEach(id=>$(id).addEventListener('input',()=>{save();build()}));$('q').addEventListener('input',mkt);
 const views=['plan','morn','day','mkt','help'];views.forEach(v=>$('t-'+v).onclick=()=>{views.forEach(x=>{$('v-'+x).hidden=x!==v;$('t-'+x).setAttribute('aria-selected',x===v)})});
-load();setInterval(load,120000);
+const TOUR=[
+['#bank','1. Set your budget','Type how much gold to invest, like 10m or 250m, or tap a quick button. Only put in what you can leave on the GE overnight.','plan'],
+['#mem','2. Members or F2P','Members get 8 GE slots, F2P gets 3. The plan never uses more slots than you have, and F2P only shows F2P items.','plan'],
+['#hrs','3. Hours away','How long until you check back. Longer nights mean more of the day\'s trading can fill your offers.','plan'],
+['#risk','4. Risk','Safe picks busy items with small, steady margins. Aggressive allows thinner trading and bigger margins, but offers may only part-fill.','plan'],
+['.sum','5. The forecast','Total invested, the profit if every offer fills and sells at target (after the 2% GE tax), and the return. It is a best case: real profit is usually lower.','plan'],
+['#plan .card','6. Each pick','Place a buy offer at the price shown for the quantity shown. Copy buy price copies the number. Skip item swaps in the next best pick. Tick Offer placed as you go.','plan'],
+['#plan details','7. Item stats','Open this for the item\'s combat bonuses from the OSRS Wiki. The name links to the wiki page.','plan'],
+['#t-morn','8. In the morning','Collect what filled and cancel unfilled offers. This tab compares each item with the live price and tells you to sell at target, sell at live, or hold.','morn'],
+['#t-day','9. Market today','Yesterday\'s market: gold traded, risers, fallers, most traded and high-alch profits.','day'],
+['#t-mkt','10. All live flips','Every item with a margin right now, sortable and searchable.','mkt'],
+['.warn','Before a real trade','Check each price in the GE window before you place the offer. If it is far from the buy price shown, skip the item. That\'s it. Good luck!','plan']];
+let ti=0;const showView=v=>$('t-'+v).click();
+function tour(i){document.querySelectorAll('.hl').forEach(e=>e.classList.remove('hl'));if(i<0||i>=TOUR.length){$('tv').hidden=true;S.set('toured',1);return}
+ ti=i;const [sel,h,p,v]=TOUR[i];showView(v);const el=document.querySelector(sel);if(el){el.classList.add('hl');el.scrollIntoView({block:'center',behavior:'smooth'})}
+ $('tv-h').textContent=h;$('tv-p').textContent=p;$('tv-n').textContent=(i+1)+' of '+TOUR.length;$('tv-b').disabled=i===0;$('tv-f').textContent=i===TOUR.length-1?'Done':'Next';$('tv').hidden=false}
+$('tour').onclick=()=>tour(0);$('tv-f').onclick=()=>tour(ti+1);$('tv-b').onclick=()=>tour(ti-1);$('tv-x').onclick=()=>tour(-1);
+document.addEventListener('keydown',e=>{if($('tv').hidden)return;if(e.key==='Escape')tour(-1);if(e.key==='ArrowRight')tour(ti+1);if(e.key==='ArrowLeft')tour(ti-1)});
+load().then(()=>{if(!S.get('toured',0))tour(0)});setInterval(load,120000);
 }
 </script></body></html>
