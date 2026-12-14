@@ -255,7 +255,7 @@ function build(){
     else{if(h&&h[0]!=null&&h[0]<-.05)c=DN[c];why+=' Not enough nights on record yet, so confidence is estimated.'}
     if(h&&h[12]!=null&&i.r<h[12]){noisy=true;why+=' Margin ('+(i.r*100).toFixed(1)+'%) is smaller than its normal overnight price swing ('+(h[12]*100).toFixed(1)+'%).'}
     if(h&&h[0]!=null&&h[0]<-.05)why+=' Falling '+Math.abs(h[0]*100).toFixed(0)+'% over 7 days.';
-    const o={...i,cap,q0,c,cn:{H:3,M:2,L:1}[c],why,rec,noisy,loser,tot:q0*i.m,xp:q0*i.m*rate};
+    const o={...i,cap,q0,c,cn:{H:3,M:2,L:1}[c],why,rec,noisy,loser,rate,tot:q0*i.m,xp:q0*i.m*rate};
     if(i.r<=.35&&i.v>=10)ALL.push(o);
     if(i.fl||o.noisy||o.loser||hidden.has(i.id)||NOFLIP.has(i.id))continue;
     if(big){if(i.b<minB||i.v<10||i.r<.001||i.r>.2)continue}
@@ -270,7 +270,7 @@ function build(){
     plan.push({...i,q});used.add(i.id);left-=q*i.b}
   for(const i of cand){if(plan.length>=slots||left<1)break;if(used.has(i.id))continue;const q=Math.min(i.q0,Math.floor(left/i.b));if(q<1)continue;plan.push({...i,q});used.add(i.id);left-=q*i.b}
   if(!big)for(const p of plan){const add=Math.min(p.cap-p.q,Math.floor(left/p.b));if(add>0){p.q+=add;left-=add*p.b}}
-  for(const p of plan){p.cost=p.q*p.b;p.pro=p.q*p.m;p.exp=p.pro*FP[p.c]}
+  for(const p of plan){p.cost=p.q*p.b;p.pro=p.q*p.m;p.exp=p.pro*p.rate}
   backAll=cand.filter(i=>!used.has(i.id));const bq=($('bq')||{}).value?$('bq').value.toLowerCase():'';const back=backAll.filter(i=>(bf==='A'||i.c===bf)&&(!bq||i.n.toLowerCase().includes(bq))).slice(0,bq?200:40);
   const inv=plan.reduce((a,p)=>a+p.cost,0),pro=plan.reduce((a,p)=>a+p.pro,0),exp=plan.reduce((a,p)=>a+p.exp,0);
   $('s-inv').textContent=fmt(inv)+(bank?' of '+fmt(bank):'');$('s-pro').textContent='+'+fmt(exp);$('s-best').textContent='Best case if everything fills: +'+fmt(pro);
