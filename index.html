@@ -267,6 +267,7 @@ function build(){
   for(const i of cand){if(plan.length>=slots||left<1)break;
     const q=Math.min(i.q0,Math.floor(left/i.b));if(q<1||(!big&&q*i.b<per*.25))continue;
     plan.push({...i,q});used.add(i.id);left-=q*i.b}
+  for(const i of cand){if(plan.length>=slots||left<1)break;if(used.has(i.id))continue;const q=Math.min(i.q0,Math.floor(left/i.b));if(q<1)continue;plan.push({...i,q});used.add(i.id);left-=q*i.b}
   if(!big)for(const p of plan){const add=Math.min(p.cap-p.q,Math.floor(left/p.b));if(add>0){p.q+=add;left-=add*p.b}}
   for(const p of plan){p.cost=p.q*p.b;p.pro=p.q*p.m;p.exp=p.pro*FP[p.c]}
   backAll=cand.filter(i=>!used.has(i.id));const bq=($('bq')||{}).value?$('bq').value.toLowerCase():'';const back=backAll.filter(i=>(bf==='A'||i.c===bf)&&(!bq||i.n.toLowerCase().includes(bq))).slice(0,bq?200:40);
