@@ -6,7 +6,8 @@ Efficient bulk method: the Wiki's /24h and /6h endpoints return ALL items for on
 Raw buckets are kept in .cache/ (saved between runs by GitHub Actions cache), so after the first run
 only the few new buckets are downloaded each day.
 
-Output: {"t": unix, "n": items, "d": {id: [t7, t30, t365, lo365, hi365, vol30, on_median, on_winrate, on_nights, avgvol30]},
+Output: {"t": unix, "n": items, "d": {id: [t7, t30, t365, lo365, hi365, vol30, on_median, on_winrate, on_nights, avgvol30,
+                                          item_success_rate, scored_nights, overnight_swing]},
          "s": {id: [30 daily mid prices]}}
 """
 import json, os, statistics, sys, time, urllib.request
@@ -139,16 +140,22 @@ def main():
     os.makedirs("data", exist_ok=True)
     mp = get("mapping") or []
     limits = {str(x["id"]): x["limit"] for x in mp if x.get("limit")}
-    fp, fpn, bt = self_check(days, sixes, limits)
-    print("measured fill/profit rates:", fp, fpn, "backtest nights:", len(bt))
-    btsum = None
-    if bt:
-        rois = [p / i for _, i, p in bt]
-        btsum = {"nights": len(bt), "avg": round(statistics.mean(rois), 4), "win": round(sum(r > 0 for r in rois) / len(rois), 3),
-                 "total": sum(p for *_, p in bt), "last": bt[-14:]}
-    write_calibration(fp, fpn, bt)
+    fp, fpcls, fpn, bt, bt_old, istats = self_check(days, sixes, limits)
+    print("old-rule rates:", fp, "item-based class rates:", fpcls, fpn, "backtest nights:", len(bt))
+    for i, row in out.items():
+        row.extend(istats.get(i, [None, 0, None]))
+
+    def summ(b):
+        if not b:
+            return None
+        rois = [p / i for _, i, p in b]
+        return {"nights": len(b), "avg": round(statistics.mean(rois), 4), "win": round(sum(r > 0 for r in rois) / len(rois), 3),
+                "total": sum(p for *_, p in b), "last": b[-14:]}
+    btsum, btold = summ(bt), summ(bt_old)
+    print("backtest new:", btsum and {k: btsum[k] for k in ("avg", "win", "total")}, "old:", btold and {k: btold[k] for k in ("avg", "win", "total")})
+    write_calibration(fpcls, fpn, bt)
     with open("data/summary.json", "w") as f:
-        json.dump({"t": now, "n": len(out), "days": len(days), "fp": fp, "fpn": fpn, "bt": btsum,
+        json.dump({"t": now, "n": len(out), "days": len(days), "fp": fp, "fpc": fpcls, "fpn": fpn, "bt": btsum, "bto": btold,
                    "d": out, "s": spark}, f, separators=(",", ":"))
     print("wrote", len(out), "items")
 
@@ -167,17 +174,41 @@ def conf(q, win, stab, vol):
     return "L"
 
 
+def rate_class(rate):
+    return "H" if rate >= .45 else "M" if rate >= .20 else "L"
+
+
+def run_bt(nights, key, keep):
+    bt = []
+    for day, cands in nights[-60:]:
+        pool = sorted((x for x in cands if keep(x)), key=key, reverse=True)
+        left, inv, prof, k = BT_BUDGET, 0, 0, 0
+        for x in pool:
+            if k >= BT_SLOTS:
+                break
+            qq = min(x["q"], int(left // x["b"]))
+            if qq < 1 or qq * x["b"] < PER_ITEM * .25:
+                continue
+            left -= qq * x["b"]; inv += qq * x["b"]; prof += qq * x["m"] * x["real"]; k += 1
+        if inv:
+            bt.append([day, int(inv), int(prof)])
+    return bt
+
+
 def self_check(days, sixes, limits):
-    """Replay the plan rule on each of the last ~90 nights and score what really happened.
-    Buy offer = yesterday's avg low + 1, sell target = yesterday's avg high - 1 (same rule as the site).
-    Filled if the night's (6pm-6am Central) average low reached our offer; share of night volume caps the fill.
-    Sold at the lower of the target and the morning (6am-noon Central) average high, after tax."""
+    """Walk forward through the last ~90 nights. Each night, picks are built with the site's rules using only
+    what was known before that night (yesterday's prices, the item's own earlier results), then scored on what
+    the market actually did. Buy = yesterday's avg low + 1, sell = yesterday's avg high - 1. Filled if the night's
+    (6pm-6am Central) average low reached the offer, capped at a quarter of the night's volume. Sold at the lower of
+    the target and the morning (6am-noon Central) average high, after tax."""
     dmap = dict(days)
     by_day = {}
     for ts, b in sixes:
         dt = datetime.fromtimestamp(ts, tz=timezone.utc)
         by_day.setdefault(dt.date(), {})[dt.hour] = b
-    score = {"H": [], "M": [], "L": []}
+    score_old = {"H": [], "M": [], "L": []}
+    score_new = {"H": [], "M": [], "L": []}
+    hist = {}   # item -> {"real": [...], "swing": [...]}
     nights = []
     for day in sorted(by_day):
         hb = by_day[day]
@@ -187,54 +218,64 @@ def self_check(days, sixes, limits):
         prev, prev2 = dmap.get(d0 - 86400), dmap.get(d0 - 2 * 86400)
         if not prev:
             continue
-        cands = []
+        cands, updates = [], []
         for i, v in prev.items():
             hi, lo, hv, lv = v
+            mo = hb[12].get(i)
+            ev = hb.get(0, {}).get(i) or hb.get(6, {}).get(i)
+            swing = None
+            if mo and ev and mo[0] and mo[1] and ev[0] and ev[1]:
+                swing = abs((mo[0] + mo[1]) / (ev[0] + ev[1]) - 1)
             if not hi or not lo:
+                if swing is not None:
+                    updates.append((i, None, swing))
                 continue
             b, s = lo + 1, hi - 1
             m = s - b - tax(s)
-            if m <= 0 or not (.005 <= m / b <= .35) or hv + lv < 150:
-                continue
+            ok = m > 0 and .005 <= m / b <= .35 and hv + lv >= 150
             win = min(hv, lv) * 8 / 24
-            if win < 1:
-                continue
-            q = min(limits.get(i, 10**9), int(win * SHARE), int(PER_ITEM // b))
+            q = min(limits.get(i, 10**9), int(win * SHARE), int(PER_ITEM // b)) if ok and win >= 1 else 0
             if q < 1:
+                if swing is not None:
+                    updates.append((i, None, swing))
                 continue
             p2 = prev2.get(i) if prev2 else None
             stab = abs(hi / p2[0] - 1) if p2 and p2[0] else .05
-            c = conf(q, win, stab, hv + lv)
+            c_old = conf(q, win, stab, hv + lv)
             lows = [hb[h][i][1] for h in (0, 6) if h in hb and i in hb[h] and hb[h][i][1]]
             nvol = sum(hb[h][i][3] for h in (0, 6) if h in hb and i in hb[h])
             fq = min(1.0, nvol * .25 / q) if lows and min(lows) <= b else 0.0
-            mo = hb[12].get(i)
             if fq and mo and mo[0]:
                 sp = min(s, mo[0])
                 ratio = max(-1.0, min(1.0, (sp - tax(sp) - b) / m))
             else:
-                sp, ratio = None, 0.0
+                ratio = 0.0
             real = fq * ratio
-            score[c].append(real)
-            cands.append((q * m * PRIOR[c], c, q, b, m, real))
+            h = hist.get(i)
+            prior = statistics.mean(h["real"]) if h and len(h["real"]) >= 10 else None
+            noise = statistics.median(h["swing"][-30:]) if h and len(h["swing"]) >= 10 else None
+            c_new = rate_class(prior) if prior is not None else c_old
+            score_old[c_old].append(real)
+            score_new[c_new].append(real)
+            cands.append({"c": c_old, "cn": c_new, "prior": prior, "noise": noise, "q": q, "b": b, "m": m, "r": m / b, "real": real})
+            updates.append((i, real, swing))
+        for i, real, swing in updates:
+            h = hist.setdefault(i, {"real": [], "swing": []})
+            if real is not None:
+                h["real"].append(real)
+            if swing is not None:
+                h["swing"].append(swing)
         nights.append((str(day), cands))
-    fp = {c: round(min(.95, max(.02, statistics.mean(v))), 3) if len(v) >= 50 else PRIOR[c] for c, v in score.items()}
-    n = {c: len(v) for c, v in score.items()}
-    # backtest a 10M Balanced plan with the measured rates
-    bt = []
-    for day, cands in nights[-60:]:
-        ranked = sorted(cands, key=lambda x: x[2] * x[4] * fp[x[1]], reverse=True)
-        left, inv, prof, k = BT_BUDGET, 0, 0, 0
-        for _, c, q, b, m, real in ranked:
-            if k >= BT_SLOTS:
-                break
-            qq = min(q, int(left // b))
-            if qq < 1 or qq * b < PER_ITEM * .25:
-                continue
-            left -= qq * b; inv += qq * b; prof += qq * m * real; k += 1
-        if inv:
-            bt.append([day, int(inv), int(prof)])
-    return fp, n, bt
+    mean_or = lambda v, d: round(min(.95, max(.02, statistics.mean(v))), 3) if len(v) >= 50 else d
+    fp = {c: mean_or(v, PRIOR[c]) for c, v in score_old.items()}
+    fpn = {c: mean_or(v, fp[c]) for c, v in score_new.items()}
+    n = {c: len(v) for c, v in score_new.items()}
+    bt_old = run_bt(nights, lambda x: x["q"] * x["m"] * fp[x["c"]], lambda x: True)
+    bt_new = run_bt(nights, lambda x: x["q"] * x["m"] * (x["prior"] if x["prior"] is not None else fp[x["c"]]),
+                    lambda x: (x["noise"] is None or x["r"] >= x["noise"]) and (x["prior"] is None or x["prior"] > 0))
+    items = {i: [round(statistics.mean(h["real"]), 3) if h["real"] else None, len(h["real"]),
+                 round(statistics.median(h["swing"][-30:]), 4) if len(h["swing"]) >= 10 else None] for i, h in hist.items()}
+    return fp, fpn, n, bt_new, bt_old, items
 
 
 def write_calibration(fp, n, bt):
