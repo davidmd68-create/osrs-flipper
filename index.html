@@ -112,7 +112,7 @@ details summary{cursor:pointer;font-weight:600;font-size:14px;min-height:32px;di
 <p class="warn" id="lockedb" hidden></p>
 <div class="plan" id="plan"></div>
 <h2>More picks</h2>
-<p style="color:var(--mut);font-size:14px;margin-top:0">Next best items at your budget per item. Tap Skip item on any card above and the next one here moves into the plan.</p>
+<p style="color:var(--mut);font-size:14px;margin-top:0">Next best items at your budget per item. Open Details on a card above and tap Skip item to swap in the next one from here.</p>
 <label style="max-width:320px;margin-top:8px">Search more picks<input id="bq" placeholder="Item name" autocomplete="off"></label>
 <div class="chips" id="bf"><button data-bf="A">All</button><button data-bf="H">High</button><button data-bf="M">Medium</button><button data-bf="L">Low</button></div>
 <div class="scroll"><table class="bk"><thead><tr><th>Item</th><th>Buy offer</th><th>Sell target</th><th>Margin each</th><th>Qty</th><th>Total</th><th>Confidence</th><th>Likely profit</th></tr></thead><tbody id="back"></tbody></table></div>
@@ -358,7 +358,7 @@ const HS={get:()=>S.get('hist',[]),set:h=>S.set('hist',h)};
 function hist(){const h=HS.get(),tot=h.reduce((a,x)=>a+x.p,0),w=h.filter(x=>x.p>0).length,b=h.reduce((m,x)=>x.p>(m?m.p:-Infinity)?x:m,null);
  $('h-tot').textContent=(tot>=0?'+':'')+fmt(tot);$('h-n').textContent=h.length;$('h-w').textContent=h.length?Math.round(w/h.length*100)+'%':'–';$('h-best').textContent=b?'+'+fmt(b.p):'–';
  $('h-tb').innerHTML=h.length?h.slice().reverse().map((x,j)=>'<tr><td>'+new Date(x.t).toLocaleDateString()+'</td><td>'+esc(x.n)+'</td><td>'+x.q.toLocaleString()+'</td><td>'+x.b.toLocaleString()+'</td><td>'+x.s.toLocaleString()+'</td><td class="'+(x.p>=0?'up':'dn')+'">'+(x.p>=0?'+':'')+fmt(x.p)+'</td><td><button class="alt" data-hdel="'+(h.length-1-j)+'" style="min-height:32px;padding:2px 10px;font-size:13px">Remove</button></td></tr>').join(''):'<tr><td colspan="7">No trades logged yet.</td></tr>'}
-function banner(){const lp=S.get('lastPlan',null),b=$('lockedb');if(!lp||!lp.p.length){b.hidden=true;return}b.hidden=false;b.textContent='You have a locked plan from '+new Date(lp.t).toLocaleString()+' ('+lp.p.length+' items on your Morning checklist). Open Morning checklist to sell.'}
+function banner(){const lp=S.get('lastPlan',null),b=$('lockedb');if(!lp||!lp.p.length){b.hidden=true;return}b.hidden=false;b.textContent=lp.p.length+' item'+(lp.p.length>1?'s':'')+' on your Morning checklist. Open it tomorrow to sell.'}
 const enc=o=>btoa(unescape(encodeURIComponent(JSON.stringify(o)))),dec=t=>JSON.parse(decodeURIComponent(escape(atob(t.trim()))));
 $('h-copy').onclick=async()=>{const h=HS.get(),txt='Date\tItem\tQty\tBought\tSold\tProfit\n'+h.map(x=>[new Date(x.t).toLocaleDateString(),x.n,x.q,x.b,x.s,x.p].join('\t')).join('\n');try{await navigator.clipboard.writeText(txt);$('h-copy').textContent='Copied: paste into Sheets or Excel'}catch{$('h-copy').textContent='Copy blocked'}setTimeout(()=>$('h-copy').textContent='Copy history (for a spreadsheet)',2500)};
 document.addEventListener('click',e=>{const t=e.target;
