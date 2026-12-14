@@ -88,6 +88,7 @@ details summary{cursor:pointer;font-weight:600;font-size:14px;min-height:32px;di
 <button role="tab" id="t-morn" aria-selected="false">Morning checklist</button>
 <button role="tab" id="t-day" aria-selected="false">Market today</button>
 <button role="tab" id="t-mkt" aria-selected="false">Item lookup</button>
+<button role="tab" id="t-watch" aria-selected="false">Watchlist &amp; timers</button>
 <button role="tab" id="t-hist" aria-selected="false">Profit history</button>
 <button role="tab" id="t-help" aria-selected="false">How it works</button>
 </div>
@@ -103,13 +104,14 @@ details summary{cursor:pointer;font-weight:600;font-size:14px;min-height:32px;di
 <div class="row" style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
 <button id="lock" style="background:#ff7a1a;color:#10223a">Lock in tonight's plan</button><button class="alt" id="refresh">Refresh prices</button><button class="alt" id="clearx">Show hidden items</button>
 </div>
+<div id="tstrip" class="chips" style="margin-top:12px"></div>
 <p class="warn" id="bignote" hidden>Big-ticket puts most of the budget into 1–2 expensive items. Few of these trade each night, so offers often take longer than one night to fill, and one price drop hits harder. Risk setting does not apply here. Check the live price chart before buying. Note: on very expensive items the 2% tax (up to 5M) often eats most of the spread, so margins here are thin.</p>
 <p class="warn" id="lockedb" hidden></p>
 <div class="plan" id="plan"></div>
 <h2>More picks</h2>
 <p style="color:var(--mut);font-size:14px;margin-top:0">Next best items at your budget per item. Tap Skip item on any card above and the next one here moves into the plan.</p>
 <div class="chips" id="bf"><button data-bf="A">All</button><button data-bf="H">High</button><button data-bf="M">Medium</button><button data-bf="L">Low</button></div>
-<div class="scroll"><table class="bk"><thead><tr><th>Item</th><th>Buy offer</th><th>Sell target</th><th>Margin</th><th>Qty</th><th>Confidence</th><th>Likely profit</th></tr></thead><tbody id="back"></tbody></table></div>
+<div class="scroll"><table class="bk"><thead><tr><th>Item</th><th>Buy offer</th><th>Sell target</th><th>Margin each</th><th>Qty</th><th>Total</th><th>Confidence</th><th>Likely profit</th></tr></thead><tbody id="back"></tbody></table></div>
 </section>
 
 <section id="v-morn" hidden>
@@ -154,6 +156,15 @@ th:first-child,td:first-child{text-align:left}td a{color:inherit;font-weight:600
 <div class="scroll"><table><thead><tr><th data-k="n">Item</th><th data-k="b">Buy offer</th><th data-k="s">Sell target</th><th data-k="m">Margin</th><th data-k="r">ROI</th><th data-k="l">Limit</th><th data-k="v">24h vol</th><th data-k="c">Confidence</th></tr></thead><tbody id="tb"></tbody></table></div>
 </section>
 
+<section id="v-watch" hidden>
+<h2>Buy limit timers</h2>
+<p style="color:var(--mut);font-size:14px;margin-top:0">Start a timer when your first buy for an item fills. The 4-hour limit resets from that moment.</p>
+<div id="tm-list" class="plan"></div>
+<h2>Watchlist</h2>
+<p style="color:var(--mut);font-size:14px;margin-top:0">Tap ☆ Watch on any pick or looked-up item to follow it here. Prices update every 2 minutes.</p>
+<div class="scroll"><table class="bk"><thead><tr><th>Item</th><th>Buy offer</th><th>Sell target</th><th>Margin each</th><th>× Limit</th><th>Live buy / sell</th><th>7-day</th><th></th></tr></thead><tbody id="wl-tb"></tbody></table></div>
+</section>
+
 <section id="v-hist" hidden>
 <h2>Profit history</h2>
 <div class="sum"><div><span>Total profit</span><b id="h-tot" class="p">0</b></div><div><span>Trades sold</span><b id="h-n">0</b></div><div><span>Win rate</span><b id="h-w">–</b></div><div><span>Best trade</span><b id="h-best">–</b></div></div>
@@ -180,7 +191,7 @@ const B='https://prices.runescape.wiki/api/v1/osrs/',$=id=>document.getElementBy
 const S={get(k,d){try{return JSON.parse(localStorage.getItem('ofl_'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('ofl_'+k,JSON.stringify(v))}catch{}}};
 const RISK={c:{minVol:1000,minR:.004,maxR:.08,share:.1,only:'H'},b:{minVol:150,minR:.005,maxR:.2,share:.15},a:{minVol:30,minR:.01,maxR:.35,share:.3}};
 const FP={H:.85,M:.55,L:.3};
-let SPARK={},BYID={},HIST={},HT=0,LAT={},D24={},H1={},bf='A',backAll=[],map=null,items=[],plan=[],hidden=new Set(S.get('hidden',[])),done=S.get('done',{}),sk='r',dir=-1;
+let WL=new Set(S.get('wl',[])),TM=S.get('tm',{}),SPARK={},BYID={},HIST={},HT=0,LAT={},D24={},H1={},bf='A',backAll=[],map=null,items=[],plan=[],hidden=new Set(S.get('hidden',[])),done=S.get('done',{}),sk='r',dir=-1;
 const fmt=n=>{n=Math.round(n);const a=Math.abs(n);return a>=1e9?(n/1e9).toFixed(2)+'B':a>=1e7?(n/1e6).toFixed(1)+'M':a>=1e6?(n/1e6).toFixed(2)+'M':a>=1e5?(n/1e3).toFixed(0)+'K':n.toLocaleString()};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const parse=s=>{s=String(s).toLowerCase().replace(/[, gp]/g,'');const m=s.match(/^([\d.]+)([kmb]?)$/);if(!m)return 0;return +m[1]*({k:1e3,m:1e6,b:1e9}[m[2]]||1)};
@@ -211,7 +222,7 @@ async function load(){
       items.push({fl,st:stab,id:m.id,n:m.name,mem:m.members,b,s,m:mg,r:mg/b,l:m.limit||0,v:vol,lv,hv,c,live:l.high,ic:m.icon,ex:m.examine,ha:m.highalch||0,lo:v.avgLowPrice,hi:v.avgHighPrice});}
     market(lat).catch(()=>{});
     lastOk=Date.now();$('st').textContent='Live prices updated '+new Date().toLocaleTimeString()+' · '+items.length+' items with a margin · refreshes every 2 min';
-    build();
+    build();watch();timers();
   }catch(e){$('st').textContent='Could not reach the OSRS Wiki price API. Check your connection; retrying in 2 minutes.'}
 }
 
@@ -251,7 +262,7 @@ function build(){
   $('s-left').textContent=left>=bank*.05?fmt(left)+' left uninvested: '+(big?'no expensive item fits the rest. Lower Split into to 1, or switch to Spread.':'these items can\'t absorb that much overnight. Try more items, a higher risk, or Big-ticket.'):'';
   $('bignote').hidden=!big;
   $('plan').innerHTML=plan.length?plan.map(card).join(''):'<p>No picks for this budget and setting right now. '+(big?'Big-ticket needs items worth at least 10% of the budget. Try a bigger budget or Spread.':'Try Balanced or a bigger budget.')+'</p>';
-  $('back').innerHTML=back.length?back.map(i=>'<tr><td><img src="'+IMG(i.ic)+'" alt="" width="24" height="24" style="vertical-align:middle;object-fit:contain"> <a href="'+WIKI(i.n)+'" target="_blank" rel="noopener">'+esc(i.n)+'</a></td><td>'+i.b.toLocaleString()+'</td><td>'+i.s.toLocaleString()+'</td><td>'+(i.r*100).toFixed(1)+'%</td><td>'+i.q0.toLocaleString()+'</td><td>'+{H:'High',M:'Medium',L:'Low'}[i.c]+'</td><td>+'+fmt(i.xp)+'</td></tr>').join(''):'<tr><td colspan="7">No more picks at this setting.</td></tr>';
+  $('back').innerHTML=back.length?back.map(i=>'<tr><td><img src="'+IMG(i.ic)+'" alt="" width="24" height="24" style="vertical-align:middle;object-fit:contain"> <a href="'+WIKI(i.n)+'" target="_blank" rel="noopener">'+esc(i.n)+'</a></td><td>'+i.b.toLocaleString()+'</td><td>'+i.s.toLocaleString()+'</td><td>'+fmt(i.m)+' ('+(i.r*100).toFixed(1)+'%)</td><td>'+i.q0.toLocaleString()+'</td><td>+'+fmt(i.m*i.q0)+'</td><td>'+{H:'High',M:'Medium',L:'Low'}[i.c]+'</td><td>+'+fmt(i.xp)+'</td></tr>').join(''):'<tr><td colspan="7">No more picks at this setting.</td></tr>';
   morning();mkt();
 }
 
@@ -261,8 +272,8 @@ const card=p=>'<div class="card'+(done[p.id]?' done':'')+'"><div class="hd"><img
  '<p class="ex">'+esc(p.ex||'')+'</p>'+
  '<div class="kv sm"><span>Live: buy / sell instantly</span><span>'+(LAT[p.id]?fmt(LAT[p.id].high)+' / '+fmt(LAT[p.id].low):'–')+'</span><span>24h average low – high</span><span>'+fmt(p.lo)+' – '+fmt(p.hi)+'</span><span>24h trades</span><span>'+fmt(p.v)+'</span><span>Buy limit (4h)</span><span>'+(p.l?p.l.toLocaleString():'?')+'</span><span>High alch</span><span>'+p.ha.toLocaleString()+' gp</span></div>'+
  (HIST[p.id]?hline(HIST[p.id]):'')+'<details data-st="'+esc(p.n)+'"><summary>Item stats</summary><div class="stats">Loading…</div></details>'+
- '<div class="kv"><span>Buy offer tonight</span><span>'+p.b.toLocaleString()+' gp</span><span>Quantity</span><span>'+p.q.toLocaleString()+'</span><span>Cost</span><span>'+fmt(p.cost)+'</span><span>Sell target tomorrow</span><span>'+p.s.toLocaleString()+' gp</span><span>Margin after tax</span><span>'+p.m.toLocaleString()+' gp ('+(p.r*100).toFixed(1)+'%)</span><span>Best-case profit</span><span>+'+fmt(p.pro)+'</span><span>Likely profit</span><span class="big">+'+fmt(p.exp)+'</span></div><p class="ex" style="font-style:normal;font-size:13px">'+esc(p.why)+'</p>'+
- '<div class="row"><button class="alt" data-cp="'+p.b+'">Copy buy price</button><button class="alt" data-hide="'+p.id+'">Skip item</button></div><a href="https://prices.runescape.wiki/osrs/item/'+p.id+'" target="_blank" rel="noopener" style="font-size:13px;color:var(--mut)">Live price chart ↗</a>'+
+ '<div class="kv"><span>Buy offer tonight</span><span>'+p.b.toLocaleString()+' gp</span><span>Quantity</span><span>'+p.q.toLocaleString()+'</span><span>Cost</span><span>'+fmt(p.cost)+'</span><span>Sell target tomorrow</span><span>'+p.s.toLocaleString()+' gp</span><span>Margin per item (after tax)</span><span>'+p.m.toLocaleString()+' gp ('+(p.r*100).toFixed(1)+'%)</span><span>Total if all '+p.q.toLocaleString()+' sell</span><span>'+p.m.toLocaleString()+' × '+p.q.toLocaleString()+' = +'+fmt(p.pro)+'</span><span>Likely profit</span><span class="big">+'+fmt(p.exp)+'</span></div><p class="ex" style="font-style:normal;font-size:13px">'+esc(p.why)+'</p>'+
+ '<div class="row"><button class="alt" data-cp="'+p.b+'">Copy buy price</button><button class="alt" data-hide="'+p.id+'">Skip item</button></div><div class="row"><button class="alt" data-star="'+p.id+'">'+(WL.has(p.id)?'★ Watching':'☆ Watch')+'</button><button class="alt" data-timer="'+p.id+'">Start 4h limit timer</button></div><a href="https://prices.runescape.wiki/osrs/item/'+p.id+'" target="_blank" rel="noopener" style="font-size:13px;color:var(--mut)">Live price chart ↗</a>'+
  '<label class="chk"><input type="checkbox" data-done="'+p.id+'"'+(done[p.id]?' checked':'')+'> Offer placed</label></div>';
 
 function lockPlan(){setTimeout(banner,0);const ticked=plan.filter(p=>done[p.id]),src=ticked.length?ticked:plan;const old=S.get('lastPlan',null),keep=old?old.p.filter(p=>!p.sold&&!src.some(x=>x.id===p.id)):[];const lp={t:Date.now(),p:keep.concat(src.map(p=>({id:p.id,n:p.n,ic:p.ic,b:p.b,s:p.s,q:p.q,fq:p.q,fb:p.b})))};S.set('lastPlan',lp);morning();return lp}
@@ -277,7 +288,7 @@ function advise(p){const l=LAT[p.id],d=D24[p.id],h=H1[p.id];if(!l||!l.high)retur
 function morning(){const lp=S.get('lastPlan',null);if(!lp||!lp.p.length){$('morn').innerHTML='<p>No plan locked in yet. Tonight, tap Lock in tonight\'s plan after placing your offers.</p>';return}
   $('morn').innerHTML=lp.p.map((p,k)=>{const a=advise(p),pr=Math.round((a.px-tax(a.px)-p.fb)*p.fq);
    return '<div class="card"><div class="hd"><img src="'+IMG(p.ic)+'" alt=""><div><h3>'+esc(p.n)+'</h3><span class="tag '+a.c+'">'+a.t+'</span></div></div>'+
-   '<div class="kv"><span>Bought at</span><span><input data-mb="'+k+'" value="'+p.fb+'" inputmode="numeric" style="width:110px;min-height:36px;padding:4px 8px"></span><span>Quantity filled</span><span><input data-mq="'+k+'" value="'+p.fq+'" inputmode="numeric" style="width:110px;min-height:36px;padding:4px 8px"></span><span>Planned target</span><span>'+p.s.toLocaleString()+'</span><span>Live sell price</span><span>'+(LAT[p.id]&&LAT[p.id].high?LAT[p.id].high.toLocaleString():'–')+'</span><span>Sell at</span><span class="big">'+a.px.toLocaleString()+'</span><span>Profit at that price</span><span class="'+(pr>=0?'up':'dn')+'">'+(pr>=0?'+':'')+fmt(pr)+'</span></div>'+
+   '<p style="margin:0;font:600 18px Outfit,sans-serif">Sell '+p.fq.toLocaleString()+' at '+a.px.toLocaleString()+' gp each</p><div class="kv"><span>Bought at</span><span><input data-mb="'+k+'" value="'+p.fb+'" inputmode="numeric" style="width:110px;min-height:36px;padding:4px 8px"></span><span>Quantity filled</span><span><input data-mq="'+k+'" value="'+p.fq+'" inputmode="numeric" style="width:110px;min-height:36px;padding:4px 8px"></span><span>Planned target</span><span>'+p.s.toLocaleString()+'</span><span>Live sell price</span><span>'+(LAT[p.id]&&LAT[p.id].high?LAT[p.id].high.toLocaleString():'–')+'</span><span>Sell at</span><span class="big">'+a.px.toLocaleString()+'</span><span>Profit at that price</span><span class="'+(pr>=0?'up':'dn')+'">'+(pr>=0?'+':'')+fmt(pr)+'</span></div>'+
    '<p class="ex" style="font-style:normal">'+esc(a.why)+'</p><div class="row"><button class="alt" data-cp="'+a.px+'">Copy sell price</button><button data-sold="'+k+'">'+(p.sold?'Sold ✓':'Mark as sold')+'</button><button class="alt" data-rm="'+k+'">Remove</button></div><label class="chk" style="font-size:13px">Sold at <input data-sp="'+k+'" value="'+(p.sp||a.px)+'" inputmode="numeric" style="width:110px;min-height:36px;padding:4px 8px"></label></div>'}).join('')+
    '<p style="grid-column:1/-1;color:var(--mut);font-size:13px">Plan locked '+new Date(lp.t).toLocaleString()+'. Advice updates every 2 minutes with live prices. Fix the bought price and quantity if your offers filled differently.</p>'}
 document.addEventListener('change',e=>{const t=e.target,k=t.dataset.mb??t.dataset.mq;if(k===undefined)return;const lp=S.get('lastPlan',null);if(!lp)return;const v=parse(t.value);if(!v&&v!==0)return;if(t.dataset.mb!==undefined)lp.p[k].fb=v;else lp.p[k].fq=v;S.set('lastPlan',lp);morning()});
@@ -324,7 +335,7 @@ document.addEventListener('click',async e=>{const t=e.target;
   if(t.dataset.k){dir=t.dataset.k===sk?-dir:-1;sk=t.dataset.k;mkt()}});
 $('refresh').onclick=load;$('lock').onclick=()=>{lockPlan();$('lock').textContent='Locked! See Morning checklist';setTimeout(()=>$('lock').textContent='Lock in tonight\'s plan',2500)};$('clearx').onclick=()=>{hidden.clear();S.set('hidden',[]);build()};
 ['bank','mem','hrs','risk','slots','strat'].forEach(id=>$(id).addEventListener('input',()=>{save();build()}));$('q').addEventListener('input',mkt);
-const views=['plan','morn','day','mkt','hist','help'];views.forEach(v=>$('t-'+v).onclick=()=>{views.forEach(x=>{$('v-'+x).hidden=x!==v;$('t-'+x).setAttribute('aria-selected',x===v)})});
+const views=['plan','morn','day','mkt','watch','hist','help'];views.forEach(v=>$('t-'+v).onclick=()=>{views.forEach(x=>{$('v-'+x).hidden=x!==v;$('t-'+x).setAttribute('aria-selected',x===v)})});
 let lastOk=Date.now();
 const HS={get:()=>S.get('hist',[]),set:h=>S.set('hist',h)};
 function hist(){const h=HS.get(),tot=h.reduce((a,x)=>a+x.p,0),w=h.filter(x=>x.p>0).length,b=h.reduce((m,x)=>x.p>(m?m.p:-Infinity)?x:m,null);
@@ -350,10 +361,14 @@ function lkShow(id){const m=BYID[id];if(!m)return;const l=LAT[id]||{},d=D24[id]|
  (l.high&&d.avgHighPrice&&Math.abs(l.high/d.avgHighPrice-1)>.1?'<p class="warn" style="margin:0 0 8px">Price moving fast: live price is '+Math.round((l.high/d.avgHighPrice-1)*100)+'% vs its 24h average. If you hold this item, check the Morning checklist before selling.</p>':'')+'<div class="kv"><span><b>Overnight buy offer</b></span><span><b>'+N(b)+'</b></span><span><b>Sell target</b></span><span><b>'+N(sv)+'</b></span><span>Margin after tax</span><span class="'+(on>0?'up':'dn')+'">'+N(on)+(on&&b?' ('+(on/b*100).toFixed(1)+'%)':'')+'</span><span>Live: buy instantly at</span><span>'+N(l.high)+' <small>'+ago(l.highTime)+'</small></span><span>Live: sell instantly at</span><span>'+N(l.low)+' <small>'+ago(l.lowTime)+'</small></span><span>24h average low / high</span><span>'+N(d.avgLowPrice)+' / '+N(d.avgHighPrice)+'</span><span>24h trades</span><span>'+vol.toLocaleString()+'</span><span>Buy limit (4h)</span><span>'+(m.limit?m.limit.toLocaleString():'?')+'</span><span>High alch</span><span>'+N(m.highalch)+'</span></div></div>'+
  '<div>'+(SPARK[id]?'<div style="font-size:13px;color:var(--mut)">Last 30 days</div>'+sparkSvg(SPARK[id]):'')+(h?hline(h):'<p class="ex" style="font-style:normal">Year history loads once the daily history job has run.</p>')+
  '<details data-st="'+esc(m.name)+'"><summary>Item stats</summary><div class="stats">Loading…</div></details><a href="https://prices.runescape.wiki/osrs/item/'+id+'" target="_blank" rel="noopener" style="font-size:13px;color:var(--mut)">Live price chart ↗</a>'+
- '<h3 style="font:600 18px Outfit,sans-serif;margin:14px 0 6px">Add my flip</h3><div class="f" style="margin:0"><label>Quantity<input id="af-q" inputmode="numeric" value="1"></label><label>Bought at (each)<input id="af-b" inputmode="numeric" value="'+(l.low||'')+'"></label><label>Sell target<input id="af-s" inputmode="numeric" value="'+(sv||l.high||'')+'"></label></div><button id="af-go" data-af="'+id+'" style="margin-top:8px">Add to Morning checklist</button> <span id="af-msg"></span></div></div>'}
+ '<div class="row" style="display:flex;gap:6px;margin-top:10px"><button class="alt" data-star="'+id+'">'+(WL.has(id)?'★ Watching':'☆ Watch')+'</button><button class="alt" data-timer="'+id+'">Start 4h limit timer</button></div>'+'<h3 style="font:600 18px Outfit,sans-serif;margin:14px 0 6px">Margin check</h3><p class="ex" style="font-style:normal;margin:0 0 6px">In game, instantly buy 1 and instantly sell 1, then type what you paid and what you got.</p><div class="f" style="margin:0"><label>Bought 1 for<input id="mc-b" inputmode="numeric" value="'+(l.high||'')+'"></label><label>Sold 1 for<input id="mc-s" inputmode="numeric" value="'+(l.low||'')+'"></label></div><p id="mc-out" data-lim="'+(m.limit||0)+'" style="font-weight:600"></p>'+'<h3 style="font:600 18px Outfit,sans-serif;margin:14px 0 6px">Add my flip</h3><div class="f" style="margin:0"><label>Quantity<input id="af-q" inputmode="numeric" value="1"></label><label>Bought at (each)<input id="af-b" inputmode="numeric" value="'+(l.low||'')+'"></label><label>Sell target<input id="af-s" inputmode="numeric" value="'+(sv||l.high||'')+'"></label></div><button id="af-go" data-af="'+id+'" style="margin-top:8px">Add to Morning checklist</button> <span id="af-msg"></span></div></div>'}
 $('lk').addEventListener('input',lkSearch);
+function mcCalc(){const o=$('mc-out');if(!o)return;const hi=parse($('mc-b').value),lo=parse($('mc-s').value),lim=+o.dataset.lim;if(!hi||!lo){o.textContent='';return}
+ const mg=hi-lo-tax(hi),r=mg/lo;o.className=mg>0?'up':'dn';
+ o.textContent=mg>0?'Margin '+mg.toLocaleString()+' gp each after tax ('+(r*100).toFixed(1)+'%). Buy at '+(lo+1).toLocaleString()+', sell at '+(hi-1).toLocaleString()+'.'+(lim?' Full buy limit ('+lim.toLocaleString()+') = +'+fmt(mg*lim)+'.':'')+(r<.01?' Thin margin: only worth it in volume.':' Worth flipping.'):'No margin after the '+tax(hi).toLocaleString()+' gp tax. Skip this one for now.'}
+document.addEventListener('input',e=>{if(e.target.id==='mc-b'||e.target.id==='mc-s')mcCalc()});
 function addPos(id,q,fb,tg){const m=BYID[id];const lp=S.get('lastPlan',null)||{t:Date.now(),p:[]};lp.p.push({id,n:m.name,ic:m.icon,b:fb,s:tg,q,fq:q,fb});S.set('lastPlan',lp);banner();morning()}
-document.addEventListener('click',e=>{const t=e.target;if(t.dataset.lk){lkShow(+t.dataset.lk);$('lk-d').scrollIntoView({block:'nearest'})}
+document.addEventListener('click',e=>{const t=e.target;if(t.dataset.lk){lkShow(+t.dataset.lk);$('lk-d').scrollIntoView({block:'nearest'});mcCalc()}
  if(t.dataset.af){const q=parse($('af-q').value),fb=parse($('af-b').value),tg=parse($('af-s').value);if(!q||!fb||!tg){$('af-msg').textContent='Fill in quantity, bought price and target.';return}addPos(+t.dataset.af,q,fb,tg);$('af-msg').textContent='Added. See Morning checklist for sell advice.'}});
 $('rl').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;let rows;try{rows=JSON.parse(await f.text());if(!Array.isArray(rows))rows=rows.trades||rows.data||Object.values(rows)}catch{$('rl-msg').textContent='Could not read that file. Make sure it is the JSON export.';return}
  const g=x=>({buy:x.buy??x.isBuy??(x.type?String(x.type).toLowerCase().includes('buy'):undefined),id:+(x.itemId??x.item_id??x.id),q:+(x.quantity??x.qty??x.amount),p:+(x.price??x.unitPrice??x.priceEach),t:+(x.time??x.timestamp??x.date??0)});
@@ -370,6 +385,20 @@ $('rl').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)retu
 document.addEventListener('click',e=>{const t=e.target;if(t.dataset.rm===undefined)return;const lp=S.get('lastPlan',null);if(!lp)return;lp.p.splice(+t.dataset.rm,1);S.set('lastPlan',lp);morning();banner()});
 $('clr').onclick=()=>{$('clr-q').hidden=false};$('clr-n').onclick=()=>{$('clr-q').hidden=true};
 $('clr-y').onclick=()=>{try{localStorage.removeItem('ofl_lastPlan')}catch{}done={};S.set('done',done);$('clr-q').hidden=true;morning();banner();build()};
+const hm=ms=>{const m=Math.ceil(ms/60000);return m>=60?Math.floor(m/60)+'h '+(m%60)+'m':m+'m'};
+function timers(){const now=Date.now(),ids=Object.keys(TM);const html=ids.map(id=>{const m=BYID[id],left=TM[id]+4*3600000-now,ready=left<=0;return '<div class="card"><div class="hd"><img src="'+IMG(m?m.icon:'')+'" alt=""><div><h3>'+esc(m?m.name:id)+'</h3><span class="tag '+(ready?'H':'M')+'">'+(ready?'Ready to buy again':hm(left)+' left')+'</span></div></div><div class="kv sm"><span>Started</span><span>'+new Date(TM[id]).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})+'</span><span>Resets at</span><span>'+new Date(TM[id]+4*3600000).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})+'</span><span>Buy limit</span><span>'+(m&&m.limit?m.limit.toLocaleString():'?')+'</span></div><div class="row"><button class="alt" data-trs="'+id+'">Restart</button><button class="alt" data-tx="'+id+'">Remove</button></div></div>'}).join('');
+ $('tm-list').innerHTML=html||'<p>No timers running.</p>';
+ $('tstrip').innerHTML=ids.map(id=>{const m=BYID[id],left=TM[id]+4*3600000-now;return '<button data-go="watch" style="background:'+(left<=0?'#2fbf71':'#ffffffcc')+';color:#10223a">'+esc(m?m.name:id)+': '+(left<=0?'ready':hm(left))+'</button>'}).join('')}
+function watch(){const ids=[...WL];$('wl-tb').innerHTML=ids.length?ids.map(id=>{const m=BYID[id];if(!m)return'';const l=LAT[id]||{},d=D24[id],P=px(l,d),h=HIST[id],fl=l.high&&d&&d.avgHighPrice&&Math.abs(l.high/d.avgHighPrice-1)>.1;
+ return '<tr><td><img src="'+IMG(m.icon)+'" alt="" width="24" height="24" style="vertical-align:middle;object-fit:contain"> <a href="#" data-lkgo="'+id+'">'+esc(m.name)+'</a>'+(fl?' <span class="tag L">Moving fast</span>':'')+'</td><td>'+(P?P.b.toLocaleString():'–')+'</td><td>'+(P?P.s.toLocaleString():'–')+'</td><td class="'+(P&&P.m>0?'up':'dn')+'">'+(P?fmt(P.m):'–')+'</td><td>'+(P&&m.limit&&P.m>0?'+'+fmt(P.m*m.limit):'–')+'</td><td>'+(l.high?fmt(l.high)+' / '+fmt(l.low):'–')+'</td><td class="'+(h&&h[0]<0?'dn':'up')+'">'+(h?pc(h[0]):'–')+'</td><td><button class="alt" data-star="'+id+'" style="min-height:32px;padding:2px 10px;font-size:13px">Remove</button></td></tr>'}).join(''):'<tr><td colspan="8">Nothing on your watchlist yet.</td></tr>'}
+document.addEventListener('click',e=>{const t=e.target;
+ if(t.dataset.star){const id=+t.dataset.star;WL.has(id)?WL.delete(id):WL.add(id);S.set('wl',[...WL]);document.querySelectorAll('[data-star="'+id+'"]').forEach(b=>{if(b.textContent!=='Remove')b.textContent=WL.has(id)?'★ Watching':'☆ Watch'});watch()}
+ if(t.dataset.timer){TM[t.dataset.timer]=Date.now();S.set('tm',TM);t.textContent='Timer started';timers()}
+ if(t.dataset.trs){TM[t.dataset.trs]=Date.now();S.set('tm',TM);timers()}
+ if(t.dataset.tx){delete TM[t.dataset.tx];S.set('tm',TM);timers()}
+ if(t.dataset.go){$('t-'+t.dataset.go).click()}
+ if(t.dataset.lkgo){e.preventDefault();$('t-mkt').click();lkShow(+t.dataset.lkgo);mcCalc();$('lk-d').scrollIntoView({block:'start'})}});
+setInterval(timers,30000);
 const TOUR=[
 ['#bank','1. Set your budget','Type how much gold to invest, like 10m or 250m, or tap a quick button. Only put in what you can leave on the GE overnight.','plan'],
 ['#mem','2. Members or F2P','Members get 8 GE slots, F2P gets 3. The plan never uses more slots than you have, and F2P only shows F2P items.','plan'],
@@ -378,13 +407,14 @@ const TOUR=[
 ['#strat','Strategy','Spread puts the budget across many items. Big-ticket puts it into 1–2 expensive items (gear, rares). Bigger single trades, but they fill slower.','plan'],
 ['#risk','5. Risk','Safe picks busy items with small, steady margins. Aggressive allows thinner trading and bigger margins, but offers may only part-fill.','plan'],
 ['.sum','6. The forecast','Total invested and the likely profit after the 2% GE tax, allowing for offers that only part-fill. The best case (everything fills) is shown underneath.','plan'],
-['#plan .card','7. Each pick','Place a buy offer at the price shown for the quantity shown. Copy buy price copies the number. Skip item swaps in the next pick from the More picks list. Tick Offer placed as you go.','plan'],
+['#plan .card','7. Each pick','Place a buy offer at the price shown for the quantity shown. The margin is per item; the total shows margin × quantity. Copy buy price copies the number. Skip item swaps in the next pick from the More picks list. Tick Offer placed as you go.','plan'],
 ['#plan details','8. Item stats','Open this for the item\'s combat bonuses from the OSRS Wiki. The name links to the wiki page.','plan'],
 ['#t-morn','9. In the morning','Collect what filled and cancel unfilled offers. Fix the quantity if an offer part-filled. Each card says Raise, Sell at target, Sell at live, Hold or Review, with the exact price to list at.','morn'],
 ['#t-day','10. Market today','Yesterday\'s market: gold traded, risers, fallers, most traded and high-alch profits.','day'],
 
 ['#lock','Lock in your plan','After placing your offers, tick Offer placed on each one you actually bought, then tap this. Only ticked items go to the Morning checklist (if none are ticked, the whole plan does). Locking again adds to items you already hold.','plan'],
-['#lk','Look up any item','Search every tradeable item (not just today\'s picks) for live prices, margins, 30-day chart, year history and stats. Already bought something? Use Add my flip to get morning sell advice on it.','mkt'],
+['#lk','Look up any item','Search every tradeable item (not just today\'s picks) for live prices, margins, 30-day chart, year history and stats. Margin check: type what you paid to insta-buy 1 and got for insta-selling 1 to see the real margin. Already bought something? Use Add my flip to get morning sell advice on it.','mkt'],
+['#t-watch','Watchlist & timers','Tap ☆ Watch on any item to follow its price and margin here. Tap Start 4h limit timer when your first buy fills to see when you can buy that item again.','watch'],
 ['#t-hist','Profit history','In the morning, tap Mark as sold on each card, or import your RuneLite GE history. Trades are logged here with profit after tax.','hist'],
 ['.warn','Before a real trade','Check each price in the GE window before you place the offer. If it is far from the buy price shown, skip the item. That\'s it. Good luck!','plan']];
 let ti=0;const showView=v=>$('t-'+v).click();
