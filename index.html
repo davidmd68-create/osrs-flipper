@@ -101,7 +101,7 @@ details summary{cursor:pointer;font-weight:600;font-size:14px;min-height:32px;di
 </div>
 <p class="warn">Before you place real offers: check each price in the GE window first. Likely profit allows for partial fills, but prices can still move overnight.</p>
 <div class="row" style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
-<button id="lock" style="background:#ff7a1a;color:#10223a">Lock in tonight's plan</button><button id="copy">Copy plan</button><button class="alt" id="refresh">Refresh prices</button><button class="alt" id="clearx">Show hidden items</button>
+<button id="lock" style="background:#ff7a1a;color:#10223a">Lock in tonight's plan</button><button class="alt" id="refresh">Refresh prices</button><button class="alt" id="clearx">Show hidden items</button>
 </div>
 <p class="warn" id="bignote" hidden>Big-ticket puts most of the budget into 1–2 expensive items. Few of these trade each night, so offers often take longer than one night to fill, and one price drop hits harder. Risk setting does not apply here. Check the live price chart before buying. Note: on very expensive items the 2% tax (up to 5M) often eats most of the spread, so margins here are thin.</p>
 <p class="warn" id="lockedb" hidden></p>
@@ -116,14 +116,13 @@ details summary{cursor:pointer;font-weight:600;font-size:14px;min-height:32px;di
 <h2>Tomorrow morning</h2>
 <ol id="steps" style="padding-left:20px;max-width:70ch">
 <li>Collect everything that filled. Cancel unfilled buy offers so the gold comes back.</li>
-<li>Open this page on the same phone or computer you used last night. Your locked plan is saved there. If you switch devices, use the text from Copy plan.</li>
+<li>Open this page on the same phone or computer you used last night. Your locked plan is saved there.</li>
 <li>If an offer only part-filled, type the real quantity (and price) on the card below. Tap Remove on anything you didn't buy, or Clear checklist to start over.</li>
 <li>Each card tells you what to do: <b>Raise</b> (price went up, sell higher), <b>Sell at target</b>, <b>Sell at live</b> (falling, take the smaller profit), <b>Hold</b> (below target but steady or rising), or <b>Review</b> (price dropped under what you paid). Tap Copy sell price and list it.</li>
 <li>Re-run tonight's plan in the evening with your new total.</li>
 </ol>
-<div class="row" style="display:flex;gap:8px;flex-wrap:wrap;margin:12px 0"><button class="alt" id="pc-copy">Copy plan code (to share)</button><button class="alt" id="pc-load">Load a plan code</button><button class="alt" id="clr">Clear checklist</button></div>
+<div class="row" style="display:flex;gap:8px;flex-wrap:wrap;margin:12px 0"><button class="alt" id="clr">Clear checklist</button></div>
 <p id="clr-q" hidden class="warn">Remove every item from the Morning checklist? Profit history is kept. <button id="clr-y" style="margin-left:8px">Yes, clear it</button> <button class="alt" id="clr-n">Cancel</button></p>
-<div id="pc-box" hidden style="margin-bottom:12px"><label>Paste the plan code your partner sent<textarea id="pc-in" rows="3" style="font:14px monospace;padding:8px;border-radius:9px"></textarea></label><button id="pc-go" style="margin-top:8px">Load plan</button> <span id="pc-msg"></span></div>
 <div class="plan" id="morn"></div>
 </section>
 
@@ -323,8 +322,6 @@ document.addEventListener('click',async e=>{const t=e.target;
   if(t.dataset.done){done[t.dataset.done]=t.checked;S.set('done',done);t.closest('.card').classList.toggle('done',t.checked)}
   if(t.dataset.bf){bf=t.dataset.bf;document.querySelectorAll('#bf button').forEach(b=>b.style.outline=b.dataset.bf===bf?'3px solid var(--acc)':'');build()}
   if(t.dataset.k){dir=t.dataset.k===sk?-dir:-1;sk=t.dataset.k;mkt()}});
-$('copy').onclick=async()=>{const txt='Overnight GE plan ('+new Date().toLocaleDateString()+')\n'+plan.map(p=>p.n+': buy '+p.q.toLocaleString()+' @ '+p.b.toLocaleString()+' → sell @ '+p.s.toLocaleString()+' (+'+fmt(p.pro)+')').join('\n');
-  try{await navigator.clipboard.writeText(txt);$('copy').textContent='Copied!'}catch{$('copy').textContent='Copy blocked'}setTimeout(()=>$('copy').textContent='Copy plan',1500)};
 $('refresh').onclick=load;$('lock').onclick=()=>{lockPlan();$('lock').textContent='Locked! See Morning checklist';setTimeout(()=>$('lock').textContent='Lock in tonight\'s plan',2500)};$('clearx').onclick=()=>{hidden.clear();S.set('hidden',[]);build()};
 ['bank','mem','hrs','risk','slots','strat'].forEach(id=>$(id).addEventListener('input',()=>{save();build()}));$('q').addEventListener('input',mkt);
 const views=['plan','morn','day','mkt','hist','help'];views.forEach(v=>$('t-'+v).onclick=()=>{views.forEach(x=>{$('v-'+x).hidden=x!==v;$('t-'+x).setAttribute('aria-selected',x===v)})});
@@ -335,9 +332,6 @@ function hist(){const h=HS.get(),tot=h.reduce((a,x)=>a+x.p,0),w=h.filter(x=>x.p>
  $('h-tb').innerHTML=h.length?h.slice().reverse().map((x,j)=>'<tr><td>'+new Date(x.t).toLocaleDateString()+'</td><td>'+esc(x.n)+'</td><td>'+x.q.toLocaleString()+'</td><td>'+x.b.toLocaleString()+'</td><td>'+x.s.toLocaleString()+'</td><td class="'+(x.p>=0?'up':'dn')+'">'+(x.p>=0?'+':'')+fmt(x.p)+'</td><td><button class="alt" data-hdel="'+(h.length-1-j)+'" style="min-height:32px;padding:2px 10px;font-size:13px">Remove</button></td></tr>').join(''):'<tr><td colspan="7">No trades logged yet.</td></tr>'}
 function banner(){const lp=S.get('lastPlan',null),b=$('lockedb');if(!lp||!lp.p.length){b.hidden=true;return}b.hidden=false;b.textContent='You have a locked plan from '+new Date(lp.t).toLocaleString()+' ('+lp.p.length+' items). Open Morning checklist to sell. Locking a new plan replaces it.'}
 const enc=o=>btoa(unescape(encodeURIComponent(JSON.stringify(o)))),dec=t=>JSON.parse(decodeURIComponent(escape(atob(t.trim()))));
-$('pc-copy').onclick=async()=>{const lp=S.get('lastPlan',null);if(!lp){$('pc-copy').textContent='Lock a plan first';return}const code='OFL1:'+enc(lp);try{await navigator.clipboard.writeText(code);$('pc-copy').textContent='Code copied: send it to your partner'}catch{$('pc-box').hidden=false;$('pc-in').value=code;$('pc-msg').textContent='Copy the code above'}setTimeout(()=>$('pc-copy').textContent='Copy plan code (to share)',3000)};
-$('pc-load').onclick=()=>{$('pc-box').hidden=!$('pc-box').hidden};
-$('pc-go').onclick=()=>{try{const t=$('pc-in').value.trim().replace(/^OFL1:/,''),lp=dec(t);if(!lp.p||!lp.p.length)throw 0;S.set('lastPlan',lp);$('pc-msg').textContent='Loaded '+lp.p.length+' items.';morning();banner()}catch{$('pc-msg').textContent='That code did not work. Copy it again in full.'}};
 $('h-copy').onclick=async()=>{const h=HS.get(),txt='Date\tItem\tQty\tBought\tSold\tProfit\n'+h.map(x=>[new Date(x.t).toLocaleDateString(),x.n,x.q,x.b,x.s,x.p].join('\t')).join('\n');try{await navigator.clipboard.writeText(txt);$('h-copy').textContent='Copied: paste into Sheets or Excel'}catch{$('h-copy').textContent='Copy blocked'}setTimeout(()=>$('h-copy').textContent='Copy history (for a spreadsheet)',2500)};
 document.addEventListener('click',e=>{const t=e.target;
  if(t.dataset.sold!==undefined){const lp=S.get('lastPlan',null),k=+t.dataset.sold,p=lp&&lp.p[k];if(!p||p.sold)return;const sp=parse(document.querySelector('[data-sp="'+k+'"]').value)||0;if(!sp)return;
@@ -389,7 +383,7 @@ const TOUR=[
 ['#t-morn','9. In the morning','Collect what filled and cancel unfilled offers. Fix the quantity if an offer part-filled. Each card says Raise, Sell at target, Sell at live, Hold or Review, with the exact price to list at.','morn'],
 ['#t-day','10. Market today','Yesterday\'s market: gold traded, risers, fallers, most traded and high-alch profits.','day'],
 
-['#lock','Lock in your plan','After placing your offers, tick Offer placed on each one you actually bought, then tap this. Only ticked items go to the Morning checklist (if none are ticked, the whole plan does). Locking again adds to items you already hold. Copy plan copies a text version and does not change the checklist. To share with your partner, use Copy plan code on the Morning checklist: they paste it in with Load a plan code.','plan'],
+['#lock','Lock in your plan','After placing your offers, tick Offer placed on each one you actually bought, then tap this. Only ticked items go to the Morning checklist (if none are ticked, the whole plan does). Locking again adds to items you already hold.','plan'],
 ['#lk','Look up any item','Search every tradeable item (not just today\'s picks) for live prices, margins, 30-day chart, year history and stats. Already bought something? Use Add my flip to get morning sell advice on it.','mkt'],
 ['#t-hist','Profit history','In the morning, tap Mark as sold on each card, or import your RuneLite GE history. Trades are logged here with profit after tax.','hist'],
 ['.warn','Before a real trade','Check each price in the GE window before you place the offer. If it is far from the buy price shown, skip the item. That\'s it. Good luck!','plan']];
