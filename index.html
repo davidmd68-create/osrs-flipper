@@ -37,7 +37,7 @@ button.alt{background:transparent;color:inherit;border:1px solid var(--line)}
 </div>
 <div class="chips" aria-label="Quick budgets"></div>
 <div id="st">Loading live prices…</div>
-<button id="tour" style="margin-top:10px;background:#ff7a1a;color:#10223a">Take the tour</button>
+<button id="tour" style="margin-top:10px;background:#ff7a1a;color:#10223a">Take the tour</button> <button id="alertBtn" style="margin-top:10px;background:#10223a">Turn on alerts</button>
 </div></header>
 
 <style>
@@ -83,6 +83,7 @@ details summary{cursor:pointer;font-weight:600;font-size:14px;min-height:32px;di
 .up{color:#1f9d5a}.dn{color:#e0483a}
 </style>
 <main class="w">
+<p class="warn" id="upd" hidden style="margin-top:16px"></p>
 <div class="tabs" role="tablist">
 <button role="tab" id="t-plan" aria-selected="true">Tonight's plan</button>
 <button role="tab" id="t-morn" aria-selected="false">Morning checklist</button>
@@ -100,6 +101,7 @@ details summary{cursor:pointer;font-weight:600;font-size:14px;min-height:32px;di
 <div><span>Likely return</span><b id="s-roi">–</b></div>
 <div><span>Items</span><b id="s-slot">–</b><span id="s-left"></span></div>
 </div>
+<p class="warn" id="mcheck" hidden></p>
 <p class="warn">Before you place real offers: check each price in the GE window first. Likely profit allows for partial fills, but prices can still move overnight.</p>
 <div class="row" style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
 <button id="lock" style="background:#ff7a1a;color:#10223a">Lock in tonight's plan</button><button class="alt" id="refresh">Refresh prices</button><button class="alt" id="clearx">Show hidden items</button>
@@ -177,23 +179,25 @@ th:first-child,td:first-child{text-align:left}td a{color:inherit;font-weight:600
 </section>
 
 <section id="v-help" hidden style="max-width:72ch">
+<h2>Model check</h2><div id="mdet"><p>Loads with the daily history.</p></div>
 <h2>How the forecast works</h2>
 <p><b>Buy offer</b> = the lower of the 24-hour average low price and the live instant-sell price, plus 1 gp, so you never offer more than the market is trading at right now. Low offers fill slowly, which is why overnight works.</p>
 <p><b>Sell target</b> = the lower of the 24-hour average high price and the live instant-buy price, minus 1 gp, so a falling price lowers the target. The plan, the item lookup and the morning checklist all use this same rule. <b>Margin</b> is after the 2% GE tax (none under 50 gp, capped at 5M per item).</p>
 <p><b>Quantity</b> is capped by your share of the budget, one 4-hour buy limit, and a fair share of the volume that trades while you're away. If an offer fills its limit early, you can place another one 4 hours after the first fill.</p><p><b>Not included:</b> Old school bonds. A bond bought on the GE becomes untradeable, so it can't be flipped.</p><p><b>Before a real trade:</b> check the price in the GE window. If the item is trading far from the buy offer shown here, skip it. Offers keep filling while you're logged out.</p>
-<p><b>Confidence</b> is about whether your order will fill. High = your order is 5% or less of what trades while you're away and the price is steady. Medium = up to 15%. Low = a big share of the trading, or a jumpy price.</p><p><b>Strategy.</b> Spread fills up to 8 items and tops up the best ones so little gold sits unused. Big-ticket only looks at items worth at least 10% of the budget, and one item may take the whole budget.</p><p><b>Market history.</b> A daily job saves a year of OSRS Wiki price history. Picks falling more than 5% in a week, or that lose overnight on most nights, are marked down a confidence level. Cards show the 7-day and 30-day trend, the year's low and high, and the overnight track record (buying 6pm–6am Central, selling 6am–noon).</p><p><b>Split into</b> divides the budget evenly. With 25M split into 2 items, each pick gets up to 12.5M, so the app looks for items busy enough to absorb that. Split into 8 and each gets about 3.1M.</p><p><b>Likely profit</b> = best-case profit × fill chance (High 85%, Medium 55%, Low 30%). Picks are ranked by likely profit, so steady busy items win over risky ones. <b>Safe</b> only uses High confidence items.</p>
+<p><b>Confidence</b> is about whether your order will fill. High = your order is 5% or less of what trades while you're away and the price is steady. Medium = up to 15%. Low = a big share of the trading, or a jumpy price.</p><p><b>Strategy.</b> Spread fills up to 8 items and tops up the best ones so little gold sits unused. Big-ticket only looks at items worth at least 10% of the budget, and one item may take the whole budget.</p><p><b>Market history.</b> A daily job saves a year of OSRS Wiki price history. Picks falling more than 5% in a week, or that lose overnight on most nights, are marked down a confidence level. Cards show the 7-day and 30-day trend, the year's low and high, and the overnight track record (buying 6pm–6am Central, selling 6am–noon).</p><p><b>Split into</b> divides the budget evenly. With 25M split into 2 items, each pick gets up to 12.5M, so the app looks for items busy enough to absorb that. Split into 8 and each gets about 3.1M.</p><p><b>Likely profit</b> = best-case profit × the success rate measured for that confidence level. Every night the history job replays the last ~90 nights: it builds picks with the same rules, checks whether the market actually traded down to the buy offer overnight and back up by morning, and measures what share of the best-case profit each confidence level really earned. Those measured rates replace the starting guesses (High 85%, Medium 55%, Low 30%) and are shown under Model check. Picks are ranked by likely profit, so steady busy items win over risky ones. <b>Safe</b> only uses High confidence items.</p>
 <p>Items whose live price is more than 10% from their 24h average are marked <b>Price moving fast</b> in the live list and left out of plans (could be a crash, a spike or manipulation). Stale trades and margins too good to be true are hidden. Forecasts use recent averages and are not guaranteed. Prices move after game updates.</p>
 </section>
 </main>
 
+<div id="toast" role="status" aria-live="polite" style="position:fixed;left:12px;bottom:12px;max-width:380px;z-index:60;display:flex;flex-direction:column;gap:8px"></div>
 <div id="tv" hidden role="dialog" aria-label="Tour"><h3 id="tv-h"></h3><p id="tv-p"></p><div class="row"><span id="tv-n" style="font-size:13px;color:var(--mut)"></span><span style="display:flex;gap:6px"><button class="alt" id="tv-b">Back</button><button id="tv-x" class="alt">Close</button><button id="tv-f">Next</button></span></div></div>
 <script>
 {
 const B='https://prices.runescape.wiki/api/v1/osrs/',$=id=>document.getElementById(id);
 const S={get(k,d){try{return JSON.parse(localStorage.getItem('ofl_'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('ofl_'+k,JSON.stringify(v))}catch{}}};
 const RISK={c:{minVol:1000,minR:.004,maxR:.08,share:.1,only:'H'},b:{minVol:150,minR:.005,maxR:.2,share:.15},a:{minVol:30,minR:.01,maxR:.35,share:.3}};
-const FP={H:.85,M:.55,L:.3};
-let ALL=[],WL=new Set(S.get('wl',[])),TM=S.get('tm',{}),SPARK={},BYID={},HIST={},HT=0,LAT={},D24={},H1={},bf='A',backAll=[],map=null,items=[],plan=[],hidden=new Set(S.get('hidden',[])),done=S.get('done',{}),sk='xp',dir=-1;
+const FP={H:.85,M:.55,L:.3};const FP0={...FP};
+let FPN=null,BT=null,ALST=S.get('alst',{}),ALERTS=S.get('alerts',0),ALL=[],WL=new Set(S.get('wl',[])),TM=S.get('tm',{}),SPARK={},BYID={},HIST={},HT=0,LAT={},D24={},H1={},bf='A',backAll=[],map=null,items=[],plan=[],hidden=new Set(S.get('hidden',[])),done=S.get('done',{}),sk='xp',dir=-1;
 const fmt=n=>{n=Math.round(n);const a=Math.abs(n);return a>=1e9?(n/1e9).toFixed(2)+'B':a>=1e7?(n/1e6).toFixed(1)+'M':a>=1e6?(n/1e6).toFixed(2)+'M':a>=1e5?(n/1e3).toFixed(0)+'K':n.toLocaleString()};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const parse=s=>{s=String(s).toLowerCase().replace(/[, gp]/g,'');const m=s.match(/^([\d.]+)([kmb]?)$/);if(!m)return 0;return +m[1]*({k:1e3,m:1e6,b:1e9}[m[2]]||1)};
@@ -210,7 +214,7 @@ function save(){S.set('bank',$('bank').value);S.set('mem',$('mem').value);S.set(
 async function load(){
   $('st').textContent='Updating live prices…';
   try{
-    if(!map){map=await fetch(B+'mapping').then(r=>r.json());BYID=Object.fromEntries(map.map(m=>[m.id,m]));fetch('data/summary.json',{cache:'no-cache'}).then(r=>r.json()).then(j=>{HIST=j.d||{};SPARK=j.s||{};HT=j.t;build()}).catch(()=>{})}
+    if(!map){map=await fetch(B+'mapping').then(r=>r.json());BYID=Object.fromEntries(map.map(m=>[m.id,m]));fetch('data/summary.json',{cache:'no-cache'}).then(r=>r.json()).then(j=>{HIST=j.d||{};SPARK=j.s||{};HT=j.t;if(j.fp)Object.assign(FP,j.fp);FPN=j.fpn||null;BT=j.bt||null;model();build()}).catch(()=>{})}
     const [lat,d,h1]=await Promise.all(['latest','24h','1h'].map(p=>fetch(B+p).then(r=>r.json())));LAT=lat.data;D24=d.data;H1=h1.data;
     const now=Date.now()/1000;items=[];
     for(const m of map){const l=lat.data[m.id],v=d.data[m.id];
@@ -224,7 +228,7 @@ async function load(){
       items.push({fl,st:stab,id:m.id,n:m.name,mem:m.members,b,s,m:mg,r:mg/b,l:m.limit||0,v:vol,lv,hv,c,live:l.high,ic:m.icon,ex:m.examine,ha:m.highalch||0,lo:v.avgLowPrice,hi:v.avgHighPrice});}
     market(lat).catch(()=>{});
     lastOk=Date.now();$('st').textContent='Live prices updated '+new Date().toLocaleTimeString()+' · '+items.length+' items with a margin · refreshes every 2 min';
-    build();watch();timers();
+    build();watch();timers();checkAlerts();
   }catch(e){$('st').textContent='Could not reach the OSRS Wiki price API. Check your connection; retrying in 2 minutes.'}
 }
 
@@ -405,7 +409,29 @@ document.addEventListener('click',e=>{const t=e.target;
  if(t.dataset.tx){delete TM[t.dataset.tx];S.set('tm',TM);timers()}
  if(t.dataset.go){$('t-'+t.dataset.go).click()}
  if(t.dataset.lkgo){e.preventDefault();$('t-mkt').click();lkShow(+t.dataset.lkgo);mcCalc();$('lk-d').scrollIntoView({block:'start'})}});
-setInterval(timers,30000);
+setInterval(()=>{timers();checkAlerts()},30000);
+function model(){const pc0=x=>Math.round(x*100)+'%';
+ const box=$('mcheck');if(BT||FPN){box.hidden=false;box.innerHTML='<b>Model check</b> (updated daily from real market data): picks earn about <b>'+pc0(FP.H)+'</b> of best case at High confidence, <b>'+pc0(FP.M)+'</b> at Medium, <b>'+pc0(FP.L)+'</b> at Low.'+(BT?' Backtest at 10M Balanced over the last '+BT.nights+' nights: <b>'+(BT.avg>=0?'+':'')+(BT.avg*100).toFixed(2)+'% per night</b> on average, profitable on '+pc0(BT.win)+' of nights.':'')+' <a href="#" data-go="help" style="color:inherit">Details</a>'}
+ if(!BT)return;const mx=Math.max(...BT.last.map(x=>Math.abs(x[2])),1);
+ $('mdet').innerHTML='<div class="sum"><div><span>Avg return per night</span><b class="'+(BT.avg>=0?'up':'dn')+'">'+(BT.avg>=0?'+':'')+(BT.avg*100).toFixed(2)+'%</b><span>10M Balanced, '+BT.nights+' nights</span></div><div><span>Profitable nights</span><b>'+pc0(BT.win)+'</b></div><div><span>Backtest total profit</span><b>'+(BT.total>=0?'+':'')+fmt(BT.total)+'</b></div></div>'+
+ '<table class="bk" style="margin-top:12px"><thead><tr><th>Confidence</th><th>Starting guess</th><th>Measured</th><th>Picks scored</th></tr></thead><tbody>'+['H','M','L'].map(c=>'<tr><td>'+{H:'High',M:'Medium',L:'Low'}[c]+'</td><td>'+pc0(FP0[c])+'</td><td>'+pc0(FP[c])+'</td><td>'+(FPN?(FPN[c]||0).toLocaleString():'–')+'</td></tr>').join('')+'</tbody></table>'+
+ '<h3 style="font:600 18px Outfit,sans-serif;margin:16px 0 6px">Last 14 nights (backtest)</h3>'+BT.last.map(x=>'<div style="display:grid;grid-template-columns:90px 1fr 90px;gap:8px;align-items:center;font-size:13px;margin:3px 0"><span>'+x[0].slice(5)+'</span><span style="display:block;height:12px;border-radius:4px;background:'+(x[2]>=0?'#2fbf71':'#e0483a')+';width:'+Math.max(2,Math.abs(x[2])/mx*100)+'%"></span><span style="text-align:right">'+(x[2]>=0?'+':'')+fmt(x[2])+'</span></div>').join('')+
+ '<p style="color:var(--mut);font-size:13px">Backtest assumptions: buy at the previous day\'s average low + 1, filled if the night\'s average low reached it (up to a quarter of the night\'s volume), sold at the lower of the target and the morning average high, after tax. Real fills depend on the order queue, so treat it as a guide.</p>'}
+function upd(){const n=new Date(),utcDay=n.getUTCDay(),h=n.getUTCHours(),b=$('upd');
+ if(utcDay===3&&h<20){b.hidden=false;b.innerHTML='<b>Game update day.</b> OSRS usually updates on Wednesday mornings (around 5:30am Central). Prices can jump or crash on items tied to new content. Consider smaller positions and check prices again after the update.'}
+ else if(utcDay===2&&h>=17||utcDay===3&&h<0){b.hidden=false;b.innerHTML='<b>Game update tomorrow morning.</b> Offers left overnight will still be open when the update lands. Prefer steady, high-confidence items tonight.'}
+ else b.hidden=true}
+upd();setInterval(upd,600000);
+let actx=null;function beep(){try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=880;g.gain.value=.08;o.connect(g);g.connect(actx.destination);o.start();o.stop(actx.currentTime+.25)}catch{}}
+function toast(msg){const t=document.createElement('div');t.className='warn';t.style.cssText='margin:0;box-shadow:0 6px 24px #0006;background:var(--bg)';t.textContent=msg;const x=document.createElement('button');x.textContent='OK';x.className='alt';x.style.cssText='margin-left:10px;min-height:32px;padding:2px 10px';x.onclick=()=>t.remove();t.append(x);$('toast').append(t);setTimeout(()=>t.remove(),60000)}
+function alertOut(title,msg){if(!ALERTS)return;toast(title+': '+msg);beep();try{if(window.Notification&&Notification.permission==='granted')new Notification(title,{body:msg})}catch{}}
+function checkAlerts(){const lp=S.get('lastPlan',null);if(lp)for(const p of lp.p){if(p.sold)continue;const a=advise(p),k=String(p.id),prev=ALST[k];
+  if(prev!==a.t&&/Raise|Sell at target|Review/.test(a.t)&&prev!==undefined)alertOut(p.n,a.t+' — sell at '+a.px.toLocaleString());ALST[k]=a.t}
+ const now=Date.now();for(const id in TM){const done=TM[id]+4*3600000<=now,k='t'+id;if(done&&!ALST[k]){alertOut((BYID[id]||{}).name||'Item','Buy limit has reset. You can buy again.');ALST[k]=1}if(!done)delete ALST[k]}
+ S.set('alst',ALST)}
+function alertLabel(){$('alertBtn').textContent=ALERTS?'Alerts on (tap to turn off)':'Turn on alerts'}
+$('alertBtn').onclick=async()=>{ALERTS=ALERTS?0:1;S.set('alerts',ALERTS);if(ALERTS){beep();try{if(window.Notification&&Notification.permission==='default')await Notification.requestPermission()}catch{}toast('Alerts are on. Keep this page open (a tab in the background is fine) to get a sound and notification when a held item hits its target, drops below what you paid, or a buy limit resets.')}alertLabel()};
+alertLabel();
 const TOUR=[
 ['#bank','1. Set your budget','Type how much gold to invest, like 10m or 250m, or tap a quick button. Only put in what you can leave on the GE overnight.','plan'],
 ['#mem','2. Members or F2P','Members get 8 GE slots, F2P gets 3. The plan never uses more slots than you have, and F2P only shows F2P items.','plan'],
@@ -422,6 +448,7 @@ const TOUR=[
 ['#lock','Lock in your plan','After placing your offers, tick Offer placed on each one you actually bought, then tap this. Only ticked items go to the Morning checklist (if none are ticked, the whole plan does). Locking again adds to items you already hold.','plan'],
 ['#lk','Look up any item','Search every tradeable item (not just today\'s picks) for live prices, margins, 30-day chart, year history and stats. Margin check: type what you paid to insta-buy 1 and got for insta-selling 1 to see the real margin. Already bought something? Use Add my flip to get morning sell advice on it.','mkt'],
 ['#t-watch','Watchlist & timers','Tap ☆ Watch on any item to follow its price and margin here. Tap Start 4h limit timer when your first buy fills to see when you can buy that item again.','watch'],
+['#alertBtn','Alerts','Turn this on and keep the page open. You get a sound and a notification when a held item reaches its target or drops below what you paid, or when a buy limit timer finishes.','plan'],
 ['#t-hist','Profit history','In the morning, tap Mark as sold on each card, or import your RuneLite GE history. Trades are logged here with profit after tax.','hist'],
 ['.warn','Before a real trade','Check each price in the GE window before you place the offer. If it is far from the buy price shown, skip the item. That\'s it. Good luck!','plan']];
 let ti=0;const showView=v=>$('t-'+v).click();
