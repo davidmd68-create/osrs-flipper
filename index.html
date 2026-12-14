@@ -30,6 +30,7 @@ button.alt{background:transparent;color:inherit;border:1px solid var(--line)}
 <div class="f">
 <label>Budget (gp)<input id="bank" inputmode="numeric" value="10m"></label>
 <label>Account<select id="mem"><option value="m">Members (8 GE slots)</option><option value="f">F2P (3 GE slots)</option></select></label>
+<label>Split into<select id="slots"><option value="0">All my GE slots</option><option value="1">1 item</option><option value="2">2 items</option><option value="3">3 items</option><option value="4">4 items</option><option value="5">5 items</option><option value="6">6 items</option><option value="7">7 items</option><option value="8">8 items</option></select></label>
 <label>Hours away<select id="hrs"><option>6</option><option selected>8</option><option>10</option><option>12</option></select></label>
 <label>Risk<select id="risk"><option value="c">Safe: high volume, steady</option><option value="b" selected>Balanced</option><option value="a">Aggressive: bigger margins</option></select></label>
 </div>
@@ -92,7 +93,7 @@ details summary{cursor:pointer;font-weight:600;font-size:14px;min-height:32px;di
 <div><span>Invested</span><b id="s-inv">–</b></div>
 <div><span>Likely profit (after tax)</span><b id="s-pro" class="p">–</b><span id="s-best"></span></div>
 <div><span>Likely return</span><b id="s-roi">–</b></div>
-<div><span>Slots used</span><b id="s-slot">–</b></div>
+<div><span>Items</span><b id="s-slot">–</b><span id="s-left"></span></div>
 </div>
 <p class="warn">Before you place real offers: check each price in the GE window first. Likely profit allows for partial fills, but prices can still move overnight.</p>
 <div class="row" style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
@@ -100,7 +101,8 @@ details summary{cursor:pointer;font-weight:600;font-size:14px;min-height:32px;di
 </div>
 <div class="plan" id="plan"></div>
 <h2>More picks</h2>
-<p style="color:var(--mut);font-size:14px;margin-top:0">Next best items. Tap Skip item on any card above and the next one here moves into the plan.</p>
+<p style="color:var(--mut);font-size:14px;margin-top:0">Next best items at your budget per item. Tap Skip item on any card above and the next one here moves into the plan.</p>
+<div class="chips" id="bf"><button data-bf="A">All</button><button data-bf="H">High</button><button data-bf="M">Medium</button><button data-bf="L">Low</button></div>
 <div class="scroll"><table class="bk"><thead><tr><th>Item</th><th>Buy offer</th><th>Sell target</th><th>Margin</th><th>Qty</th><th>Confidence</th><th>Likely profit</th></tr></thead><tbody id="back"></tbody></table></div>
 </section>
 
@@ -143,7 +145,7 @@ th:first-child,td:first-child{text-align:left}td a{color:inherit;font-weight:600
 <p><b>Buy offer</b> = the 24-hour average instant-sell price, plus 1 gp. Low offers fill slowly, which is why overnight works.</p>
 <p><b>Sell target</b> = the 24-hour average instant-buy price, minus 1 gp. <b>Margin</b> is after the 2% GE tax (none under 50 gp, capped at 5M per item).</p>
 <p><b>Quantity</b> is capped by your share of the budget, one 4-hour buy limit, and a fair share of the volume that trades while you're away. If an offer fills its limit early, you can place another one 4 hours after the first fill.</p><p><b>Not included:</b> Old school bonds. A bond bought on the GE becomes untradeable, so it can't be flipped.</p><p><b>Before a real trade:</b> check the price in the GE window. If the item is trading far from the buy offer shown here, skip it. Offers keep filling while you're logged out.</p>
-<p><b>Confidence</b> is about whether your order will fill. High = your order is 5% or less of what trades while you're away and the price is steady. Medium = up to 15%. Low = a big share of the trading, or a jumpy price.</p><p><b>Likely profit</b> = best-case profit × fill chance (High 85%, Medium 55%, Low 30%). Picks are ranked by likely profit, so steady busy items win over risky ones. <b>Safe</b> only uses High confidence items.</p>
+<p><b>Confidence</b> is about whether your order will fill. High = your order is 5% or less of what trades while you're away and the price is steady. Medium = up to 15%. Low = a big share of the trading, or a jumpy price.</p><p><b>Split into</b> divides the budget evenly. With 25M split into 2 items, each pick gets up to 12.5M, so the app looks for items busy enough to absorb that. Split into 8 and each gets about 3.1M.</p><p><b>Likely profit</b> = best-case profit × fill chance (High 85%, Medium 55%, Low 30%). Picks are ranked by likely profit, so steady busy items win over risky ones. <b>Safe</b> only uses High confidence items.</p>
 <p>Hidden: items with stale trades, prices far from their 24h average (likely manipulated), and margins too good to be true. Forecasts use recent averages and are not guaranteed. Prices move after game updates.</p>
 </section>
 </main>
@@ -153,9 +155,9 @@ th:first-child,td:first-child{text-align:left}td a{color:inherit;font-weight:600
 {
 const B='https://prices.runescape.wiki/api/v1/osrs/',$=id=>document.getElementById(id);
 const S={get(k,d){try{return JSON.parse(localStorage.getItem('ofl_'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('ofl_'+k,JSON.stringify(v))}catch{}}};
-const RISK={c:{minVol:1000,minR:.004,maxR:.06,share:.1,maxPct:.25,only:'H'},b:{minVol:200,minR:.006,maxR:.12,share:.15,maxPct:.18},a:{minVol:50,minR:.01,maxR:.25,share:.25,maxPct:.5}};
+const RISK={c:{minVol:1000,minR:.004,maxR:.08,share:.1,only:'H'},b:{minVol:150,minR:.005,maxR:.2,share:.15},a:{minVol:30,minR:.01,maxR:.35,share:.3}};
 const FP={H:.85,M:.55,L:.3};
-let map=null,items=[],plan=[],hidden=new Set(S.get('hidden',[])),done=S.get('done',{}),sk='r',dir=-1;
+let bf='A',backAll=[],map=null,items=[],plan=[],hidden=new Set(S.get('hidden',[])),done=S.get('done',{}),sk='r',dir=-1;
 const fmt=n=>{n=Math.round(n);const a=Math.abs(n);return a>=1e9?(n/1e9).toFixed(2)+'B':a>=1e7?(n/1e6).toFixed(1)+'M':a>=1e6?(n/1e6).toFixed(2)+'M':a>=1e5?(n/1e3).toFixed(0)+'K':n.toLocaleString()};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const parse=s=>{s=String(s).toLowerCase().replace(/[, gp]/g,'');const m=s.match(/^([\d.]+)([kmb]?)$/);if(!m)return 0;return +m[1]*({k:1e3,m:1e6,b:1e9}[m[2]]||1)};
@@ -163,8 +165,8 @@ const NOFLIP=new Set([13190]);
 const tax=p=>p<50?0:Math.min(Math.floor(p*.02),5e6);
 
 [['1M',1e6],['5M',5e6],['10M',1e7],['25M',2.5e7],['50M',5e7],['100M',1e8],['500M',5e8]].forEach(([t,v])=>{const b=document.createElement('button');b.textContent=t;b.onclick=()=>{$('bank').value=t.toLowerCase();save();build()};document.querySelector('.chips').append(b)});
-$('bank').value=S.get('bank','10m');$('mem').value=S.get('mem','m');$('hrs').value=S.get('hrs','8');$('risk').value=S.get('risk','b');
-function save(){S.set('bank',$('bank').value);S.set('mem',$('mem').value);S.set('hrs',$('hrs').value);S.set('risk',$('risk').value)}
+$('bank').value=S.get('bank','10m');$('mem').value=S.get('mem','m');$('hrs').value=S.get('hrs','8');$('risk').value=S.get('risk','b');$('slots').value=S.get('slots','0');
+function save(){S.set('bank',$('bank').value);S.set('mem',$('mem').value);S.set('hrs',$('hrs').value);S.set('risk',$('risk').value);S.set('slots',$('slots').value)}
 
 async function load(){
   $('st').textContent='Updating live prices…';
@@ -188,24 +190,24 @@ async function load(){
 }
 
 function build(){
-  const bank=parse($('bank').value),f2p=$('mem').value==='f',hrs=+$('hrs').value,R=RISK[$('risk').value],slots=f2p?3:8;
+  const bank=parse($('bank').value),f2p=$('mem').value==='f',hrs=+$('hrs').value,R=RISK[$('risk').value],max=f2p?3:8,slots=Math.min(max,+$('slots').value||max),per=bank/slots;
   const cand=[];
   for(const i of items){
     if(hidden.has(i.id)||NOFLIP.has(i.id)||(f2p&&i.mem)||i.v<R.minVol||i.r<R.minR||i.r>R.maxR)continue;
     const win=Math.min(i.lv,i.hv)*hrs/24;if(win<1)continue;
-    const q0=Math.min(i.l||Infinity,Math.floor(win*R.share),Math.floor(bank*R.maxPct/i.b));if(q0<1)continue;
-    const pct=q0/win,c=pct<=.05&&i.st<.04&&i.v>=1000?'H':pct<=.15&&i.st<.08?'M':'L';
+    const q0=Math.min(i.l||Infinity,Math.floor(win*R.share),Math.floor(per/i.b));if(q0<1)continue;
+    const pct=q0/win,fillPct=q0*i.b/per,c=pct<=.05&&i.st<.04&&i.v>=1000?'H':pct<=.15&&i.st<.08?'M':'L';
     if(R.only&&c!==R.only)continue;
-    cand.push({...i,q0,c,why:'Your order is '+Math.max(1,Math.round(pct*100))+'% of what trades while you are away; price moved '+(i.st*100).toFixed(1)+'% from its 24h average',ex:i.ex,xp:q0*i.m*FP[c]});}
+    cand.push({...i,q0,c,fillPct,why:'Your order is '+Math.max(1,Math.round(pct*100))+'% of what trades while you are away; price moved '+(i.st*100).toFixed(1)+'% from its 24h average',ex:i.ex,xp:q0*i.m*FP[c]});}
   cand.sort((a,b)=>b.xp-a.xp);
   plan=[];let left=bank;const used=new Set();
-  for(const i of cand){if(plan.length>=slots||left<bank*.01)break;
-    const q=Math.min(i.q0,Math.floor(left/i.b));if(q<1||q*i.b<bank*.01)continue;
+  for(const i of cand){if(plan.length>=slots||left<1)break;
+    const q=Math.min(i.q0,Math.floor(left/i.b));if(q<1||q*i.b<per*.25)continue;
     plan.push({...i,q,cost:q*i.b,pro:q*i.m,exp:q*i.m*FP[i.c]});used.add(i.id);left-=q*i.b}
-  const back=cand.filter(i=>!used.has(i.id)).slice(0,15);
+  backAll=cand.filter(i=>!used.has(i.id));const back=backAll.filter(i=>bf==='A'||i.c===bf).slice(0,40);
   const inv=plan.reduce((a,p)=>a+p.cost,0),pro=plan.reduce((a,p)=>a+p.pro,0),exp=plan.reduce((a,p)=>a+p.exp,0);
   $('s-inv').textContent=fmt(inv)+(bank?' of '+fmt(bank):'');$('s-pro').textContent='+'+fmt(exp);$('s-best').textContent='Best case if everything fills: +'+fmt(pro);
-  $('s-roi').textContent=inv?(exp/inv*100).toFixed(1)+'%':'–';$('s-slot').textContent=plan.length+' / '+slots;
+  $('s-roi').textContent=inv?(exp/inv*100).toFixed(1)+'%':'–';$('s-slot').textContent=plan.length+' / '+slots;$('s-left').textContent=left>=bank*.05?fmt(left)+' left uninvested: these items can\'t absorb that much overnight. Try more items or a higher risk.':'';
   $('plan').innerHTML=plan.length?plan.map(card).join(''):'<p>No picks for this budget and risk level right now. Try Balanced or a bigger budget.</p>';
   $('back').innerHTML=back.length?back.map(i=>'<tr><td><img src="'+IMG(i.ic)+'" alt="" width="24" height="24" style="vertical-align:middle;object-fit:contain"> <a href="'+WIKI(i.n)+'" target="_blank" rel="noopener">'+esc(i.n)+'</a></td><td>'+i.b.toLocaleString()+'</td><td>'+i.s.toLocaleString()+'</td><td>'+(i.r*100).toFixed(1)+'%</td><td>'+i.q0.toLocaleString()+'</td><td>'+{H:'High',M:'Medium',L:'Low'}[i.c]+'</td><td>+'+fmt(i.xp)+'</td></tr>').join(''):'<tr><td colspan="7">No more picks at this setting.</td></tr>';
   S.set('lastPlan',{t:Date.now(),p:plan.map(p=>({id:p.id,n:p.n,b:p.b,s:p.s,q:p.q}))});
@@ -265,23 +267,25 @@ document.addEventListener('click',async e=>{const t=e.target;
   if(t.dataset.cp){t.dataset.lb=t.dataset.lb||t.textContent;try{await navigator.clipboard.writeText(t.dataset.cp);t.textContent='Copied'}catch{t.textContent=t.dataset.cp}setTimeout(()=>{if(t.textContent==='Copied')t.textContent=t.dataset.lb},1500)}
   if(t.dataset.hide){hidden.add(+t.dataset.hide);S.set('hidden',[...hidden]);build()}
   if(t.dataset.done){done[t.dataset.done]=t.checked;S.set('done',done);t.closest('.card').classList.toggle('done',t.checked)}
+  if(t.dataset.bf){bf=t.dataset.bf;document.querySelectorAll('#bf button').forEach(b=>b.style.outline=b.dataset.bf===bf?'3px solid var(--acc)':'');build()}
   if(t.dataset.k){dir=t.dataset.k===sk?-dir:-1;sk=t.dataset.k;mkt()}});
 $('copy').onclick=async()=>{const txt='Overnight GE plan ('+new Date().toLocaleDateString()+')\n'+plan.map(p=>p.n+': buy '+p.q.toLocaleString()+' @ '+p.b.toLocaleString()+' → sell @ '+p.s.toLocaleString()+' (+'+fmt(p.pro)+')').join('\n');
   try{await navigator.clipboard.writeText(txt);$('copy').textContent='Copied!'}catch{$('copy').textContent='Copy blocked'}setTimeout(()=>$('copy').textContent='Copy plan',1500)};
 $('refresh').onclick=load;$('clearx').onclick=()=>{hidden.clear();S.set('hidden',[]);build()};
-['bank','mem','hrs','risk'].forEach(id=>$(id).addEventListener('input',()=>{save();build()}));$('q').addEventListener('input',mkt);
+['bank','mem','hrs','risk','slots'].forEach(id=>$(id).addEventListener('input',()=>{save();build()}));$('q').addEventListener('input',mkt);
 const views=['plan','morn','day','mkt','help'];views.forEach(v=>$('t-'+v).onclick=()=>{views.forEach(x=>{$('v-'+x).hidden=x!==v;$('t-'+x).setAttribute('aria-selected',x===v)})});
 const TOUR=[
 ['#bank','1. Set your budget','Type how much gold to invest, like 10m or 250m, or tap a quick button. Only put in what you can leave on the GE overnight.','plan'],
 ['#mem','2. Members or F2P','Members get 8 GE slots, F2P gets 3. The plan never uses more slots than you have, and F2P only shows F2P items.','plan'],
 ['#hrs','3. Hours away','How long until you check back. Longer nights mean more of the day\'s trading can fill your offers.','plan'],
-['#risk','4. Risk','Safe picks busy items with small, steady margins. Aggressive allows thinner trading and bigger margins, but offers may only part-fill.','plan'],
-['.sum','5. The forecast','Total invested and the likely profit after the 2% GE tax, allowing for offers that only part-fill. The best case (everything fills) is shown underneath.','plan'],
-['#plan .card','6. Each pick','Place a buy offer at the price shown for the quantity shown. Copy buy price copies the number. Skip item swaps in the next pick from the More picks list. Tick Offer placed as you go.','plan'],
-['#plan details','7. Item stats','Open this for the item\'s combat bonuses from the OSRS Wiki. The name links to the wiki page.','plan'],
-['#t-morn','8. In the morning','Collect what filled and cancel unfilled offers. This tab compares each item with the live price and tells you to sell at target, sell at live, or hold.','morn'],
-['#t-day','9. Market today','Yesterday\'s market: gold traded, risers, fallers, most traded and high-alch profits.','day'],
-['#t-mkt','10. All live flips','Every item with a margin right now, sortable and searchable.','mkt'],
+['#slots','4. Split into','Choose how many items to spread the budget across. 2 items means bigger orders in each; 8 spreads the risk. The budget is split evenly and the picks update to fit.','plan'],
+['#risk','5. Risk','Safe picks busy items with small, steady margins. Aggressive allows thinner trading and bigger margins, but offers may only part-fill.','plan'],
+['.sum','6. The forecast','Total invested and the likely profit after the 2% GE tax, allowing for offers that only part-fill. The best case (everything fills) is shown underneath.','plan'],
+['#plan .card','7. Each pick','Place a buy offer at the price shown for the quantity shown. Copy buy price copies the number. Skip item swaps in the next pick from the More picks list. Tick Offer placed as you go.','plan'],
+['#plan details','8. Item stats','Open this for the item\'s combat bonuses from the OSRS Wiki. The name links to the wiki page.','plan'],
+['#t-morn','9. In the morning','Collect what filled and cancel unfilled offers. This tab compares each item with the live price and tells you to sell at target, sell at live, or hold.','morn'],
+['#t-day','10. Market today','Yesterday\'s market: gold traded, risers, fallers, most traded and high-alch profits.','day'],
+['#t-mkt','11. All live flips','Every item with a margin right now, sortable and searchable.','mkt'],
 ['.warn','Before a real trade','Check each price in the GE window before you place the offer. If it is far from the buy price shown, skip the item. That\'s it. Good luck!','plan']];
 let ti=0;const showView=v=>$('t-'+v).click();
 function tour(i){document.querySelectorAll('.hl').forEach(e=>e.classList.remove('hl'));if(i<0||i>=TOUR.length){$('tv').hidden=true;S.set('toured',1);return}
