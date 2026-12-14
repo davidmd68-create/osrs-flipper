@@ -1,1 +1,4 @@
 .cache/
+tracker/.dev.vars
+tracker/node_modules/
+tracker/.wrangler/

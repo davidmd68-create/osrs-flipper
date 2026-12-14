@@ -1,0 +1,125 @@
+// Overnight GE Flipper - shared trade tracker (Cloudflare Worker + D1)
+//
+// POST /dink/<personKey>      Dink "Grand Exchange" webhook target (one secret link per person)
+// GET  /api/trades?since=ms   Everyone's GE trades            (header X-Group: <group code>)
+// GET  /api/people            Group members and last activity (header X-Group)
+// GET  /api/state/<name>      Shared app data, e.g. watchlist (header X-Group)
+// PUT  /api/state/<name>      Save shared app data            (header X-Group)
+// GET  /health                Quick check
+//
+// Secrets (set with `wrangler secret put`): GROUP_CODE  - the code everyone types into the site once
+//                                           PEOPLE      - JSON {"<personKey>": "Dave", "<personKey2>": "Brett"}
+
+const json = (obj, status = 200, extra = {}) =>
+  new Response(JSON.stringify(obj), { status, headers: { "content-type": "application/json", ...extra } });
+
+function cors(req, env) {
+  const origin = req.headers.get("origin") || "";
+  const allowed = (env.ALLOWED_ORIGINS || "").split(",").map(s => s.trim()).filter(Boolean);
+  const ok = allowed.includes(origin) || /^http:\/\/localhost(:\d+)?$/.test(origin);
+  return ok ? {
+    "access-control-allow-origin": origin,
+    "access-control-allow-methods": "GET,PUT,OPTIONS",
+    "access-control-allow-headers": "content-type,x-group",
+    "access-control-max-age": "86400",
+    vary: "origin",
+  } : {};
+}
+
+async function readDink(req) {
+  const ct = req.headers.get("content-type") || "";
+  if (ct.includes("multipart/form-data")) {
+    const form = await req.formData();
+    const p = form.get("payload_json");
+    return p ? JSON.parse(typeof p === "string" ? p : await p.text()) : null;
+  }
+  if (ct.includes("application/json")) return await req.json();
+  return null;
+}
+
+function people(env) {
+  try { return JSON.parse(env.PEOPLE || "{}"); } catch { return {}; }
+}
+
+function sameCode(a, b) { // constant-time compare
+  if (!a || !b || a.length !== b.length) return false;
+  let d = 0;
+  for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return d === 0;
+}
+
+export default {
+  async fetch(req, env) {
+    const url = new URL(req.url);
+    const c = cors(req, env);
+    if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: c });
+    if (url.pathname === "/health") return json({ ok: true }, 200, c);
+
+    // ---- Dink webhook ----
+    const dm = url.pathname.match(/^\/dink\/([A-Za-z0-9_-]{8,64})$/);
+    if (dm && req.method === "POST") {
+      const person = people(env)[dm[1]];
+      if (!person) return json({ error: "unknown link" }, 404);
+      let body;
+      try { body = await readDink(req); } catch { return json({ error: "bad payload" }, 400); }
+      if (!body || body.type !== "GRAND_EXCHANGE" || !body.extra || !body.extra.item) {
+        return json({ ok: true, ignored: true }); // other Dink notifications are accepted and dropped
+      }
+      const x = body.extra, it = x.item;
+      const id = Number(it.id), qty = Number(it.quantity), price = Number(it.priceEach);
+      if (!Number.isFinite(id) || !Number.isFinite(qty) || !Number.isFinite(price) || qty < 0) {
+        return json({ error: "bad item" }, 400);
+      }
+      await env.DB.prepare(
+        `INSERT INTO trades (ts, person, player, account_hash, slot, status, item_id, item_name, qty, price_each,
+                             target_price, target_qty, seller_tax, market_price)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)`
+      ).bind(
+        Date.now(), person, String(body.playerName || "").slice(0, 32), String(body.dinkAccountHash || "").slice(0, 80),
+        Number(x.slot) || null, String(x.status || "").slice(0, 24), id, String(it.name || "").slice(0, 80), qty, price,
+        Number(x.targetPrice) || null, Number(x.targetQuantity) || null, Number(x.sellerTax) || 0, Number(x.marketPrice) || null
+      ).run();
+      return json({ ok: true });
+    }
+
+    // ---- Site API (group code required) ----
+    if (url.pathname.startsWith("/api/")) {
+      if (!sameCode(req.headers.get("x-group") || "", env.GROUP_CODE || "")) return json({ error: "wrong group code" }, 401, c);
+
+      if (url.pathname === "/api/trades" && req.method === "GET") {
+        const since = Number(url.searchParams.get("since") || 0);
+        const { results } = await env.DB.prepare(
+          `SELECT id, ts, person, player, slot, status, item_id, item_name, qty, price_each, target_price, target_qty, seller_tax
+           FROM trades WHERE ts > ?1 ORDER BY ts LIMIT 5000`
+        ).bind(since).all();
+        return json({ now: Date.now(), trades: results }, 200, c);
+      }
+      if (url.pathname === "/api/people" && req.method === "GET") {
+        const { results } = await env.DB.prepare(
+          `SELECT person, MAX(ts) AS last, COUNT(*) AS n FROM trades GROUP BY person`
+        ).all();
+        const names = [...new Set(Object.values(people(env)))];
+        return json({ people: names.map(n => ({ name: n, ...(results.find(r => r.person === n) || { last: null, n: 0 }) })) }, 200, c);
+      }
+      const sm = url.pathname.match(/^\/api\/state\/([a-z0-9_-]{1,40})$/);
+      if (sm) {
+        if (req.method === "GET") {
+          const row = await env.DB.prepare(`SELECT value, ts FROM state WHERE name = ?1`).bind(sm[1]).first();
+          return json(row ? { value: JSON.parse(row.value), ts: row.ts } : { value: null, ts: 0 }, 200, c);
+        }
+        if (req.method === "PUT") {
+          const text = await req.text();
+          if (text.length > 200000) return json({ error: "too large" }, 413, c);
+          try { JSON.parse(text); } catch { return json({ error: "not JSON" }, 400, c); }
+          const ts = Date.now();
+          await env.DB.prepare(
+            `INSERT INTO state (name, value, ts) VALUES (?1, ?2, ?3)
+             ON CONFLICT(name) DO UPDATE SET value = excluded.value, ts = excluded.ts`
+          ).bind(sm[1], text, ts).run();
+          return json({ ok: true, ts }, 200, c);
+        }
+      }
+    }
+    return json({ error: "not found" }, 404, c);
+  },
+};

@@ -1,0 +1,11 @@
+name = "ge-flipper-tracker"
+main = "src/index.js"
+compatibility_date = "2024-11-01"
+
+[vars]
+ALLOWED_ORIGINS = "https://davidmd68-create.github.io"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "ge-flipper"
+database_id = "REPLACE_AFTER_CREATE"
