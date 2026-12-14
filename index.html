@@ -169,7 +169,7 @@ th:first-child,td:first-child{text-align:left}td a{color:inherit;font-weight:600
 <p><b>Sell target</b> = the 24-hour average instant-buy price, minus 1 gp. <b>Margin</b> is after the 2% GE tax (none under 50 gp, capped at 5M per item).</p>
 <p><b>Quantity</b> is capped by your share of the budget, one 4-hour buy limit, and a fair share of the volume that trades while you're away. If an offer fills its limit early, you can place another one 4 hours after the first fill.</p><p><b>Not included:</b> Old school bonds. A bond bought on the GE becomes untradeable, so it can't be flipped.</p><p><b>Before a real trade:</b> check the price in the GE window. If the item is trading far from the buy offer shown here, skip it. Offers keep filling while you're logged out.</p>
 <p><b>Confidence</b> is about whether your order will fill. High = your order is 5% or less of what trades while you're away and the price is steady. Medium = up to 15%. Low = a big share of the trading, or a jumpy price.</p><p><b>Strategy.</b> Spread fills up to 8 items and tops up the best ones so little gold sits unused. Big-ticket only looks at items worth at least 10% of the budget, and one item may take the whole budget.</p><p><b>Market history.</b> A daily job saves a year of OSRS Wiki price history. Picks falling more than 5% in a week, or that lose overnight on most nights, are marked down a confidence level. Cards show the 7-day and 30-day trend, the year's low and high, and the overnight track record (buying 6pm–6am Central, selling 6am–noon).</p><p><b>Split into</b> divides the budget evenly. With 25M split into 2 items, each pick gets up to 12.5M, so the app looks for items busy enough to absorb that. Split into 8 and each gets about 3.1M.</p><p><b>Likely profit</b> = best-case profit × fill chance (High 85%, Medium 55%, Low 30%). Picks are ranked by likely profit, so steady busy items win over risky ones. <b>Safe</b> only uses High confidence items.</p>
-<p>Hidden: items with stale trades, prices far from their 24h average (likely manipulated), and margins too good to be true. Forecasts use recent averages and are not guaranteed. Prices move after game updates.</p>
+<p>Items whose live price is more than 10% from their 24h average are marked <b>Price moving fast</b> in the live list and left out of plans (could be a crash, a spike or manipulation). Stale trades and margins too good to be true are hidden. Forecasts use recent averages and are not guaranteed. Prices move after game updates.</p>
 </section>
 </main>
 
@@ -201,11 +201,11 @@ async function load(){
       if(!l||!v||!l.high||!l.low||!v.avgHighPrice||!v.avgLowPrice)continue;
       if(now-Math.max(l.highTime,l.lowTime)>7200)continue;
       const dh=Math.abs(l.high/v.avgHighPrice-1),dl=Math.abs(l.low/v.avgLowPrice-1);
-      if(dh>.1||dl>.1)continue;
+      const fl=dh>.1||dl>.1;
       const b=v.avgLowPrice+1,s=v.avgHighPrice-1,mg=s-b-tax(s);if(mg<=0)continue;
       const lv=v.lowPriceVolume||0,hv=v.highPriceVolume||0,vol=lv+hv;
       const stab=Math.max(dh,dl),c=vol>=5000&&stab<.03?'H':vol>=500&&stab<.06?'M':'L';
-      items.push({st:stab,id:m.id,n:m.name,mem:m.members,b,s,m:mg,r:mg/b,l:m.limit||0,v:vol,lv,hv,c,live:l.high,ic:m.icon,ex:m.examine,ha:m.highalch||0,lo:v.avgLowPrice,hi:v.avgHighPrice});}
+      items.push({fl,st:stab,id:m.id,n:m.name,mem:m.members,b,s,m:mg,r:mg/b,l:m.limit||0,v:vol,lv,hv,c,live:l.high,ic:m.icon,ex:m.examine,ha:m.highalch||0,lo:v.avgLowPrice,hi:v.avgHighPrice});}
     market(lat).catch(()=>{});
     lastOk=Date.now();$('st').textContent='Live prices updated '+new Date().toLocaleTimeString()+' · '+items.length+' items with a margin · refreshes every 2 min';
     build();
@@ -220,7 +220,7 @@ function build(){
   const slots=Math.min(max,+$('slots').value||(big?2:max)),per=big?bank:bank/slots,minB=big?Math.max(1e6,bank*.1):0;
   const cand=[];
   for(const i of items){
-    if(hidden.has(i.id)||NOFLIP.has(i.id)||(f2p&&i.mem))continue;
+    if(i.fl||hidden.has(i.id)||NOFLIP.has(i.id)||(f2p&&i.mem))continue;
     if(big){if(i.b<minB||i.v<10||i.r<.001||i.r>.2)continue}
     else if(i.v<R.minVol||i.r<R.minR||i.r>R.maxR)continue;
     const raw=Math.min(i.lv,i.hv)*hrs/24;if(!big&&raw<1)continue;const win=Math.max(.5,raw);
@@ -281,7 +281,7 @@ document.addEventListener('change',e=>{const t=e.target,k=t.dataset.mb??t.datase
 function mkt(){const q=$('q').value.toLowerCase(),f2p=$('mem').value==='f';
   const rows=items.filter(i=>(!f2p||!i.mem)&&(!q||i.n.toLowerCase().includes(q))&&i.r<=.3&&i.v>=50);
   rows.sort((a,b)=>(typeof a[sk]==='string'?a[sk].localeCompare(b[sk]):a[sk]-b[sk])*dir);
-  $('tb').innerHTML=rows.slice(0,200).map(i=>'<tr><td><a href="https://prices.runescape.wiki/osrs/item/'+i.id+'" target="_blank" rel="noopener">'+esc(i.n)+'</a></td><td>'+fmt(i.b)+'</td><td>'+fmt(i.s)+'</td><td>'+fmt(i.m)+'</td><td>'+(i.r*100).toFixed(1)+'%</td><td>'+(i.l?fmt(i.l):'?')+'</td><td>'+fmt(i.v)+'</td><td>'+{H:'High',M:'Medium',L:'Low'}[i.c]+'</td></tr>').join('')}
+  $('tb').innerHTML=rows.slice(0,200).map(i=>'<tr><td><a href="https://prices.runescape.wiki/osrs/item/'+i.id+'" target="_blank" rel="noopener">'+esc(i.n)+'</a>'+(i.fl?' <span class="tag L" title="Price is more than 10% away from its 24h average. Not used in plans.">Price moving fast</span>':'')+'</td><td>'+fmt(i.b)+'</td><td>'+fmt(i.s)+'</td><td>'+fmt(i.m)+'</td><td>'+(i.r*100).toFixed(1)+'%</td><td>'+(i.l?fmt(i.l):'?')+'</td><td>'+fmt(i.v)+'</td><td>'+{H:'High',M:'Medium',L:'Low'}[i.c]+'</td></tr>').join('')}
 
 let mkDay=0;
 async function market(lat){
@@ -349,7 +349,7 @@ function lkShow(id){const m=BYID[id];if(!m)return;const l=LAT[id]||{},d=D24[id]|
  const now=l.high&&l.low?l.high-l.low-tax(l.high):null,b=d.avgLowPrice?d.avgLowPrice+1:null,sv=d.avgHighPrice?d.avgHighPrice-1:null,on=b&&sv?sv-b-tax(sv):null;
  const N=x=>x==null?'–':Math.round(x).toLocaleString();
  $('lk-d').innerHTML='<div class="lkc"><div><div class="hd"><img src="'+IMG(m.icon)+'" alt=""><div><h3 style="margin:0;font:600 22px Outfit,sans-serif"><a href="'+WIKI(m.name)+'" target="_blank" rel="noopener" style="color:inherit">'+esc(m.name)+'</a></h3><span style="font-size:13px;color:var(--mut)">'+(m.members?'Members':'F2P')+(NOFLIP.has(id)?' · cannot be flipped (becomes untradeable)':'')+'</span></div></div><p class="ex">'+esc(m.examine||'')+'</p>'+
- '<div class="kv"><span>Instant buy price</span><span>'+N(l.high)+' <small>'+ago(l.highTime)+'</small></span><span>Instant sell price</span><span>'+N(l.low)+' <small>'+ago(l.lowTime)+'</small></span><span>Flip margin now (after tax)</span><span class="'+(now>0?'up':'dn')+'">'+N(now)+'</span><span>24h average buy / sell</span><span>'+N(d.avgLowPrice)+' / '+N(d.avgHighPrice)+'</span><span>Overnight margin (after tax)</span><span class="'+(on>0?'up':'dn')+'">'+N(on)+(on&&b?' ('+(on/b*100).toFixed(1)+'%)':'')+'</span><span>24h trades</span><span>'+vol.toLocaleString()+'</span><span>Buy limit (4h)</span><span>'+(m.limit?m.limit.toLocaleString():'?')+'</span><span>High alch</span><span>'+N(m.highalch)+'</span></div></div>'+
+ (l.high&&d.avgHighPrice&&Math.abs(l.high/d.avgHighPrice-1)>.1?'<p class="warn" style="margin:0 0 8px">Price moving fast: live price is '+Math.round((l.high/d.avgHighPrice-1)*100)+'% vs its 24h average. If you hold this item, check the Morning checklist before selling.</p>':'')+'<div class="kv"><span>Instant buy price</span><span>'+N(l.high)+' <small>'+ago(l.highTime)+'</small></span><span>Instant sell price</span><span>'+N(l.low)+' <small>'+ago(l.lowTime)+'</small></span><span>Flip margin now (after tax)</span><span class="'+(now>0?'up':'dn')+'">'+N(now)+'</span><span>24h average buy / sell</span><span>'+N(d.avgLowPrice)+' / '+N(d.avgHighPrice)+'</span><span>Overnight margin (after tax)</span><span class="'+(on>0?'up':'dn')+'">'+N(on)+(on&&b?' ('+(on/b*100).toFixed(1)+'%)':'')+'</span><span>24h trades</span><span>'+vol.toLocaleString()+'</span><span>Buy limit (4h)</span><span>'+(m.limit?m.limit.toLocaleString():'?')+'</span><span>High alch</span><span>'+N(m.highalch)+'</span></div></div>'+
  '<div>'+(SPARK[id]?'<div style="font-size:13px;color:var(--mut)">Last 30 days</div>'+sparkSvg(SPARK[id]):'')+(h?hline(h):'<p class="ex" style="font-style:normal">Year history loads once the daily history job has run.</p>')+
  '<details data-st="'+esc(m.name)+'"><summary>Item stats</summary><div class="stats">Loading…</div></details><a href="https://prices.runescape.wiki/osrs/item/'+id+'" target="_blank" rel="noopener" style="font-size:13px;color:var(--mut)">Live price chart ↗</a>'+
  '<h3 style="font:600 18px Outfit,sans-serif;margin:14px 0 6px">Add my flip</h3><div class="f" style="margin:0"><label>Quantity<input id="af-q" inputmode="numeric" value="1"></label><label>Bought at (each)<input id="af-b" inputmode="numeric" value="'+(l.low||'')+'"></label><label>Sell target<input id="af-s" inputmode="numeric" value="'+(sv||l.high||'')+'"></label></div><button id="af-go" data-af="'+id+'" style="margin-top:8px">Add to Morning checklist</button> <span id="af-msg"></span></div></div>'}
