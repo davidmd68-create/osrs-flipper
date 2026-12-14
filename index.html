@@ -37,7 +37,14 @@ button.alt{background:transparent;color:inherit;border:1px solid var(--line)}
 </div>
 <div class="chips" aria-label="Quick budgets"></div>
 <div id="st">Loading live prices…</div>
-<button id="tour" style="margin-top:10px;background:#ff7a1a;color:#10223a">Take the tour</button> <button id="alertBtn" style="margin-top:10px;background:#10223a">Turn on alerts</button>
+<div id="grpBox" hidden style="margin-top:12px;background:#ffffffd9;color:#10223a;border-radius:12px;padding:12px;max-width:640px">
+<b>Group sync</b> — everyone's RuneLite trades (via the Dink plugin) show up here automatically.
+<div class="f" style="margin-top:8px"><label>Group code<input id="g-code" autocomplete="off" placeholder="from Dave"></label><label>I am<select id="g-me"><option value="">Pick after connecting</option></select></label></div>
+<div class="row" style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><button id="g-save">Connect</button><button class="alt" id="g-off" style="color:#10223a;border-color:#10223a55">Turn off</button></div>
+<p id="g-msg" style="margin:6px 0 0;font-size:14px"></p>
+<details style="margin-top:6px"><summary style="color:#10223a">Advanced</summary><label style="margin-top:6px">Tracker address<input id="g-url" placeholder="https://…workers.dev"></label></details>
+</div>
+<button id="tour" style="margin-top:10px;background:#ff7a1a;color:#10223a">Take the tour</button> <button id="grpBtn" style="margin-top:10px;background:#10223a">Group sync: off</button> <button id="alertBtn" style="margin-top:10px;background:#10223a">Turn on alerts</button>
 </div></header>
 
 <style>
@@ -130,6 +137,7 @@ details summary{cursor:pointer;font-weight:600;font-size:14px;min-height:32px;di
 <div class="row" style="display:flex;gap:8px;flex-wrap:wrap;margin:12px 0"><button class="alt" id="clr">Clear checklist</button></div>
 <p id="clr-q" hidden class="warn">Remove every item from the Morning checklist? Profit history is kept. <button id="clr-y" style="margin-left:8px">Yes, clear it</button> <button class="alt" id="clr-n">Cancel</button></p>
 <div class="plan" id="morn"></div>
+<section id="g-morn" hidden><h2>Holdings from RuneLite</h2><p style="color:var(--mut);font-size:14px;margin-top:0">Recorded automatically when a buy completes in game. Removed automatically when it sells.</p><div class="chips g-filter"></div><div class="plan" id="g-holds"></div><h2>Open offers</h2><div class="plan" id="g-open"></div></section>
 </section>
 
 <section id="v-day" hidden>
@@ -171,6 +179,8 @@ th:first-child,td:first-child{text-align:left}td a{color:inherit;font-weight:600
 </section>
 
 <section id="v-hist" hidden>
+<section id="g-hist" hidden><h2>Group results (from RuneLite)</h2><div class="chips g-filter"></div><div class="sum" id="g-sum"></div>
+<div class="scroll" style="margin-top:12px"><table class="bk"><thead><tr><th>When</th><th>Who</th><th>Item</th><th>Qty</th><th>Bought</th><th>Sold</th><th>Profit</th></tr></thead><tbody id="g-tb"></tbody></table></div></section>
 <h2>Profit history</h2>
 <div class="sum"><div><span>Total profit</span><b id="h-tot" class="p">0</b></div><div><span>Trades sold</span><b id="h-n">0</b></div><div><span>Win rate</span><b id="h-w">–</b></div><div><span>Best trade</span><b id="h-best">–</b></div></div>
 <div class="scroll" style="margin-top:14px"><table class="bk"><thead><tr><th>Date</th><th>Item</th><th>Qty</th><th>Bought</th><th>Sold</th><th>Profit</th><th></th></tr></thead><tbody id="h-tb"></tbody></table></div>
@@ -229,7 +239,7 @@ async function load(){
       items.push({fl,st:stab,id:m.id,n:m.name,mem:m.members,b,s,m:mg,r:mg/b,l:m.limit||0,v:vol,lv,hv,c,live:l.high,ic:m.icon,ex:m.examine,ha:m.highalch||0,lo:v.avgLowPrice,hi:v.avgHighPrice});}
     market(lat).catch(()=>{});
     lastOk=Date.now();$('st').textContent='Live prices updated '+new Date().toLocaleTimeString()+' · '+items.length+' items with a margin · refreshes every 2 min';
-    build();watch();timers();checkAlerts();
+    build();watch();timers();checkAlerts();gSync();
   }catch(e){$('st').textContent='Could not reach the OSRS Wiki price API. Check your connection; retrying in 2 minutes.'}
 }
 
@@ -443,6 +453,46 @@ function setPlaced(id,on){done[id]=on;S.set('done',done);const p=plan.find(x=>x.
  if(lp.p.length)S.set('lastPlan',lp);else try{localStorage.removeItem('ofl_lastPlan')}catch{}banner();morning()}
 document.addEventListener('click',e=>{const t=e.target.closest('[data-placed]');if(!t)return;const id=+t.dataset.placed,on=!done[id];setPlaced(id,on);
  t.textContent=on?'✓ Offer placed':'I placed this offer';t.classList.toggle('alt',!on);t.closest('.card').classList.toggle('done',on)});
+// ---------- Group sync (Dink -> tracker) ----------
+const TRACKER_DEFAULT='';
+const G={url:S.get('g_url',TRACKER_DEFAULT),code:S.get('g_code',''),me:S.get('g_me',''),on:S.get('g_on',0),trades:[],people:[],who:'All',last:0,err:''};
+const FINAL_BUY=new Set(['BOUGHT','CANCELLED_BUY']),FINAL_SELL=new Set(['SOLD','CANCELLED_SELL']),OPEN=new Set(['BUYING','SELLING']);
+// Pure function (unit-tested): turn raw Dink GE events into completed flips, holdings and open offers.
+function groupDerive(trades,taxf){
+ const flips=[],lots={},open={};
+ for(const t of [...trades].sort((a,b)=>a.ts-b.ts)){
+  const key=t.person+'|'+t.slot;
+  if(OPEN.has(t.status)){open[key]=t;continue}
+  if(t.slot!=null)delete open[key];
+  if(!t.qty)continue;
+  const pk=t.person+'|'+t.item_id;lots[pk]=lots[pk]||[];
+  if(FINAL_BUY.has(t.status)){lots[pk].push({q:t.qty,p:t.price_each,ts:t.ts});continue}
+  if(!FINAL_SELL.has(t.status))continue;
+  let left=t.qty,cost=0,qq=0;
+  while(left>0&&lots[pk].length){const L=lots[pk][0],u=Math.min(L.q,left);cost+=u*L.p;qq+=u;L.q-=u;left-=u;if(!L.q)lots[pk].shift()}
+  if(qq){const taxEach=t.seller_tax&&t.qty?t.seller_tax/t.qty:taxf(t.price_each);flips.push({ts:t.ts,person:t.person,id:t.item_id,n:t.item_name,q:qq,b:Math.round(cost/qq),s:t.price_each,p:Math.round((t.price_each-taxEach)*qq-cost)})}}
+ const holds=[];for(const pk in lots){const q=lots[pk].reduce((a,L)=>a+L.q,0);if(!q)continue;const [person,id]=pk.split('|');const cost=lots[pk].reduce((a,L)=>a+L.q*L.p,0);holds.push({person,id:+id,q,b:Math.round(cost/q),ts:Math.min(...lots[pk].map(L=>L.ts))})}
+ return {flips,holds,open:Object.values(open)}}
+async function gFetch(path,opt={}){const r=await fetch(G.url.replace(/\/$/,'')+path,{...opt,headers:{'x-group':G.code,...(opt.headers||{})}});if(r.status===401)throw new Error('Wrong group code');if(!r.ok)throw new Error('Tracker error '+r.status);return r.json()}
+async function gSync(){if(!G.on||!G.url||!G.code)return;try{const j=await gFetch('/api/trades?since='+G.last);if(j.trades.length){const seen=new Set(G.trades.map(t=>t.id));for(const t of j.trades)if(!seen.has(t.id))G.trades.push(t);G.last=Math.max(...G.trades.map(t=>t.ts))}G.err='';gRender()}catch(e){G.err=e.message;gLabel()}}
+function gLabel(){$('grpBtn').textContent=G.on?(G.err?'Group sync: problem':'Group sync: on'+(G.me?' ('+G.me+')':'')):'Group sync: off'}
+function gFilterChips(){const names=['All',...new Set([...G.people.map(p=>p.name),...G.trades.map(t=>t.person)])];document.querySelectorAll('.g-filter').forEach(el=>el.innerHTML=names.map(n=>'<button data-gwho="'+esc(n)+'"'+(G.who===n?' style="outline:3px solid var(--acc)"':'')+'>'+esc(n)+'</button>').join(''))}
+function gRender(){gLabel();const on=G.on&&G.url&&G.code;$('g-morn').hidden=!on;$('g-hist').hidden=!on;if(!on)return;gFilterChips();
+ const D=groupDerive(G.trades,tax),mine=x=>G.who==='All'||x.person===G.who;
+ $('g-holds').innerHTML=D.holds.filter(mine).map(h=>{const m=BYID[h.id]||{name:'Item '+h.id,icon:''},P=px(LAT[h.id],D24[h.id]),tgt=P?Math.max(P.s,Math.ceil(h.b/0.98)+1):Math.ceil(h.b*1.03),p={id:h.id,n:m.name,fb:h.b,fq:h.q,s:tgt},a=advise(p),pr=Math.round((a.px-tax(a.px)-h.b)*h.q);
+  return '<div class="card"><div class="hd"><img src="'+IMG(m.icon)+'" alt=""><div><h3>'+esc(m.name)+'</h3><span class="tag '+a.c+'">'+a.t+'</span></div></div><p class="act">'+esc(h.person)+': sell '+h.q.toLocaleString()+' at <b>'+a.px.toLocaleString()+'</b> gp each</p><div class="kv"><span>Bought at</span><span>'+h.b.toLocaleString()+'</span><span>Live sell price</span><span>'+(LAT[h.id]&&LAT[h.id].high?LAT[h.id].high.toLocaleString():'–')+'</span><span>Profit at that price</span><span class="'+(pr>=0?'up':'dn')+'">'+(pr>=0?'+':'')+fmt(pr)+'</span></div><p class="ex" style="font-style:normal">'+esc(a.why)+'</p><div class="row"><button class="alt" data-cp="'+a.px+'">Copy sell price</button></div></div>'}).join('')||'<p>No items held right now.</p>';
+ $('g-open').innerHTML=D.open.filter(mine).map(t=>{const m=BYID[t.item_id]||{name:t.item_name,icon:''};return '<div class="card"><div class="hd"><img src="'+IMG(m.icon)+'" alt=""><div><h3>'+esc(m.name||t.item_name)+'</h3><span class="tag M">'+(t.status==='BUYING'?'Buying':'Selling')+'</span></div></div><div class="kv sm"><span>Who</span><span>'+esc(t.person)+'</span><span>Filled so far</span><span>'+t.qty.toLocaleString()+(t.target_qty?' of '+t.target_qty.toLocaleString():'')+'</span><span>Offer price</span><span>'+(t.target_price||t.price_each).toLocaleString()+'</span><span>Updated</span><span>'+ago(t.ts/1000)+'</span></div></div>'}).join('')||'<p>No open offers reported.</p>';
+ const F=D.flips.filter(mine),tot=F.reduce((a,x)=>a+x.p,0),w=F.filter(x=>x.p>0).length,byP={};for(const x of D.flips)byP[x.person]=(byP[x.person]||0)+x.p;
+ $('g-sum').innerHTML='<div><span>Profit ('+esc(G.who)+')</span><b class="'+(tot>=0?'up':'dn')+'">'+(tot>=0?'+':'')+fmt(tot)+'</b></div><div><span>Completed flips</span><b>'+F.length+'</b></div><div><span>Win rate</span><b>'+(F.length?Math.round(w/F.length*100)+'%':'–')+'</b></div><div><span>Leaderboard</span>'+Object.entries(byP).sort((a,b)=>b[1]-a[1]).map(([n,v])=>'<div style="font-size:14px">'+esc(n)+': <b class="'+(v>=0?'up':'dn')+'" style="display:inline;font:600 14px Inter">'+(v>=0?'+':'')+fmt(v)+'</b></div>').join('')+'</div>';
+ $('g-tb').innerHTML=F.slice().reverse().slice(0,300).map(x=>'<tr><td>'+new Date(x.ts).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})+'</td><td>'+esc(x.person)+'</td><td>'+esc((BYID[x.id]||{}).name||x.n)+'</td><td>'+x.q.toLocaleString()+'</td><td>'+x.b.toLocaleString()+'</td><td>'+x.s.toLocaleString()+'</td><td class="'+(x.p>=0?'up':'dn')+'">'+(x.p>=0?'+':'')+fmt(x.p)+'</td></tr>').join('')||'<tr><td colspan="7">No completed flips yet.</td></tr>'}
+async function gConnect(){G.url=$('g-url').value.trim()||G.url;G.code=$('g-code').value.trim();if(!G.url){$('g-msg').textContent='The tracker is not set up yet. Ask Dave.';return}
+ try{const j=await gFetch('/api/people');G.people=j.people;$('g-me').innerHTML='<option value="">Pick your name</option>'+j.people.map(p=>'<option'+(p.name===G.me?' selected':'')+'>'+esc(p.name)+'</option>').join('');
+  G.on=1;S.set('g_on',1);S.set('g_url',G.url);S.set('g_code',G.code);$('g-msg').textContent='Connected. '+j.people.length+' people in the group.';G.trades=[];G.last=0;await gSync()}catch(e){$('g-msg').textContent=e.message==='Wrong group code'?'That group code is not right.':'Could not reach the tracker. Check the address.'}}
+$('grpBtn').onclick=()=>{$('grpBox').hidden=!$('grpBox').hidden;$('g-code').value=G.code;$('g-url').value=G.url};
+$('g-save').onclick=gConnect;$('g-me').onchange=()=>{G.me=$('g-me').value;S.set('g_me',G.me);gLabel()};
+$('g-off').onclick=()=>{G.on=0;S.set('g_on',0);gRender();$('g-msg').textContent='Group sync is off on this device.'};
+document.addEventListener('click',e=>{const t=e.target;if(t.dataset.gwho){G.who=t.dataset.gwho;gRender()}});
+gLabel();if(G.on)gFetch('/api/people').then(j=>{G.people=j.people;gRender()}).catch(()=>{});
 const TOUR=[
 ['#bank','1. Set your budget','Type how much gold to invest, like 10m or 250m, or tap a quick button. Only put in what you can leave on the GE overnight.','plan'],
 ['#mem','2. Members or F2P','Members get 8 GE slots, F2P gets 3. The plan never uses more slots than you have, and F2P only shows F2P items.','plan'],
