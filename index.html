@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OSRS overnight flipper</title>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0b1726);--ink:light-dark(#10223a,#e8eef6);--sky:#4fb3e8;--acc:#ff7a1a;--line:light-dark(#e3e9f0,#1f3350);--mut:light-dark(#5a6b80,#9fb0c4);--card:light-dark(#f4f8fb,#12233a)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.w{max-width:1240px;margin:auto;padding:0 16px}
+header{background:var(--sky);color:#10223a;padding:22px 0 18px}
+h1{font:600 clamp(30px,5vw,46px)/1.05 Outfit,sans-serif;margin:0 0 6px}
+h2{font:600 24px/1.1 Outfit,sans-serif;margin:28px 0 10px}
+.f{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:16px}
+label{display:flex;flex-direction:column;font-size:13px;font-weight:600;gap:4px}
+input,select,button{font:16px Inter,sans-serif;padding:9px 11px;border-radius:9px;border:1px solid #10223a33;min-height:44px;background:#fff;color:#10223a}
+button{background:#10223a;color:#fff;border:0;cursor:pointer;font-weight:600}
+button.alt{background:transparent;color:inherit;border:1px solid var(--line)}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chips button{min-height:36px;padding:4px 12px;background:#ffffff99;color:#10223a;font-size:14px}
+#st{margin-top:10px;font-size:13px}
+.tabs{display:flex;gap:6px;margin:18px 0 0;flex-wrap:wrap}
+.tabs button{background:var(--card);color:var(--ink)}
+.tabs button[aria-selected=true]{background:var(--acc);color:#10223a}
+</style></head><body>
+<header><div class="w">
+<h1>Overnight GE flipper</h1>
+<div>Enter what you want to invest. Get tonight's buy offers, tomorrow's sell targets, and the forecast profit. Live OSRS Wiki prices.</div>
+<div class="f">
+<label>Budget (gp)<input id="bank" inputmode="numeric" value="10m"></label>
+<label>Account<select id="mem"><option value="m">Members (8 GE slots)</option><option value="f">F2P (3 GE slots)</option></select></label>
+<label>Hours away<select id="hrs"><option>6</option><option selected>8</option><option>10</option><option>12</option></select></label>
+<label>Risk<select id="risk"><option value="c">Safe: high volume, steady</option><option value="b" selected>Balanced</option><option value="a">Aggressive: bigger margins</option></select></label>
+</div>
+<div class="chips" aria-label="Quick budgets"></div>
+<div id="st">Loading live prices…</div>
+</div></header>
+
+<style>
+.sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:20px}
+.sum div{background:var(--card);border-radius:12px;padding:14px}
+.sum b{display:block;font:600 30px/1.1 Outfit,sans-serif}
+.sum b.p{color:var(--acc)}
+.sum span{font-size:13px;color:var(--mut)}
+.plan{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:12px;margin-top:14px}
+.card{border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:8px}
+.card h3{margin:0;font:600 19px/1.2 Outfit,sans-serif;display:flex;justify-content:space-between;gap:8px}
+.card h3 a{color:inherit;text-decoration:none}
+.tag{font:600 12px Inter;padding:2px 8px;border-radius:99px;white-space:nowrap;align-self:start}
+.H{background:#2fbf71;color:#04210f}.M{background:#ffd84a;color:#2b2200}.L{background:#ff8a7a;color:#2b0500}
+.kv{display:grid;grid-template-columns:1fr auto;gap:2px 10px;font-size:15px}
+.kv span:nth-child(odd){color:var(--mut)}
+.kv span:nth-child(even){text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.big{color:var(--acc)}
+.card .row{display:flex;gap:6px}
+.card .row button{flex:1;min-height:40px;font-size:14px}
+.card label.chk{flex-direction:row;align-items:center;gap:8px;font-weight:400;font-size:14px}
+.card input[type=checkbox]{min-height:0;width:20px;height:20px}
+.done{opacity:.55}
+.hd{display:flex;gap:12px;align-items:center}
+.hd img{width:56px;height:56px;object-fit:contain;image-rendering:pixelated;background:var(--card);border-radius:10px;padding:6px;flex:none}
+.hd div{display:flex;flex-direction:column;gap:4px}
+.ex{margin:0;font-style:italic;color:var(--mut);font-size:14px}
+.kv.sm{font-size:13px}
+details summary{cursor:pointer;font-weight:600;font-size:14px;min-height:32px;display:flex;align-items:center}
+.stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(80px,1fr));gap:4px;font-size:13px}
+.stats div{background:var(--card);border-radius:6px;padding:4px 6px}.stats b{display:block}
+.mk{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:14px}
+.mk ol{margin:0;padding:0;list-style:none}.mk li{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);font-size:15px}
+.mk li img{width:28px;height:28px;object-fit:contain;flex:none}.mk li span{margin-left:auto;font-weight:600;font-variant-numeric:tabular-nums}
+.up{color:#1f9d5a}.dn{color:#e0483a}
+</style>
+<main class="w">
+<div class="tabs" role="tablist">
+<button role="tab" id="t-plan" aria-selected="true">Tonight's plan</button>
+<button role="tab" id="t-morn" aria-selected="false">Morning checklist</button>
+<button role="tab" id="t-day" aria-selected="false">Market today</button>
+<button role="tab" id="t-mkt" aria-selected="false">All live flips</button>
+<button role="tab" id="t-help" aria-selected="false">How it works</button>
+</div>
+
+<section id="v-plan">
+<div class="sum">
+<div><span>Invested</span><b id="s-inv">–</b></div>
+<div><span>Forecast profit (after tax)</span><b id="s-pro" class="p">–</b></div>
+<div><span>Forecast return</span><b id="s-roi">–</b></div>
+<div><span>Slots used</span><b id="s-slot">–</b></div>
+</div>
+<div class="row" style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
+<button id="copy">Copy plan</button><button class="alt" id="refresh">Refresh prices</button><button class="alt" id="clearx">Show hidden items</button>
+</div>
+<div class="plan" id="plan"></div>
+</section>
+
+<section id="v-morn" hidden>
+<h2>Tomorrow morning</h2>
+<ol id="steps" style="padding-left:20px;max-width:70ch">
+<li>Collect everything that filled. Cancel unfilled buy offers so the gold comes back.</li>
+<li>Open this page. The plan below keeps tonight's buy prices and shows today's live sell price next to your target.</li>
+<li>If live sell is at or above target: list at target. If it has dropped: list at the live price only if it is still above your buy price, otherwise hold a few hours.</li>
+<li>Re-run tonight's plan in the evening with your new total.</li>
+</ol>
+<div class="plan" id="morn"></div>
+</section>
+
+<section id="v-day" hidden>
+<h2 id="d-head">Market today</h2>
+<div class="sum" id="d-sum"></div>
+<div class="mk" style="margin-top:16px">
+<div><h2>Biggest risers</h2><ol id="d-up"></ol></div>
+<div><h2>Biggest fallers</h2><ol id="d-dn"></ol></div>
+<div><h2>Most gold traded</h2><ol id="d-gp"></ol></div>
+<div><h2>High alch profits</h2><ol id="d-al"></ol></div>
+</div>
+<p style="color:var(--mut);font-size:13px">Compares yesterday's full-day average prices (UTC) with the day before. Risers and fallers only count items with at least 1,000 trades and a 1,000 gp price, to skip noise. Alch profit = high alch value − buy price − one nature rune.</p>
+</section>
+
+<section id="v-mkt" hidden>
+<style>
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:15px}
+th{text-align:right;font-size:13px;color:var(--mut);padding:8px;border-bottom:2px solid var(--line);cursor:pointer;white-space:nowrap}
+td{text-align:right;padding:8px;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}td a{color:inherit;font-weight:600}
+</style>
+<label style="margin-top:16px;max-width:320px">Search<input id="q" placeholder="Item name"></label>
+<div class="scroll"><table><thead><tr><th data-k="n">Item</th><th data-k="b">Buy offer</th><th data-k="s">Sell target</th><th data-k="m">Margin</th><th data-k="r">ROI</th><th data-k="l">Limit</th><th data-k="v">24h vol</th><th data-k="c">Confidence</th></tr></thead><tbody id="tb"></tbody></table></div>
+</section>
+
+<section id="v-help" hidden style="max-width:72ch">
+<h2>How the forecast works</h2>
+<p><b>Buy offer</b> = the 24-hour average instant-sell price, plus 1 gp. Low offers fill slowly, which is why overnight works.</p>
+<p><b>Sell target</b> = the 24-hour average instant-buy price, minus 1 gp. <b>Margin</b> is after the 2% GE tax (none under 50 gp, capped at 5M per item).</p>
+<p><b>Quantity</b> is capped by your share of the budget, the buy limit (resets every 4 hours, so an 8-hour night can fill it twice), and a fair share of the volume that trades while you're away.</p>
+<p><b>Confidence</b>: High = heavily traded and the price is steady. Low = thinner trading or a jumpy price, so expect partial fills or a slower sell.</p>
+<p>Hidden: items with stale trades, prices far from their 24h average (likely manipulated), and margins too good to be true. Forecasts use recent averages and are not guaranteed. Prices move after game updates.</p>
+</section>
+</main>
+
+<script>
+{
+const B='https://prices.runescape.wiki/api/v1/osrs/',$=id=>document.getElementById(id);
+const S={get(k,d){try{return JSON.parse(localStorage.getItem('ofl_'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('ofl_'+k,JSON.stringify(v))}catch{}}};
+const RISK={c:{minVol:2000,minR:.01,maxR:.08,share:.15,maxPct:.25},b:{minVol:400,minR:.015,maxR:.15,share:.2,maxPct:.35},a:{minVol:80,minR:.025,maxR:.25,share:.25,maxPct:.5}};
+let map=null,items=[],plan=[],hidden=new Set(S.get('hidden',[])),done=S.get('done',{}),sk='r',dir=-1;
+const fmt=n=>{n=Math.round(n);const a=Math.abs(n);return a>=1e9?(n/1e9).toFixed(2)+'B':a>=1e7?(n/1e6).toFixed(1)+'M':a>=1e6?(n/1e6).toFixed(2)+'M':a>=1e5?(n/1e3).toFixed(0)+'K':n.toLocaleString()};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const parse=s=>{s=String(s).toLowerCase().replace(/[, gp]/g,'');const m=s.match(/^([\d.]+)([kmb]?)$/);if(!m)return 0;return +m[1]*({k:1e3,m:1e6,b:1e9}[m[2]]||1)};
+const tax=p=>p<50?0:Math.min(Math.floor(p*.02),5e6);
+
+[['1M',1e6],['5M',5e6],['10M',1e7],['25M',2.5e7],['50M',5e7],['100M',1e8],['500M',5e8]].forEach(([t,v])=>{const b=document.createElement('button');b.textContent=t;b.onclick=()=>{$('bank').value=t.toLowerCase();save();build()};document.querySelector('.chips').append(b)});
+$('bank').value=S.get('bank','10m');$('mem').value=S.get('mem','m');$('hrs').value=S.get('hrs','8');$('risk').value=S.get('risk','b');
+function save(){S.set('bank',$('bank').value);S.set('mem',$('mem').value);S.set('hrs',$('hrs').value);S.set('risk',$('risk').value)}
+
+async function load(){
+  $('st').textContent='Updating live prices…';
+  try{
+    if(!map)map=await fetch(B+'mapping').then(r=>r.json());
+    const [lat,d]=await Promise.all(['latest','24h'].map(p=>fetch(B+p).then(r=>r.json())));
+    const now=Date.now()/1000;items=[];
+    for(const m of map){const l=lat.data[m.id],v=d.data[m.id];
+      if(!l||!v||!l.high||!l.low||!v.avgHighPrice||!v.avgLowPrice)continue;
+      if(now-Math.max(l.highTime,l.lowTime)>7200)continue;
+      const dh=Math.abs(l.high/v.avgHighPrice-1),dl=Math.abs(l.low/v.avgLowPrice-1);
+      if(dh>.1||dl>.1)continue;
+      const b=v.avgLowPrice+1,s=v.avgHighPrice-1,mg=s-b-tax(s);if(mg<=0)continue;
+      const lv=v.lowPriceVolume||0,hv=v.highPriceVolume||0,vol=lv+hv;
+      const stab=Math.max(dh,dl),c=vol>=5000&&stab<.03?'H':vol>=500&&stab<.06?'M':'L';
+      items.push({id:m.id,n:m.name,mem:m.members,b,s,m:mg,r:mg/b,l:m.limit||0,v:vol,lv,hv,c,live:l.high,ic:m.icon,ex:m.examine,ha:m.highalch||0,lo:v.avgLowPrice,hi:v.avgHighPrice});}
+    market(lat).catch(()=>{});
+    $('st').textContent='Live prices updated '+new Date().toLocaleTimeString()+' · '+items.length+' items with a margin · refreshes every 2 min';
+    build();
+  }catch(e){$('st').textContent='Could not reach the OSRS Wiki price API. Check your connection; retrying in 2 minutes.'}
+}
+
+function build(){
+  const bank=parse($('bank').value),f2p=$('mem').value==='f',hrs=+$('hrs').value,R=RISK[$('risk').value],slots=f2p?3:8;
+  const cyc=Math.max(1,Math.floor(hrs/4));
+  const cand=items.filter(i=>!hidden.has(i.id)&&(!f2p||!i.mem)&&i.v>=R.minVol&&i.r>=R.minR&&i.r<=R.maxR&&Math.min(i.lv,i.hv)>=i.v*.2)
+   .map(i=>{const capQ=Math.min(i.l?i.l*cyc:Infinity,Math.floor(Math.min(i.lv,i.hv)*hrs/24*R.share));return{...i,capQ,w:i.r*(i.c==='H'?1.2:i.c==='M'?1:.7)}})
+   .filter(i=>i.capQ>=1&&i.b<=bank*R.maxPct).sort((a,b)=>b.w-a.w);
+  plan=[];let left=bank;
+  for(const i of cand){if(plan.length>=slots||left<bank*.02)break;
+    const room=Math.min(left,bank*R.maxPct),q=Math.min(i.capQ,Math.floor(room/i.b));
+    if(q<1||q*i.b<bank*.03)continue;plan.push({...i,q,cost:q*i.b,pro:q*i.m});left-=q*i.b}
+  const inv=plan.reduce((a,p)=>a+p.cost,0),pro=plan.reduce((a,p)=>a+p.pro,0);
+  $('s-inv').textContent=fmt(inv)+(bank?' of '+fmt(bank):'');$('s-pro').textContent='+'+fmt(pro);
+  $('s-roi').textContent=inv?(pro/inv*100).toFixed(1)+'%':'–';$('s-slot').textContent=plan.length+' / '+slots;
+  $('plan').innerHTML=plan.length?plan.map(card).join(''):'<p>No safe picks for this budget and risk level right now. Try a bigger budget or the Aggressive setting.</p>';
+  S.set('lastPlan',{t:Date.now(),p:plan.map(p=>({id:p.id,n:p.n,b:p.b,s:p.s,q:p.q}))});
+  morning();mkt();
+}
+const IMG=ic=>ic?'https://oldschool.runescape.wiki/images/'+encodeURIComponent(ic.replace(/ /g,'_')):'';
+const WIKI=n=>'https://oldschool.runescape.wiki/w/'+encodeURIComponent(n.replace(/ /g,'_'));
+const card=p=>'<div class="card'+(done[p.id]?' done':'')+'"><div class="hd"><img src="'+IMG(p.ic)+'" alt="" loading="lazy"><div><h3><a href="'+WIKI(p.n)+'" target="_blank" rel="noopener">'+esc(p.n)+'</a></h3><span class="tag '+p.c+'">'+{H:'High',M:'Medium',L:'Low'}[p.c]+' confidence</span></div></div>'+
+ '<p class="ex">'+esc(p.ex||'')+'</p>'+
+ '<div class="kv sm"><span>24h price range</span><span>'+fmt(p.lo)+' – '+fmt(p.hi)+'</span><span>24h trades</span><span>'+fmt(p.v)+'</span><span>Buy limit (4h)</span><span>'+(p.l?p.l.toLocaleString():'?')+'</span><span>High alch</span><span>'+p.ha.toLocaleString()+' gp</span></div>'+
+ '<details data-st="'+esc(p.n)+'"><summary>Item stats</summary><div class="stats">Loading…</div></details>'+
+ '<div class="kv"><span>Buy offer tonight</span><span>'+p.b.toLocaleString()+' gp</span><span>Quantity</span><span>'+p.q.toLocaleString()+'</span><span>Cost</span><span>'+fmt(p.cost)+'</span><span>Sell target tomorrow</span><span>'+p.s.toLocaleString()+' gp</span><span>Margin after tax</span><span>'+p.m.toLocaleString()+' gp ('+(p.r*100).toFixed(1)+'%)</span><span>Forecast profit</span><span class="big">+'+fmt(p.pro)+'</span></div>'+
+ '<div class="row"><button class="alt" data-cp="'+p.b+'">Copy buy price</button><button class="alt" data-hide="'+p.id+'">Skip item</button></div>'+
+ '<label class="chk"><input type="checkbox" data-done="'+p.id+'"'+(done[p.id]?' checked':'')+'> Offer placed</label></div>';
+
+function morning(){const lp=S.get('lastPlan',null);if(!lp||!lp.p.length){$('morn').innerHTML='<p>Make a plan tonight and it will show here.</p>';return}
+  const live=Object.fromEntries(items.map(i=>[i.id,i.live]));
+  $('morn').innerHTML=lp.p.map(p=>{const lv=live[p.id],ok=lv>=p.s,hold=lv&&lv-tax(lv)<=p.b;
+   return '<div class="card"><h3>'+esc(p.n)+'<span class="tag '+(lv?ok?'H':hold?'L':'M':'M')+'">'+(lv?ok?'Sell at target':hold?'Hold':'Sell at live':'No live price')+'</span></h3><div class="kv"><span>Bought at</span><span>'+p.b.toLocaleString()+'</span><span>Target</span><span>'+p.s.toLocaleString()+'</span><span>Live sell now</span><span>'+(lv?lv.toLocaleString():'–')+'</span><span>Planned qty</span><span>'+p.q.toLocaleString()+'</span></div><div class="row"><button class="alt" data-cp="'+(ok||!lv?p.s:lv)+'">Copy sell price</button></div></div>'}).join('')+'<p style="grid-column:1/-1;color:var(--mut);font-size:13px">Plan saved '+new Date(lp.t).toLocaleString()+'.</p>'}
+
+function mkt(){const q=$('q').value.toLowerCase(),f2p=$('mem').value==='f';
+  const rows=items.filter(i=>(!f2p||!i.mem)&&(!q||i.n.toLowerCase().includes(q))&&i.r<=.3&&i.v>=50);
+  rows.sort((a,b)=>(typeof a[sk]==='string'?a[sk].localeCompare(b[sk]):a[sk]-b[sk])*dir);
+  $('tb').innerHTML=rows.slice(0,200).map(i=>'<tr><td><a href="https://prices.runescape.wiki/osrs/item/'+i.id+'" target="_blank" rel="noopener">'+esc(i.n)+'</a></td><td>'+fmt(i.b)+'</td><td>'+fmt(i.s)+'</td><td>'+fmt(i.m)+'</td><td>'+(i.r*100).toFixed(1)+'%</td><td>'+(i.l?fmt(i.l):'?')+'</td><td>'+fmt(i.v)+'</td><td>'+{H:'High',M:'Medium',L:'Low'}[i.c]+'</td></tr>').join('')}
+
+let mkDay=0;
+async function market(lat){
+  const now=Math.floor(Date.now()/1000),t1=now-now%86400-86400;if(mkDay===t1)return;
+  const [a,b]=await Promise.all([t1,t1-86400].map(t=>fetch(B+'24h?timestamp='+t).then(r=>r.json())));mkDay=t1;
+  const byId=Object.fromEntries(map.map(m=>[m.id,m])),mid=v=>v&&v.avgHighPrice&&v.avgLowPrice?(v.avgHighPrice+v.avgLowPrice)/2:0;
+  let gp=0,gp0=0,rows=[];
+  for(const id in a.data){const v=a.data[id],m=byId[id];if(!m)continue;const p=mid(v),vol=(v.highPriceVolume||0)+(v.lowPriceVolume||0);
+    gp+=(v.avgHighPrice||0)*(v.highPriceVolume||0)+(v.avgLowPrice||0)*(v.lowPriceVolume||0);
+    const p0=mid(b.data[id]);rows.push({m,p,vol,ch:p&&p0?p/p0-1:0,gp:p*vol})}
+  for(const id in b.data){const v=b.data[id];gp0+=(v.avgHighPrice||0)*(v.highPriceVolume||0)+(v.avgLowPrice||0)*(v.lowPriceVolume||0)}
+  const ok=rows.filter(r=>r.vol>=1000&&r.p>=1000&&(!($('mem').value==='f')||!r.m.members));
+  const li=(r,val,cls)=>'<li><img src="'+IMG(r.m.icon)+'" alt="" loading="lazy"><a href="'+WIKI(r.m.name)+'" target="_blank" rel="noopener" style="color:inherit">'+esc(r.m.name)+'</a><span class="'+(cls||'')+'">'+val+'</span></li>';
+  const pct=x=>(x>0?'+':'')+(x*100).toFixed(1)+'%';
+  const up=[...ok].sort((x,y)=>y.ch-x.ch).slice(0,10),dn=[...ok].sort((x,y)=>x.ch-y.ch).slice(0,10),top=[...rows].sort((x,y)=>y.gp-x.gp).slice(0,10);
+  const nat=lat.data[561]?lat.data[561].high:0;
+  const al=map.filter(m=>m.highalch&&lat.data[m.id]&&lat.data[m.id].high).map(m=>({m,pr:m.highalch-lat.data[m.id].high-nat,vol:a.data[m.id]?(a.data[m.id].highPriceVolume||0):0})).filter(x=>x.pr>0&&x.vol>=200).sort((x,y)=>y.pr-x.pr).slice(0,10);
+  const adv=ok.filter(r=>r.ch>0).length;
+  $('d-head').textContent='Market for '+new Date(t1*1000).toLocaleDateString(undefined,{timeZone:'UTC',weekday:'long',month:'short',day:'numeric'});
+  $('d-sum').innerHTML='<div><span>Gold traded</span><b>'+fmt(gp)+'</b><span class="'+(gp>=gp0?'up':'dn')+'">'+pct(gp/gp0-1)+' vs day before</span></div><div><span>Items rising vs falling</span><b>'+adv+' / '+(ok.length-adv)+'</b><span>active items</span></div><div><span>Old school bond</span><b>'+fmt(lat.data[13190]?lat.data[13190].high:0)+'</b><span>live price</span></div><div><span>Nature rune</span><b>'+nat+'</b><span>live price</span></div>';
+  $('d-up').innerHTML=up.map(r=>li(r,pct(r.ch),'up')).join('');$('d-dn').innerHTML=dn.map(r=>li(r,pct(r.ch),'dn')).join('');
+  $('d-gp').innerHTML=top.map(r=>li(r,fmt(r.gp))).join('');$('d-al').innerHTML=al.map(x=>li(x,'+'+fmt(x.pr),'up')).join('')||'<li>No profitable alchs right now</li>';
+}
+const stCache={},LB=['Stab','Slash','Crush','Magic','Ranged','Stab def','Slash def','Crush def','Magic def','Ranged def','Strength','Ranged str','Magic dmg','Prayer'];
+document.addEventListener('toggle',async e=>{const d=e.target;if(!d.open||!d.dataset||!d.dataset.st)return;const n=d.dataset.st,box=d.querySelector('.stats');
+  try{if(!stCache[n]){const j=await fetch('https://oldschool.runescape.wiki/api.php?action=parse&format=json&origin=*&redirects=1&prop=text&page='+encodeURIComponent(n)).then(r=>r.json());
+    const doc=new DOMParser().parseFromString(j.parse.text['*'],'text/html'),t=doc.querySelector('table.infobox-bonuses');
+    const vals=t?[...t.querySelectorAll('td')].map(c=>c.textContent.trim()).filter(x=>/^[+-]?\d+(\.\d+)?%?$/.test(x)).slice(0,14):[];
+    const ib=doc.querySelector('table.infobox');let w='';if(ib)for(const r of ib.querySelectorAll('tr')){const h=r.querySelector('th');if(h&&/Weight|Released|Quest item/.test(h.textContent)){const c=r.querySelector('td');if(c)w+='<div>'+esc(h.textContent.trim())+'<b>'+esc(c.textContent.trim().slice(0,30))+'</b></div>'}}
+    stCache[n]=(vals.length===14?vals.map((v,i)=>'<div>'+LB[i]+'<b>'+esc(v)+'</b></div>').join(''):'<div>No combat stats<b>–</b></div>')+w}
+    box.innerHTML=stCache[n]}catch{box.textContent='Could not load stats. Open the wiki link.'}},true);
+document.addEventListener('click',async e=>{const t=e.target;
+  if(t.dataset.cp){t.dataset.lb=t.dataset.lb||t.textContent;try{await navigator.clipboard.writeText(t.dataset.cp);t.textContent='Copied'}catch{t.textContent=t.dataset.cp}{const o=t.dataset.lb||(t.dataset.lb=t.textContent==='Copied'?'Copy price':t.textContent);}setTimeout(()=>{if(t.textContent==='Copied')t.textContent=t.dataset.lb},1500)}
+  if(t.dataset.hide){hidden.add(+t.dataset.hide);S.set('hidden',[...hidden]);build()}
+  if(t.dataset.done){done[t.dataset.done]=t.checked;S.set('done',done);t.closest('.card').classList.toggle('done',t.checked)}
+  if(t.dataset.k){dir=t.dataset.k===sk?-dir:-1;sk=t.dataset.k;mkt()}});
+$('copy').onclick=async()=>{const txt='Overnight GE plan ('+new Date().toLocaleDateString()+')\n'+plan.map(p=>p.n+': buy '+p.q.toLocaleString()+' @ '+p.b.toLocaleString()+' → sell @ '+p.s.toLocaleString()+' (+'+fmt(p.pro)+')').join('\n');
+  try{await navigator.clipboard.writeText(txt);$('copy').textContent='Copied!'}catch{$('copy').textContent='Copy blocked'}setTimeout(()=>$('copy').textContent='Copy plan',1500)};
+$('refresh').onclick=load;$('clearx').onclick=()=>{hidden.clear();S.set('hidden',[]);build()};
+['bank','mem','hrs','risk'].forEach(id=>$(id).addEventListener('input',()=>{save();build()}));$('q').addEventListener('input',mkt);
+const views=['plan','morn','day','mkt','help'];views.forEach(v=>$('t-'+v).onclick=()=>{views.forEach(x=>{$('v-'+x).hidden=x!==v;$('t-'+x).setAttribute('aria-selected',x===v)})});
+load();setInterval(load,120000);
+}
+</script></body></html>
