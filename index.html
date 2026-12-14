@@ -153,7 +153,7 @@ th:first-child,td:first-child{text-align:left}td a{color:inherit;font-weight:600
 {
 const B='https://prices.runescape.wiki/api/v1/osrs/',$=id=>document.getElementById(id);
 const S={get(k,d){try{return JSON.parse(localStorage.getItem('ofl_'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('ofl_'+k,JSON.stringify(v))}catch{}}};
-const RISK={c:{minVol:1000,minR:.004,maxR:.06,share:.1,maxPct:.25,only:'H'},b:{minVol:200,minR:.006,maxR:.12,share:.15,maxPct:.3},a:{minVol:50,minR:.01,maxR:.25,share:.25,maxPct:.5}};
+const RISK={c:{minVol:1000,minR:.004,maxR:.06,share:.1,maxPct:.25,only:'H'},b:{minVol:200,minR:.006,maxR:.12,share:.15,maxPct:.18},a:{minVol:50,minR:.01,maxR:.25,share:.25,maxPct:.5}};
 const FP={H:.85,M:.55,L:.3};
 let map=null,items=[],plan=[],hidden=new Set(S.get('hidden',[])),done=S.get('done',{}),sk='r',dir=-1;
 const fmt=n=>{n=Math.round(n);const a=Math.abs(n);return a>=1e9?(n/1e9).toFixed(2)+'B':a>=1e7?(n/1e6).toFixed(1)+'M':a>=1e6?(n/1e6).toFixed(2)+'M':a>=1e5?(n/1e3).toFixed(0)+'K':n.toLocaleString()};
