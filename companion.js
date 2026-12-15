@@ -293,7 +293,7 @@ async function renderRuns() {
   runs.sort((a, b) => (b.rq.ok - a.rq.ok) || b.pr.live - a.pr.live);
   all.sort((a, b) => (b.rq.ok - a.rq.ok) || b.pr.live - a.pr.live);
   const runRow = x => { const ms = recurMs(x.g.rec), last = RT[x.g.pg], ready = !last || !ms || Date.now() - last >= ms;
-    return '<tr><td><a href="https://oldschool.runescape.wiki/w/Money_making_guide/' + encodeURIComponent(x.g.pg.replace(/ /g, '_')) + '" target="_blank" rel="noopener" style="color:inherit">' + esc(x.g.a || x.g.pg) + '</a>' + (x.rq.ok ? '' : '<br><small class="dn">Needs ' + esc(x.rq.miss.slice(0, 3).join(', ')) + '</small>') + '</td><td class="' + (x.pr.live >= 0 ? 'up' : 'dn') + '">' + sgn(x.pr.live) + '</td><td>' + esc(x.g.rec) + '</td><td>' + Math.round(x.g.time) + ' min</td><td>' + (ready ? '<b class="up">Ready</b>' : 'in ' + hrsTxt((last + ms - Date.now()) / HOUR)) + '</td><td><button class="alt" data-rundone="' + esc(x.g.pg) + '" style="min-height:32px;padding:2px 10px;font-size:13px">Did it</button></td></tr>'; };
+    return '<tr><td><a href="https://oldschool.runescape.wiki/w/Money_making_guide/' + encodeURIComponent(x.g.pg.replace(/ /g, '_')) + '" target="_blank" rel="noopener" style="color:inherit">' + esc(x.g.a || x.g.pg) + '</a>' + (x.rq.ok ? '' : '<br><small class="dn">Needs ' + esc(x.rq.miss.slice(0, 3).join(', ')) + '</small>') + '</td><td class="' + (x.pr.live >= 0 ? 'up' : 'dn') + '">' + sgn(x.pr.live) + '</td><td>' + (recurMs(x.g.rec) ? hrsTxt(recurMs(x.g.rec) / HOUR) : esc(x.g.rec)) + '</td><td>' + Math.round(x.g.time) + ' min</td><td>' + (ready ? '<b class="up">Ready</b>' : 'in ' + hrsTxt((last + ms - Date.now()) / HOUR)) + '</td><td><button class="alt" data-rundone="' + esc(x.g.pg) + '" style="min-height:32px;padding:2px 10px;font-size:13px">Did it</button></td></tr>'; };
   const allRow = x => '<tr><td><a href="https://oldschool.runescape.wiki/w/Money_making_guide/' + encodeURIComponent(x.g.pg.replace(/ /g, '_')) + '" target="_blank" rel="noopener" style="color:inherit">' + esc(x.g.a || x.g.pg) + '</a>' + (x.rq.ok ? '' : '<br><small class="dn">Needs ' + esc(x.rq.miss.slice(0, 3).join(', ')) + '</small>') + '</td><td>' + esc(x.g.cat) + '</td><td class="' + (x.pr.live >= 0 ? 'up' : 'dn') + '">' + sgn(x.pr.live) + '</td><td>' + (x.g.mem ? 'Members' : 'F2P') + '</td></tr>';
   el.innerHTML = '<label style="flex-direction:row;align-items:center;gap:8px;font-weight:400;font-size:14px;margin-top:12px"><input type="checkbox" id="mmF2p" style="width:18px;height:18px;min-height:0"' + (memOnly ? ' checked' : '') + '> Free-to-play only</label>' +
     '<h2>Daily and weekly runs<span class="qm" tabindex="0" role="button">?<span class="tipbox">Profit per run at live GE prices (inputs at the instant-buy price, outputs at the instant-sell price after tax). Tap Did it when you finish a run; the timer says when it\'s ready again, and Home reminds you.</span></span></h2>' +
@@ -317,9 +317,10 @@ async function renderSkills() {
   const rows = rc.filter(r => r.s === sk && r.l <= Math.max(cur + 5, 1)).map(r => {
     let cost = 0, ok = true; for (const [n, q] of r.m) { const p = buyPx(n); if (p == null) { ok = false; break; } cost += p * q; }
     if (!ok) { skipped++; return null; }
-    const outP = sellPx(r.n), gain = outP != null ? outP * r.oq : 0;
+    if (!r.m.length && r.s === 'Prayer') { const p = buyPx(r.n); if (p == null) { skipped++; return null; } cost = p; }   // bones/ashes: the item itself is used up
+    const consumed = !r.m.length && r.s === 'Prayer', outP = consumed ? null : sellPx(r.n), gain = outP != null ? outP * r.oq : 0;
     const net = gain - cost, gpxp = -net / r.xp, xph = r.t > 0 ? r.xp * 3600 / (r.t * .6) : null;
-    return { r, net, gpxp, xph, sellable: outP != null, locked: r.l > cur };
+    return { r, net, gpxp, xph, sellable: consumed || outP != null, locked: r.l > cur };
   }).filter(Boolean);
   // drop exact duplicates
   const seen = new Set(), uniq = rows.filter(x => { const k = x.r.n + '|' + x.r.xp + '|' + x.r.f + '|' + x.r.m.map(m => m[0]).join(','); if (seen.has(k)) return false; seen.add(k); return true; });
@@ -333,7 +334,7 @@ async function renderSkills() {
   $('skTgt').onchange = e => { S.set('sk_tgt_' + sk, Math.max(1, Math.min(99, parseInt(e.target.value) || cur + 1))); renderSkills(); };
   $('skSort').onchange = e => { S.set('sk_sort', e.target.value); renderSkills(); };
 }
-const gpx = v => (v <= 0 ? '+' : '−') + Math.abs(v).toFixed(Math.abs(v) < 10 ? 1 : 0) + ' gp';
+const gpx = v => v <= 0 ? '+' + Math.abs(v).toFixed(Math.abs(v) < 10 ? 1 : 0) + ' gp profit' : Math.abs(v).toFixed(Math.abs(v) < 10 ? 1 : 0) + ' gp';
 
 // =====================================================================================
 // 5. GOALS: quest requirement tree
@@ -346,7 +347,7 @@ async function renderGoals() {
   const tree = [...questTree(qs, goal)];
   const doneQ = n => PF.done.has(n) || (n.includes(' - ') && PF.done.has(n)) || (!n.includes(' - ') && PF.done.has(n));
   const todo = tree.filter(n => !doneQ(n)), done = tree.filter(doneQ);
-  const skillNeed = {}; for (const n of [goal, ...tree]) { const r = qs[n] || qs[n.split(' - ')[0]]; if (!r) continue; for (const [s, l] of Object.entries(r.sk)) skillNeed[s] = Math.max(skillNeed[s] || 0, l); }
+  const skillNeed = {}; for (const n of [goal, ...todo]) { const r = qs[n] || qs[n.split(' - ')[0]]; if (!r) continue; for (const [s, l] of Object.entries(r.sk)) skillNeed[s] = Math.max(skillNeed[s] || 0, l); }
   const gaps = Object.entries(skillNeed).map(([s, l]) => ({ s, l, cur: lvl(s), xp: Math.max(0, XP[l] - xpOf(s)) })).sort((a, b) => b.xp - a.xp);
   const short = gaps.filter(g => g.cur < g.l);
   // order quests: ones whose own prerequisites are done first
@@ -361,7 +362,7 @@ async function renderGoals() {
     '<p class="ex" style="font-style:normal;font-size:13px">Requirements from the OSRS Wiki quest data (CC BY-NC-SA 3.0); boostable levels are counted as needed. Completed quests update automatically through Dink, or tick them in Gear → My levels and quests.</p>';
   const inp = $('goalIn'); inp.onchange = () => { if (qs[inp.value]) { S.set('goal', inp.value); renderGoals(); } };
 }
-async function goalSummary() { const qs = await load('quests'); if (!qs) return null; const goal = S.get('goal', 'Monkey Madness II'); if (PF.done.has(goal)) return { goal, done: true }; const tree = [...questTree(qs, goal)], todo = tree.filter(n => !PF.done.has(n)); const need = {}; for (const n of [goal, ...tree]) { const r = qs[n] || qs[n.split(' - ')[0]]; if (r) for (const [s, l] of Object.entries(r.sk)) need[s] = Math.max(need[s] || 0, l); } const short = Object.entries(need).filter(([s, l]) => lvl(s) < l); return { goal, todo: todo.length, total: tree.length, short }; }
+async function goalSummary() { const qs = await load('quests'); if (!qs) return null; const goal = S.get('goal', 'Monkey Madness II'); if (PF.done.has(goal)) return { goal, done: true }; const tree = [...questTree(qs, goal)], todo = tree.filter(n => !PF.done.has(n)); const need = {}; for (const n of [goal, ...todo]) { const r = qs[n] || qs[n.split(' - ')[0]]; if (r) for (const [s, l] of Object.entries(r.sk)) need[s] = Math.max(need[s] || 0, l); } const short = Object.entries(need).filter(([s, l]) => lvl(s) < l); return { goal, todo: todo.length, total: tree.length, short }; }
 
 // =====================================================================================
 // 7. SLAYER

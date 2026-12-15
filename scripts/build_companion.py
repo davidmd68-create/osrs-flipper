@@ -113,7 +113,7 @@ def mmg():
         if not isinstance(j, dict):
             continue
         io = lambda k: [[clean(x.get("name")), num(x.get("qty"), 1), bool(x.get("isph")), num(x.get("value"))] for x in j.get(k) or [] if x.get("name")]
-        out.append({"pg": clean(r.get("page_name")).replace("Money making guide/", ""), "a": clean(re.sub(r"\[\[|\]\]|<[^>]+>", "", j.get("activity", ""))),
+        out.append({"pg": clean(r.get("page_name")).replace("Money making guide/", ""), "a": clean(re.sub(r"<[^>]+>", "", re.sub(r"\[\[(?:[^\]|]*\|)?([^\]]+)\]\]", r"\1", j.get("activity", "")))),
                     "cat": clean(j.get("category")), "mem": bool(j.get("members")), "time": num(j.get("time"), 60),
                     "rec": clean(j.get("recurrence")), "in": io("inputs"), "out": io("outputs"), "sk": skills_in(j.get("skill", "")),
                     "q": [clean(x) for x in LINK.findall(j.get("quest", "") or "")], "v": num(r.get("value"))})
