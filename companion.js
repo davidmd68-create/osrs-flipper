@@ -474,6 +474,13 @@ async function renderHome() {
 // COMBAT: Bossing ranking and PK
 // =====================================================================================
 let BOSS_CACHE = null;
+// Access rules (kept by hand; check against the Wiki before public launch)
+const BOSS_REQ = { 'Abyssal Sire': { sl: 85 }, 'Kraken': { sl: 87 }, 'Cerberus': { sl: 91 }, 'Thermonuclear smoke devil': { sl: 93 }, 'Alchemical Hydra': { sl: 95 }, 'Araxxor': { sl: 92 },
+  'Vorkath': { q: 'Dragon Slayer II' }, 'Duke Sucellus': { q: 'Desert Treasure II - The Fallen Empire' }, 'The Leviathan': { q: 'Desert Treasure II - The Fallen Empire' }, 'Vardorvis': { q: 'Desert Treasure II - The Fallen Empire' }, 'The Whisperer': { q: 'Desert Treasure II - The Fallen Empire' },
+  'Phantom Muspah': { q: 'Secrets of the North' }, 'Tormented Demon': { q: 'While Guthix Sleeps' }, 'Zulrah': { q: 'Regicide', note: 'needs Regicide started' }, 'Hespori': { lv: ['Farming', 65] } };
+const GROUP_BOSS = new Set(['Nex', 'The Nightmare', 'The Hueycoatl']), WILDY = new Set(['Callisto', 'Artio', "Vet'ion", "Calvar'ion", 'Venenatis', 'Spindel', 'Chaos Elemental', 'Crazy archaeologist', 'Chaos Fanatic', 'Scorpia']);
+function bossAccess(n) { const r = BOSS_REQ[n]; if (!r) return null; if (r.sl && lvl('Slayer') < r.sl) return 'Needs ' + r.sl + ' Slayer'; if (r.lv && lvl(r.lv[0]) < r.lv[1]) return 'Needs ' + r.lv[1] + ' ' + r.lv[0];
+  if (r.q && !PF.done.has(r.q) && !(r.note && [...PF.done].some(q => q.startsWith(r.q)))) return r.note ? r.note[0].toUpperCase() + r.note.slice(1) : 'Needs ' + r.q; return null; }
 async function renderBosses() {
   const el = $('bosses-body'); if (!window.GP) { el.innerHTML = '<p>Loading…</p>'; return; }
   const budget = S.get('boss_budget', '50m');
@@ -490,15 +497,15 @@ async function rankBosses() {
   const dr = await load('drops'), names = GP.bosses();
   $('bbGo').disabled = true;
   const res = await GP.rankTargets(names, budget, (i, n) => { $('bbMsg').textContent = 'Working… ' + i + ' of ' + n + ' bosses'; });
-  const rows = res.map(r => { const v = lootPerKill(dr, r.n), kph = 3600 / (r.kill + r.gap); return { ...r, v, kph, gph: v != null ? v * kph : null }; });
+  await profile(); const rows = res.map(r => { const v = lootPerKill(dr, r.n), kph = 3600 / (r.kill + r.gap); return { ...r, v, kph, gph: v != null ? v * kph : null, lock: bossAccess(r.n), grp: GROUP_BOSS.has(r.n), wild: WILDY.has(r.n) }; });
   BOSS_CACHE = { budget: raw, rows }; $('bbGo').disabled = false; $('bbMsg').textContent = 'Ranked ' + rows.length + ' bosses for a ' + fmt(budget) + ' budget.';
   drawBosses(rows);
 }
 function drawBosses(rows) {
-  const s = S.get('boss_sort', 'gph'); rows = rows.slice().sort((a, b) => s === 'kill' ? a.kill - b.kill : (b.gph || 0) - (a.gph || 0));
+  const s = S.get('boss_sort', 'gph'); rows = rows.slice().sort((a, b) => (!!a.lock - !!b.lock) || (a.grp - b.grp) || (s === 'kill' ? a.kill - b.kill : (b.gph || 0) - (a.gph || 0)));
   $('bbOut').innerHTML = '<div class="chips"><button data-bsort="gph"' + (s === 'gph' ? ' style="outline:3px solid var(--acc)"' : '') + '>Most GP/hour</button><button data-bsort="kill"' + (s === 'kill' ? ' style="outline:3px solid var(--acc)"' : '') + '>Fastest kills</button></div>' +
-    tbl(['Boss', 'Best style', 'Weapon', 'Kill time', 'Kills/hour', 'Loot per kill', 'GP/hour', ''], rows.map(r => '<tr><td><b>' + esc(r.n) + '</b></td><td>' + ({ melee: 'Melee', ranged: 'Ranged', magic: 'Magic' })[r.st] + '</td><td>' + lk(r.weapon || '') + '</td><td>' + Math.round(r.kill) + 's</td><td>' + Math.floor(r.kph) + '</td><td>' + (r.v != null ? fmt(r.v) : '—') + '</td><td class="up">' + (r.gph != null ? fmt(r.gph) : '—') + '</td><td><button class="alt" data-slgear="' + esc(r.n) + '" style="min-height:30px;padding:2px 10px;font-size:13px">Gear</button></td></tr>')) +
-    '<p class="ex" style="font-style:normal;font-size:13px">Theoretical: no prayers, potions or special attacks; one minute between kills; supplies not subtracted. Boss mechanics, unlock quests and safe-spotting are not modelled, so treat this as a shortlist and check the Wiki strategy page before going.</p>';
+    tbl(['Boss', 'Best style', 'Weapon', 'Kill time', 'Kills/hour', 'Loot per kill', 'GP/hour', ''], rows.map(r => '<tr' + (r.lock ? ' style="opacity:.5"' : '') + '><td><b>' + esc(r.n) + '</b>' + (r.lock ? '<br><small class="dn">🔒 ' + esc(r.lock) + '</small>' : '') + (r.grp ? '<br><small style="color:var(--mut)">Group boss: loot is shared</small>' : '') + (r.wild ? '<br><small class="dn">Wilderness: PKers can attack you</small>' : '') + '</td><td>' + ({ melee: 'Melee', ranged: 'Ranged', magic: 'Magic' })[r.st] + '</td><td>' + lk(r.weapon || '') + '</td><td>' + Math.round(r.kill) + 's</td><td>' + Math.floor(r.kph) + '</td><td>' + (r.v != null ? fmt(r.v) : '—') + '</td><td class="up">' + (r.gph != null ? fmt(r.gph) : '—') + '</td><td><button class="alt" data-slgear="' + esc(r.n) + '" style="min-height:30px;padding:2px 10px;font-size:13px">Gear</button></td></tr>')) +
+    '<p class="ex" style="font-style:normal;font-size:13px">Locked bosses and group bosses are listed last. Theoretical: no prayers, potions or special attacks; one minute between kills; supplies not subtracted. Group bosses show the full drop as if solo. Boss mechanics, unlock quests and safe-spotting are not modelled, so treat this as a shortlist and check the Wiki strategy page before going.</p>';
 }
 async function renderPk() {
   const el = $('pk-body'), G = A().G();
