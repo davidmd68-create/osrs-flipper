@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="manifest" href="manifest.json"><meta name="theme-color" content="#101a2c"><link rel="apple-touch-icon" href="icon-192.png">
+<script>try{var t=localStorage.getItem("cp_theme");if(t)document.documentElement.dataset.theme=JSON.parse(t)}catch(e){}</script>
 <title>Adventurer's Companion - Because Brett asked</title>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Outfit:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <meta name="theme-color" content="#0d1117">
@@ -115,7 +116,7 @@ footer b{font-family:Cinzel,serif;color:var(--gold2)}
 <div id="g-slots" style="margin-top:8px;font-size:14px"></div>
 <details style="margin-top:6px"><summary style="color:#10223a">Advanced</summary><label style="margin-top:6px">Tracker address<input id="g-url" placeholder="https://…workers.dev"></label></details>
 </div>
-<button class="alt" id="helpBtn" type="button" style="margin-top:10px">How it works</button><button id="tour" style="margin-top:10px;background:var(--gold);color:#1d1606">Take the tour</button> <button id="grpBtn" style="margin-top:10px;background:#10223a">Group sync: off</button> <button id="alertBtn" style="margin-top:10px;background:#10223a">Turn on alerts</button>
+<label style="display:inline-flex;flex-direction:row;align-items:center;gap:6px;margin:10px 8px 0 0;font-weight:600;font-size:14px;color:inherit">Theme <select id="themeSel" style="min-height:40px;padding:4px 8px"><option value="">Night Market</option><option value="chill">Chill Bro</option><option value="rock">Hardcore Bro</option><option value="gym">Gym Bro</option><option value="beach">Beach Bro</option><option value="neon">Neon Bro</option><option value="viking">Viking Bro</option></select></label><button class="alt" id="helpBtn" type="button" style="margin-top:10px">How it works</button><button id="tour" style="margin-top:10px;background:var(--gold);color:#1d1606">Take the tour</button> <button id="grpBtn" style="margin-top:10px;background:#10223a">Group sync: off</button> <button id="alertBtn" style="margin-top:10px;background:#10223a">Turn on alerts</button>
 </div></header>
 
 <style>
@@ -176,6 +177,44 @@ details summary{cursor:pointer;font-weight:600;font-size:14px;min-height:32px;di
  #tv{bottom:84px!important}
  #fbBtn{bottom:84px!important}#fbBox{bottom:134px!important}
 }
+</style>
+<style id="bro-themes">
+/* ===== Bro themes (theme modifier, chosen in the header) ===== */
+:root[data-theme]{color-scheme:dark}
+:root[data-theme] body{background-image:none}
+:root[data-theme] header{background:linear-gradient(135deg,var(--night1),var(--night2))!important}
+/* Chill Bro: lo-fi sunset, soft and easy */
+:root[data-theme=chill]{--bg:#16131f;--card:#1f1a2e;--card2:#2a2340;--ink:#f3eaff;--mut:#b8aacf;--line:#3b3258;--gold:#ff9e7a;--gold2:#ffc1a6;--acc:#7ee0d2;--jade:#7ee0d2;--night1:#2b1f4a;--night2:#ff8f6b}
+:root[data-theme=chill] h1,:root[data-theme=chill] h2{font-family:Quicksand,Outfit,sans-serif;font-weight:700;letter-spacing:0}
+:root[data-theme=chill] .card,:root[data-theme=chill] .sum div{border-radius:20px}
+/* Hardcore Bro: black, blood red, chrome */
+:root[data-theme=rock]{--bg:#090909;--card:#141414;--card2:#1d1d1d;--ink:#f2f2f2;--mut:#a3a3a3;--line:#3a3a3a;--gold:#e10600;--gold2:#ff4b3a;--acc:#ff2a1a;--jade:#cfd3d6;--night1:#000;--night2:#3a0000}
+:root[data-theme=rock] h1{font-family:"Metal Mania",Impact,serif;font-weight:400;letter-spacing:.02em}
+:root[data-theme=rock] h2{font-family:Oswald,Impact,sans-serif;text-transform:uppercase;letter-spacing:.08em}
+:root[data-theme=rock] .card,:root[data-theme=rock] .sum div{border-radius:4px;border-color:#5a0000}
+/* Gym Bro: neon green, heavy type, no excuses */
+:root[data-theme=gym]{--bg:#0a0d0a;--card:#121812;--card2:#192219;--ink:#eaffea;--mut:#9fb89f;--line:#26402a;--gold:#39ff14;--gold2:#8dff73;--acc:#39ff14;--jade:#39ff14;--night1:#050805;--night2:#0f3a12}
+:root[data-theme=gym] h1,:root[data-theme=gym] h2{font-family:Anton,Impact,sans-serif;font-weight:400;text-transform:uppercase;letter-spacing:.04em}
+:root[data-theme=gym] .card,:root[data-theme=gym] .sum div{border-radius:6px}
+/* Beach Bro: sand, surf and sunshine (light) */
+:root[data-theme=beach]{color-scheme:light;--bg:#fff6e6;--card:#ffffff;--card2:#ffeccc;--ink:#173a4b;--mut:#587886;--line:#f0d6a6;--gold:#ff8a3d;--gold2:#d9601d;--acc:#1597c4;--jade:#0f9a7a;--night1:#0f7fb3;--night2:#4fd1e8}
+:root[data-theme=beach] h1{font-family:Pacifico,cursive;font-weight:400}
+:root[data-theme=beach] h2{font-family:Fredoka,Outfit,sans-serif;font-weight:600}
+:root[data-theme=beach] .card,:root[data-theme=beach] .sum div{border-radius:18px}
+/* Neon Bro: synthwave arcade */
+:root[data-theme=neon]{--bg:#0c0220;--card:#170a36;--card2:#220f4c;--ink:#fbeaff;--mut:#bba5dc;--line:#3c1f70;--gold:#ff2bd6;--gold2:#ff86ea;--acc:#00eaff;--jade:#00eaff;--night1:#12002e;--night2:#ff2bd6}
+:root[data-theme=neon] h1,:root[data-theme=neon] h2{font-family:Orbitron,Outfit,sans-serif;font-weight:700;letter-spacing:.04em}
+:root[data-theme=neon] .card:hover,:root[data-theme=neon] .sum div:hover{box-shadow:0 0 18px #ff2bd655}
+/* Viking Bro: northern steel and runes */
+:root[data-theme=viking]{--bg:#0e1214;--card:#172024;--card2:#1f2b30;--ink:#e9eef0;--mut:#9fb0b6;--line:#2f3f45;--gold:#c9a45c;--gold2:#e8c98a;--acc:#7fb8cf;--jade:#8fc2a8;--night1:#0b1418;--night2:#3a5560}
+:root[data-theme=viking] h1,:root[data-theme=viking] h2{font-family:"Pirata One",Cinzel,serif;font-weight:400;letter-spacing:.02em}
+/* ===== Item pictures: an inventory-slot tile behind every item so dark items stand out ===== */
+.hd img,td img,.mk li img,.gp-slot img,.feed img,.rowc>img,.lkc img{background:radial-gradient(circle at 50% 40%,#5a4b36,#2c2419 75%)!important;border:1px solid #6b5a3f!important;border-radius:10px!important;filter:drop-shadow(0 0 1px #fffc) drop-shadow(0 2px 2px #000a)}
+.hd img{width:68px!important;height:68px!important;padding:6px!important}
+td img{width:30px!important;height:30px!important;padding:2px;vertical-align:middle}
+.gp-slot img{width:40px!important;height:40px!important;padding:3px}
+.mk li img{width:32px!important;height:32px!important;padding:2px}
+img.det{image-rendering:auto!important;padding:4px!important}
 </style>
 <main class="w">
 <p class="warn" id="upd" hidden style="margin-top:16px"></p>
@@ -241,9 +280,9 @@ details summary{cursor:pointer;font-weight:600;font-size:14px;min-height:32px;di
 <label>Budget (gp)<input id="gp-budget" inputmode="numeric" value="50m"></label>
 <label id="gp-skillw">Skill to train<select id="gp-skill"><option>Attack</option><option selected>Strength</option><option>Defence</option><option>Ranged</option><option>Magic</option></select></label>
 <label id="gp-bossw" hidden>Boss<select id="gp-boss"></select></label>
-<label id="gp-buildw" hidden>Build<select id="gp-build"><option value="pure">Pure (1 Defence)</option><option value="zerk" selected>Zerker (45 Defence)</option><option value="med">Med level (70 Defence)</option><option value="main">Main (my own Defence)</option></select></label>
+<label id="gp-buildw" hidden>Build<select id="gp-build"><option value="auto">My character (detected)</option><option value="pure">Plan as Pure (1 Defence)</option><option value="zerk">Plan as Zerker (45 Defence)</option><option value="med">Plan as Med (70 Defence)</option></select></label>
 <label id="gp-stylew" hidden>Combat style<select id="gp-style"><option value="auto">Best for me</option><option value="melee">Melee</option><option value="ranged">Ranged</option><option value="magic">Magic</option></select></label>
-<label>Character name<input id="gp-rsn" placeholder="RuneScape name" autocomplete="off"></label>
+<label style="display:none">Character name<input id="gp-rsn" placeholder="RuneScape name" autocomplete="off"></label>
 </div>
 <details style="margin-top:10px"><summary style="font-weight:600">Gear slots to fill<span class="qm" tabindex="0" role="button" aria-label="About slots">?<span class="tipbox">Untick a slot to leave it empty; the budget is spread over the remaining slots. Tap Swap on any item to see the next best choice, or Own it if you already have it (it then counts as free).</span></span></summary><div id="gp-slots" style="display:flex;flex-wrap:wrap;gap:12px;margin-top:8px;font-size:14px"></div><label style="flex-direction:row;align-items:center;gap:6px;font-weight:400;font-size:14px;margin-top:10px"><input type="checkbox" id="gp-unv" style="min-height:0;width:18px;height:18px"> Also suggest newer items whose level requirements I could not verify (shown with a warning)</label></details>
 <div id="gp-bans" style="margin-top:8px;font-size:14px"></div>
@@ -321,8 +360,8 @@ th:first-child,td:first-child{text-align:left}td a{color:inherit;font-weight:600
 </section>
 </main>
 
-<script src="gear.js?v=10" defer></script>
-<script src="companion.js?v=11" defer></script>
+<script src="gear.js?v=11" defer></script>
+<script src="companion.js?v=12" defer></script>
 <script>if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
 <footer class="w"><b>Overnight GE flipper</b> · built because Brett asked · prices and game data from the OSRS Wiki (CC BY-NC-SA 3.0) · not affiliated with Jagex</footer>
 <div id="toast" role="status" aria-live="polite" style="position:fixed;left:12px;bottom:12px;max-width:380px;z-index:60;display:flex;flex-direction:column;gap:8px"></div>
@@ -419,8 +458,9 @@ function build(){
 }
 
 const IMG=ic=>ic?'https://oldschool.runescape.wiki/images/'+encodeURIComponent(ic.replace(/ /g,'_')):'';
+const IMGD=(n,ic)=>n?'<img class="det" src="https://oldschool.runescape.wiki/images/'+encodeURIComponent((n+' detail.png').replace(/ /g,'_'))+'" alt="" loading="lazy" onerror="this.onerror=null;this.classList.remove(\'det\');this.src=\''+IMG(ic)+'\'">':'<img src="'+IMG(ic)+'" alt="">';
 const WIKI=n=>'https://oldschool.runescape.wiki/w/'+encodeURIComponent(n.replace(/ /g,'_'));
-const card=p=>{const placed=!!done[p.id];return '<div class="card'+(placed?' done':'')+'"><div class="hd"><img src="'+IMG(p.ic)+'" alt="" loading="lazy"><div><h3><a href="'+WIKI(p.n)+'" target="_blank" rel="noopener">'+esc(p.n)+'</a></h3><span class="tag '+p.c+'">'+{H:'High',M:'Medium',L:'Low'}[p.c]+' confidence</span>'+(BP().has(p.id)?' <span class="tag H" style="background:var(--gold);color:#1d1606">Brett\'s pick</span>':'')+(window.CP&&CP.cardTag?CP.cardTag(p.id):'')+'</div></div>'+
+const card=p=>{const placed=!!done[p.id];return '<div class="card'+(placed?' done':'')+'"><div class="hd">'+IMGD(p.n,p.ic)+'<div><h3><a href="'+WIKI(p.n)+'" target="_blank" rel="noopener">'+esc(p.n)+'</a></h3><span class="tag '+p.c+'">'+{H:'High',M:'Medium',L:'Low'}[p.c]+' confidence</span>'+(BP().has(p.id)?' <span class="tag H" style="background:var(--gold);color:#1d1606">Brett\'s pick</span>':'')+(window.CP&&CP.cardTag?CP.cardTag(p.id):'')+'</div></div>'+
  '<p class="act">Buy <b>'+p.q.toLocaleString()+'</b> at <b>'+p.b.toLocaleString()+'</b> gp<br>'+(+$('hrs').value>=6?'Sell tomorrow at':'Then sell at')+' <b>'+p.s.toLocaleString()+'</b> gp</p>'+
  '<div class="kv"><span>Cost</span><span>'+fmt(p.cost)+'</span><span>Margin each (after tax)</span><span>'+p.m.toLocaleString()+' gp ('+(p.r*100).toFixed(1)+'%)</span><span>Total if all '+p.q.toLocaleString()+' sell</span><span>+'+fmt(p.pro)+'</span><span>Likely profit</span><span class="big">+'+fmt(p.exp)+'</span></div>'+
  '<div class="row"><button class="alt" data-cp="'+p.b+'">Copy buy price</button><button data-placed="'+p.id+'"'+(placed?'':' class="alt"')+'>'+(placed?'✓ Offer placed':'I placed this offer')+'</button></div>'+
@@ -671,7 +711,7 @@ function themeIcons(){if(!map)return;const by=n=>{const m=map.find(x=>x.name===n
   const sec=$('v-'+v);if(sec&&!sec.querySelector('.sec-hero')){const d=document.createElement('div');d.className='sec-hero';const src=by(item)||by('Gold bar');d.innerHTML=(src?'<img src="'+src+'" alt="">':'')+'<div><b>'+esc(title)+'</b><span>'+esc(sub)+'</span></div>';sec.prepend(d)}}}
 $('setbox').addEventListener('toggle',()=>{S.set('setopen',$('setbox').open?1:0);setSum()});if(S.get('toured',0)&&!S.get('setopen',1))$('setbox').open=false;setSum();
 const RSN_MAP={Dave:'tha broker',Brett:'pkkc',pkke:'pkke',kc84:'kc84'};   // defaults; each person can change theirs in the setup guide
-window.APP={G:()=>G,gData,gFetch,gRender,plan:()=>plan,ALL:()=>ALL,D24:()=>D24,H1:()=>H1,map:()=>map||[],alertOut,toast,HS,px,hrs:()=>+$('hrs').value,lastPlan:()=>S.get('lastPlan',null),TM:()=>TM,fmt,esc,IMG,tax,byId:id=>BYID[id],LAT:()=>LAT,defaultRsn:()=>(window.RSN_LIVE&&window.RSN_LIVE[G.me])||RSN_MAP[G.me]||'',live:async()=>{if(!G.on||!G.me)return null;const j=await gFetch('/api/state/profile_'+G.me.toLowerCase().replace(/[^a-z0-9_-]/g,''));return j.value}};
+window.APP={IMGD,G:()=>G,gData,gFetch,gRender,plan:()=>plan,ALL:()=>ALL,D24:()=>D24,H1:()=>H1,map:()=>map||[],alertOut,toast,HS,px,hrs:()=>+$('hrs').value,lastPlan:()=>S.get('lastPlan',null),TM:()=>TM,fmt,esc,IMG,tax,byId:id=>BYID[id],LAT:()=>LAT,defaultRsn:()=>(window.RSN_LIVE&&window.RSN_LIVE[G.me])||RSN_MAP[G.me]||'',live:async()=>{if(!G.on||!G.me)return null;const j=await gFetch('/api/state/profile_'+G.me.toLowerCase().replace(/[^a-z0-9_-]/g,''));return j.value}};
 let gpStarted=false;$('t-gear').addEventListener('click',()=>{if(!window.GP)return;if(!gpStarted){gpStarted=true;GP.init()}else GP.run()});
 const TOUR=[
 ['#mnav','Welcome to your companion','Seven areas: Home, Brett\'s Corner (the whole flipping desk), Combat (gear, bossing, slayer, PK), Skills, Quests, Money (money makers, high alch) and Group (competition, loot, feedback). This tour starts with flipping, then shows the rest.','home'],

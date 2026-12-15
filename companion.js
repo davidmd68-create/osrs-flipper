@@ -648,7 +648,15 @@ function observe() {
   const mo = new MutationObserver(() => { if (CUR === 'plan' || CUR === 'morn') setTimeout(annotateFills, 200); });
   for (const id of ['plan', 'g-open']) { const n = $(id); if (n) mo.observe(n, { childList: true }); }
 }
+const THEME_FONTS = { chill: 'Quicksand:wght@700', rock: 'Metal+Mania&family=Oswald:wght@600', gym: 'Anton', beach: 'Pacifico&family=Fredoka:wght@600', neon: 'Orbitron:wght@700', viking: 'Pirata+One' };
+function applyTheme(t) {
+  if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme;
+  S.set('theme', t || '');
+  if (t && THEME_FONTS[t] && !document.getElementById('font-' + t)) { const l = document.createElement('link'); l.id = 'font-' + t; l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=' + THEME_FONTS[t] + '&display=swap'; document.head.append(l); }
+  const sel = $('themeSel'); if (sel) sel.value = t || '';
+}
 async function init() {
+  applyTheme(S.get('theme', '')); const ts = $('themeSel'); if (ts) ts.onchange = () => applyTheme(ts.value);
   for (let i = 0; i < 100 && !(A() && A().map().length); i++) await new Promise(r => setTimeout(r, 200));   // wait for item data
   buildNav(); observe(); feedbackButton(); await loadRsnMap();
   const want = location.hash.replace('#', ''); go(want && $('t-' + want) ? want : 'home');

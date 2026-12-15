@@ -28,7 +28,7 @@ const SPOTS = [
 // ---------- Bosses offered in the dropdown ----------
 const BOSSES = ['Obor', 'Bryophyta', 'Scurrius', 'Giant Mole', 'Deranged archaeologist', 'Sarachnis', 'King Black Dragon', 'Kalphite Queen', 'Dagannoth Rex', 'Dagannoth Prime', 'Dagannoth Supreme', 'Chaos Elemental', 'Crazy archaeologist', 'Chaos Fanatic', 'Scorpia', 'Kraken', 'Thermonuclear smoke devil', 'Abyssal Sire', 'Cerberus', 'Alchemical Hydra', 'Vorkath', 'Zulrah', 'General Graardor', "K'ril Tsutsaroth", 'Commander Zilyana', "Kree'arra", 'Corporeal Beast', 'Phantom Muspah', 'Duke Sucellus', 'The Leviathan', 'Vardorvis', 'The Whisperer', 'Tormented Demon', 'Araxxor', 'Amoxliatl', 'The Hueycoatl', 'Callisto', 'Artio', "Vet'ion", "Calvar'ion", 'Venenatis', 'Spindel', 'Skotizo', 'Hespori', 'Nex', 'The Nightmare'];
 // ---------- PK builds ----------
-const BUILDS = { pure: { n: 'Pure (1 Defence)', def: 1 }, zerk: { n: 'Zerker (45 Defence)', def: 45 }, med: { n: 'Med level (70 Defence)', def: 70 }, main: { n: 'Main (my own Defence)', def: null } };
+const BUILDS = { auto: { n: 'My character', def: null }, pure: { n: 'Pure (1 Defence)', def: 1 }, zerk: { n: 'Zerker (45 Defence)', def: 45 }, med: { n: 'Med level (70 Defence)', def: 70 }, main: { n: 'Main (my own Defence)', def: null } };
 const PK_TARGET = { n: 'Typical opponent', def: 75, mag: 75, d: [110, 110, 110, 40, 110, 110, 110], a: [] };
 // ---------- Ammo tiers ----------
 const ARROW_T = { bronze: 1, iron: 2, steel: 3, mithril: 4, adamant: 5, rune: 6, amethyst: 7, dragon: 8 };
@@ -54,7 +54,7 @@ const isBolt = n => / bolts( \(e\))?$/i.test(n) && !/broad|kebbit|bone|grapple|m
 const isDart = n => / dart$/i.test(n);
 
 // ---------- State ----------
-const ST = { unv: false, mode: 'train', budget: '50m', style: 'auto', skill: 'Strength', boss: 'Vorkath', build: 'zerk', off: new Set(), ban: new Set(), own: new Set(), rsn: '', lv: null, done: new Set(), src: '' };
+const ST = { unv: false, mode: 'train', budget: '50m', style: 'auto', skill: 'Strength', boss: 'Vorkath', build: 'auto', off: new Set(), ban: new Set(), own: new Set(), rsn: '', lv: null, done: new Set(), src: '' };
 let GEAR = null, MONS = null, PRICE = {}, ready = false;
 const S = { get(k, d) { try { const v = localStorage.getItem('gp_' + k); return v == null ? d : JSON.parse(v); } catch { return d; } }, set(k, v) { try { localStorage.setItem('gp_' + k, JSON.stringify(v)); } catch { } } };
 const parseGp = s => { s = String(s).toLowerCase().replace(/[, gp]/g, ''); const m = s.match(/^([\d.]+)([kmb]?)$/); return m ? +m[1] * ({ k: 1e3, m: 1e6, b: 1e9 }[m[2]] || 1) : 0; };
@@ -248,7 +248,7 @@ function run() {
     if (s === 'shield' && r.set.weapon && r.set.weapon.th) return '<div class="gp-slot off"><span class="gp-sn">Shield</span><span class="gp-none">Two-handed weapon</span></div>';
     if (!it) return '<div class="gp-slot"><span class="gp-sn">' + SLOT_NAME[s] + '</span><span class="gp-none">Nothing here adds damage, skip it</span></div>';
     const m = A().byId(it.id) || {}, p = priceOf(it), ammo = s === 'ammo';
-    return '<div class="gp-slot"><span class="gp-sn">' + SLOT_NAME[s] + '</span><img src="' + IMG(m.icon || '') + '" alt=""><div class="gp-it"><a href="#" data-lkgo="' + it.id + '">' + esc(it.n) + '</a><small>' +
+    return '<div class="gp-slot"><span class="gp-sn">' + SLOT_NAME[s] + '</span>' + (A().IMGD ? A().IMGD(it.n, m.icon || '') : '<img src="' + IMG(m.icon || '') + '" alt="">') + '<div class="gp-it"><a href="#" data-lkgo="' + it.id + '">' + esc(it.n) + '</a><small>' +
       (ST.own.has(it.id) ? 'You own this' : fmt(p * (ammo ? 500 : 1)) + (ammo ? ' for 500' : '')) + (CHG.has(it.id) ? ' · plus charges' : '') + (it.ru ? ' · <span class="dn">check level requirement</span>' : '') + (it.q ? ' · needs ' + esc(it.q) : '') + '</small></div>' +
       '<div class="gp-btns"><button class="alt" data-gpown="' + it.id + '" title="I already own this (counts as free)">' + (ST.own.has(it.id) ? '✓ Owned' : 'Own it') + '</button><button class="alt" data-gpban="' + it.id + '" title="Suggest something else">Swap</button></div></div>';
   }).join('');
@@ -300,10 +300,12 @@ async function fillGpHr(tgt, kill) {
   const kph = 3600 / (kill + gapFor(ST.boss));
   el.innerHTML = '<div class="sum" style="margin-top:10px"><div><span>Loot per kill</span><b>' + fmt(v) + '</b><span>drop table at live prices</span></div><div><span>Your GP per hour</span><b class="p">' + fmt(v * kph) + '</b><span>~' + Math.floor(kph) + ' kills/hour with this gear</span></div></div><p class="ex" style="font-style:normal;font-size:13px">Average drop value (instant-sell price after tax) × your kills per hour, allowing ' + (gapFor(ST.boss) >= 60 ? 'a minute' : gapFor(ST.boss) + ' seconds') + ' between kills. Supplies (food, potions, charges) are not subtracted yet.</p>';
 }
+function detectBuild(lv) { const d = lv.Defence || 1, a = lv.Attack || 1, s = lv.Strength || 1; if (d <= 1) return 'Pure (1 Defence)'; if (d <= 45 && (a >= 60 || s >= 70)) return 'Zerker (' + d + ' Defence)'; if (d <= 75) return 'Med level (' + d + ' Defence)'; return 'Main (' + d + ' Defence)'; }
 function pkHtml(set) {
   const items = SLOTS.map(s => set[s]).filter(Boolean).map(it => ({ n: it.n, v: (PRICE[it.id] || 0) * (it.s === 'ammo' ? 100 : 1) })).sort((a, c) => c.v - a.v);
   const tot = items.reduce((a, x) => a + x.v, 0), keep = (k) => items.slice(0, k).reduce((a, x) => a + x.v, 0);
-  return '<h2>Risk if you die</h2><div class="kv sm" style="max-width:640px"><span>Total gear value</span><span>' + fmt(tot) + '</span><span>Risk unskulled (keep 3)</span><span class="dn">' + fmt(tot - keep(3)) + '</span><span>Risk with Protect Item (keep 4)</span><span class="dn">' + fmt(tot - keep(4)) + '</span><span>Risk skulled (keep 0 / 1)</span><span class="dn">' + fmt(tot) + ' / ' + fmt(tot - keep(1)) + '</span></div>' +
+  const who = ST.build === 'auto' ? '<p class="ex" style="font-style:normal">Build detected from ' + esc(ST.rsn || 'your character') + ': <b>' + detectBuild(ST.lv) + '</b>. Change Build above only to plan for a different account type.</p>' : '';
+  return who + '<h2>Risk if you die</h2><div class="kv sm" style="max-width:640px"><span>Total gear value</span><span>' + fmt(tot) + '</span><span>Risk unskulled (keep 3)</span><span class="dn">' + fmt(tot - keep(3)) + '</span><span>Risk with Protect Item (keep 4)</span><span class="dn">' + fmt(tot - keep(4)) + '</span><span>Risk skulled (keep 0 / 1)</span><span class="dn">' + fmt(tot) + ' / ' + fmt(tot - keep(1)) + '</span></div>' +
     '<p class="ex" style="font-style:normal;font-size:13px">Kept items are your most valuable ones by GE price. Many PvP-only items behave differently on death; check before risking them.</p>';
 }
 
@@ -371,7 +373,9 @@ let INITED = false;
 async function init() {
   if (INITED) return; INITED = true;
   const sv = S.get('st', null); if (sv) Object.assign(ST, sv, { off: new Set(sv.off || []), ban: new Set(sv.ban || []), own: new Set(sv.own || []) });
-  if (!ST.rsn) ST.rsn = A().defaultRsn() || '';
+  if (!S.get('build_v2', 0)) { ST.build = 'auto'; S.set('build_v2', 1); }
+  if (!BUILDS[ST.build]) ST.build = 'auto';
+  ST.rsn = A().defaultRsn() || ST.rsn || '';   // always follow the signed-in person's character
   $('gp-budget').value = ST.budget; $('gp-style').value = ST.style; $('gp-skill').value = ST.skill; $('gp-build').value = ST.build; $('gp-rsn').value = ST.rsn;
   $('gp-out').innerHTML = '<p>Loading gear data…</p>';
   [GEAR, MONS] = await Promise.all([fetch('data/gear.json').then(r => r.json()), fetch('data/monsters.json').then(r => r.json())]);
