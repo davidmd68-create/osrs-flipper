@@ -80,7 +80,8 @@ header .qm{border-color:#ffffff33;color:#cfc6b0}
 .qm:hover,.qm:focus{color:var(--gold2);border-color:var(--gold);outline:none}
 .tipbox{display:none;position:absolute;z-index:70;top:calc(100% + 8px);left:50%;transform:translateX(-50%);width:min(320px,80vw);padding:12px 14px;border-radius:12px;background:var(--card);color:var(--ink);border:1px solid var(--gold);box-shadow:0 12px 30px #0007;font:400 14px/1.5 Inter,sans-serif;text-align:left;white-space:normal}
 .qm:hover .tipbox,.qm:focus .tipbox,.qm:focus-within .tipbox{display:block}
-h2 .tipbox{left:0;transform:none}
+.tipbox{left:auto;right:-6px;transform:none}
+h2 .tipbox,header .tipbox{left:-6px;right:auto}
 header label>span{display:flex;align-items:center}
 #setbox>summary{cursor:pointer;color:#cfc6b0;font-size:14px;margin-top:12px;list-style:none;display:inline-flex;gap:8px;align-items:center;padding:6px 12px;border:1px solid #ffffff22;border-radius:999px}
 #setbox>summary::before{content:"⚙";color:var(--gold)}
