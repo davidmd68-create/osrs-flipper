@@ -8,6 +8,7 @@ on:
     paths:
       - scripts/build_gear.py
       - scripts/cache_reqs.py
+      - scripts/build_companion.py
       - .github/workflows/players.yml
 
 permissions:
@@ -30,10 +31,12 @@ jobs:
         run: python scripts/cache_reqs.py
       - name: Gear and monster stats
         run: python scripts/build_gear.py
+      - name: Companion data (recipes, money makers, quests, drops, slayer)
+        run: python scripts/build_companion.py
       - name: Commit
         run: |
           git config user.name "history-bot"
           git config user.email "history-bot@users.noreply.github.com"
-          git add data/reqs.json data/gear.json data/monsters.json
+          git add data/reqs.json data/gear.json data/monsters.json data/recipes.json data/mmg.json data/quests.json data/drops.json data/slayer.json
           git diff --cached --quiet || git commit -m "Gear data refresh"
           git pull --rebase -q && git push
