@@ -75,6 +75,16 @@ a{color:inherit}a:hover{color:var(--gold2)}
 details summary{cursor:pointer}
 .chips button{background:var(--card2);color:var(--ink);border:1px solid var(--line);min-height:36px}
 .chips button:hover{border-color:var(--gold)}
+.qm{position:relative;display:inline-grid;place-items:center;width:20px;height:20px;margin-left:8px;border-radius:50%;border:1px solid var(--line);font:600 12px/1 Inter,sans-serif;color:var(--mut);cursor:help;vertical-align:middle;flex:none;letter-spacing:0;text-transform:none}
+header .qm{border-color:#ffffff33;color:#cfc6b0}
+.qm:hover,.qm:focus{color:var(--gold2);border-color:var(--gold);outline:none}
+.tipbox{display:none;position:absolute;z-index:70;top:calc(100% + 8px);left:50%;transform:translateX(-50%);width:min(320px,80vw);padding:12px 14px;border-radius:12px;background:var(--card);color:var(--ink);border:1px solid var(--gold);box-shadow:0 12px 30px #0007;font:400 14px/1.5 Inter,sans-serif;text-align:left;white-space:normal}
+.qm:hover .tipbox,.qm:focus .tipbox,.qm:focus-within .tipbox{display:block}
+h2 .tipbox{left:0;transform:none}
+header label>span{display:flex;align-items:center}
+#setbox>summary{cursor:pointer;color:#cfc6b0;font-size:14px;margin-top:12px;list-style:none;display:inline-flex;gap:8px;align-items:center;padding:6px 12px;border:1px solid #ffffff22;border-radius:999px}
+#setbox>summary::before{content:"⚙";color:var(--gold)}
+#setbox[open]>summary{color:#9fa7b2}
 footer{margin:40px 0 20px;color:var(--mut);font-size:13px;text-align:center}
 footer b{font-family:Cinzel,serif;color:var(--gold2)}
 </style>
@@ -83,15 +93,17 @@ footer b{font-family:Cinzel,serif;color:var(--gold2)}
 <div class="brand"><svg class="crest" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="cg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6d98a"/><stop offset="1" stop-color="#b8862b"/></linearGradient></defs><circle cx="32" cy="34" r="22" fill="url(#cg)" stroke="#6b4a12" stroke-width="2"/><circle cx="32" cy="34" r="16" fill="none" stroke="#8a611a" stroke-width="1.5" opacity=".7"/><text x="32" y="41" text-anchor="middle" font-family="Cinzel,serif" font-weight="700" font-size="18" fill="#5a3d0c">GE</text><path d="M44 6a10 10 0 1 0 10 14a8 8 0 1 1-10-14z" fill="#e9eefc"/><circle cx="12" cy="10" r="1.6" fill="#fff"/><circle cx="20" cy="4" r="1" fill="#fff"/></svg>
 <h1>Overnight GE flipper<span class="by">- Because Brett asked</span></h1></div>
 <div class="tag-line">Set your offers before you log out. Wake up to sell targets and the forecast profit. Live OSRS Wiki prices.</div>
+<details id="setbox" open><summary id="setsum">Your settings</summary>
 <div class="f">
 <label>Budget (gp)<input id="bank" inputmode="numeric" value="10m"></label>
 <label>Account<select id="mem"><option value="m">Members (8 GE slots)</option><option value="f">F2P (3 GE slots)</option></select></label>
-<label>Strategy<select id="strat"><option value="spread">Spread: many items</option><option value="big">Big-ticket: 1–2 expensive items</option></select></label>
-<label>Split into<select id="slots"><option value="0">All my GE slots</option><option value="1">1 item</option><option value="2">2 items</option><option value="3">3 items</option><option value="4">4 items</option><option value="5">5 items</option><option value="6">6 items</option><option value="7">7 items</option><option value="8">8 items</option></select></label>
-<label>Hours away<select id="hrs"><option>6</option><option selected>8</option><option>10</option><option>12</option></select></label>
-<label>Risk<select id="risk"><option value="c">Safe: high volume, steady</option><option value="b" selected>Balanced</option><option value="a">Aggressive: bigger margins</option></select></label>
+<label><span>Strategy<span class="qm" tabindex="0" role="button" aria-label="About strategy">?<span class="tipbox"><b>Spread</b>: up to 8 items, budget split evenly, safest. <b>Big-ticket</b>: 1–2 expensive items worth at least 10% of the budget; slower to fill.</span></span></span><select id="strat"><option value="spread">Spread: many items</option><option value="big">Big-ticket: 1–2 expensive items</option></select></label>
+<label><span>Split into<span class="qm" tabindex="0" role="button" aria-label="About split">?<span class="tipbox">How many items to spread the budget across. Fewer items = bigger orders in each.</span></span></span><select id="slots"><option value="0">All my GE slots</option><option value="1">1 item</option><option value="2">2 items</option><option value="3">3 items</option><option value="4">4 items</option><option value="5">5 items</option><option value="6">6 items</option><option value="7">7 items</option><option value="8">8 items</option></select></label>
+<label><span>Hours away<span class="qm" tabindex="0" role="button" aria-label="About hours away">?<span class="tipbox">How long until you check back. Longer nights let more of the day's trading fill your offers.</span></span></span><select id="hrs"><option>6</option><option selected>8</option><option>10</option><option>12</option></select></label>
+<label><span>Risk<span class="qm" tabindex="0" role="button" aria-label="About risk">?<span class="tipbox"><b>Safe</b>: only items with a strong overnight record. <b>Balanced</b>: the default. <b>Aggressive</b>: thinner trading and bigger margins; offers may only part-fill.</span></span></span><select id="risk"><option value="c">Safe: high volume, steady</option><option value="b" selected>Balanced</option><option value="a">Aggressive: bigger margins</option></select></label>
 </div>
 <div class="chips" aria-label="Quick budgets"></div>
+</details>
 <div id="st">Loading live prices…</div>
 <div id="grpBox" hidden style="margin-top:12px;background:#ffffffd9;color:#10223a;border-radius:12px;padding:12px;max-width:640px">
 <b>Group sync</b> — everyone's RuneLite trades (via the Dink plugin) show up here automatically.
@@ -176,8 +188,7 @@ details summary{cursor:pointer;font-weight:600;font-size:14px;min-height:32px;di
 <p class="warn" id="bignote" hidden>Big-ticket puts most of the budget into 1–2 expensive items. Few of these trade each night, so offers often take longer than one night to fill, and one price drop hits harder. Risk setting does not apply here. Check the live price chart before buying. Note: on very expensive items the 2% tax (up to 5M) often eats most of the spread, so margins here are thin.</p>
 <p class="warn" id="lockedb" hidden></p>
 <div class="plan" id="plan"></div>
-<h2>More picks</h2>
-<p style="color:var(--mut);font-size:14px;margin-top:0">Next best items at your budget per item. Open Details on a card above and tap Skip item to swap in the next one from here.</p>
+<h2>More picks<span class="qm" tabindex="0" role="button" aria-label="About More picks">?<span class="tipbox">Next best items at your budget per item. Open Details on a card above and tap Skip item to swap in the next one from here.</span></span></h2>
 <label style="max-width:320px;margin-top:8px">Search more picks<input id="bq" placeholder="Item name" autocomplete="off"></label>
 <div class="chips" id="bf"><button data-bf="A">All</button><button data-bf="H">High</button><button data-bf="M">Medium</button><button data-bf="L">Low</button></div>
 <div class="scroll"><table class="bk"><thead><tr><th>Item</th><th>Buy offer</th><th>Sell target</th><th>Margin each</th><th>Qty</th><th>Total</th><th>Confidence</th><th>Likely profit</th></tr></thead><tbody id="back"></tbody></table></div>
@@ -187,8 +198,7 @@ details summary{cursor:pointer;font-weight:600;font-size:14px;min-height:32px;di
 <style>.bc-hero{background:linear-gradient(135deg,#ff7a1a22,#4fb3e822);border:1px solid var(--line);border-radius:16px;padding:18px;margin-top:16px}.bc-hero h2{margin:0 0 4px}.feed li{list-style:none;display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}.feed{padding:0;margin:0}.feed img{width:28px;height:28px;object-fit:contain}</style>
 <p class="warn" id="bc-off" hidden>Turn on <b>Group sync</b> (button at the top) to see Brett's flips and picks.</p>
 <div id="bc-on" hidden>
-<h2>Brett's picks</h2>
-<p style="color:var(--mut);font-size:14px;margin-top:0">Items Brett recommends. They get a <b>Brett's pick</b> tag everywhere on the site.</p>
+<h2>Brett's picks<span class="qm" tabindex="0" role="button" aria-label="About Brett's picks">?<span class="tipbox">Items Brett recommends. They get a <b>Brett's pick</b> tag everywhere on the site.</span></span></h2>
 <div class="f" style="max-width:820px"><label>Item<input id="bp-item" list="bp-items" placeholder="Start typing an item" autocomplete="off"></label><label>Why (optional)<input id="bp-note" placeholder="e.g. dips every night"></label><label>&nbsp;<button id="bp-add">Post pick</button></label></div><datalist id="bp-items"></datalist><p id="bp-msg" style="font-size:14px"></p>
 <div class="plan" id="bp-list"></div>
 <h2>Brett's latest flips</h2><ul class="feed" id="bc-feed"></ul>
@@ -198,30 +208,28 @@ details summary{cursor:pointer;font-weight:600;font-size:14px;min-height:32px;di
 </section>
 
 <section id="v-morn" hidden>
-<h2>Tomorrow morning</h2>
-<ol id="steps" style="padding-left:20px;max-width:70ch">
+<h2>Tomorrow morning<span class="qm" tabindex="0" role="button" aria-label="About the morning">?<span class="tipbox"><ol style="margin:0;padding-left:18px">
 <li>Collect everything that filled. Cancel unfilled buy offers so the gold comes back.</li>
 <li>Open this page on the same phone or computer you used last night. Your locked plan is saved there.</li>
 <li>Tap Remove on anything you didn't buy, or Clear checklist to start over.</li>
 <li>Each card tells you what to do: <b>Raise</b> (price went up, sell higher), <b>Sell at target</b>, <b>Sell at live</b> (falling, take the smaller profit), <b>Hold</b> (below target but steady or rising), or <b>Review</b> (price dropped under what you paid). Tap Copy sell price and list it.</li>
 <li>Re-run tonight's plan in the evening with your new total.</li>
-</ol>
+</ol></span></span></h2>
 <div class="row" style="display:flex;gap:8px;flex-wrap:wrap;margin:12px 0"><button class="alt" id="clr">Clear checklist</button></div>
 <p id="clr-q" hidden class="warn">Remove every item from the Morning checklist? Profit history is kept. <button id="clr-y" style="margin-left:8px">Yes, clear it</button> <button class="alt" id="clr-n">Cancel</button></p>
 <div class="plan" id="morn"></div>
-<section id="g-morn" hidden><h2>Holdings from RuneLite</h2><p style="color:var(--mut);font-size:14px;margin-top:0">Recorded automatically when a buy completes in game. Removed automatically when it sells.</p><div class="chips g-filter"></div><div class="plan" id="g-holds"></div><details id="g-other" style="margin-top:14px"></details><h2>Open offers</h2><div class="plan" id="g-open"></div></section>
+<section id="g-morn" hidden><h2>Holdings from RuneLite<span class="qm" tabindex="0" role="button" aria-label="About Holdings from RuneLite">?<span class="tipbox">Recorded automatically when a buy completes in game. Removed automatically when it sells.</span></span></h2><div class="chips g-filter"></div><div class="plan" id="g-holds"></div><details id="g-other" style="margin-top:14px"></details><h2>Open offers</h2><div class="plan" id="g-open"></div></section>
 </section>
 
 <section id="v-day" hidden>
 <h2 id="d-head">Market today</h2>
 <div class="sum" id="d-sum"></div>
 <div class="mk" style="margin-top:16px">
-<div><h2>Biggest risers</h2><ol id="d-up"></ol></div>
+<div><h2>Biggest risers<span class="qm" tabindex="0" role="button" aria-label="About these lists">?<span class="tipbox">Compares yesterday's full-day average prices (UTC) with the day before. Risers and fallers only count items with at least 1,000 trades, a 1,000 gp price, and steady buy/sell prices on both days, to skip noise and manipulation. Alch profit = high alch value − buy price − one nature rune.</span></span></h2><ol id="d-up"></ol></div>
 <div><h2>Biggest fallers</h2><ol id="d-dn"></ol></div>
 <div><h2>Most gold traded</h2><ol id="d-gp"></ol></div>
 <div><h2>High alch profits</h2><ol id="d-al"></ol></div>
 </div>
-<p style="color:var(--mut);font-size:13px">Compares yesterday's full-day average prices (UTC) with the day before. Risers and fallers only count items with at least 1,000 trades, a 1,000 gp price, and steady buy/sell prices on both days, to skip noise and manipulation. Alch profit = high alch value − buy price − one nature rune.</p>
 </section>
 
 <section id="v-mkt" hidden>
@@ -235,31 +243,27 @@ th:first-child,td:first-child{text-align:left}td a{color:inherit;font-weight:600
 <label style="max-width:420px">Search all tradeable items<input id="lk" placeholder="e.g. spirit shield" autocomplete="off"></label>
 <div id="lk-r" class="chips" style="margin-top:8px"></div>
 <div id="lk-d"></div>
-<h2>Live flips right now</h2>
-<p style="color:var(--mut);font-size:14px;margin-top:0">Every item with a margin, sized to your budget and settings above, with the same math as Tonight's plan. Tap a column to sort, tap a name for full details.</p>
+<h2>Live flips right now<span class="qm" tabindex="0" role="button" aria-label="About Live flips right now">?<span class="tipbox">Every item with a margin, sized to your budget and settings above, with the same math as Tonight's plan. Tap a column to sort, tap a name for full details.</span></span></h2>
 <label style="max-width:320px">Filter this list<input id="q" placeholder="Item name"></label>
 <div class="scroll"><table class="bk"><thead><tr><th data-k="n">Item</th><th data-k="b">Buy offer</th><th data-k="s">Sell target</th><th data-k="m">Margin each</th><th data-k="q0">Qty</th><th data-k="tot">Total</th><th data-k="cn">Confidence</th><th data-k="xp">Likely profit</th></tr></thead><tbody id="tb"></tbody></table></div>
 </section>
 
 <section id="v-watch" hidden>
-<h2>Buy limit timers</h2>
-<p style="color:var(--mut);font-size:14px;margin-top:0">Start a timer when your first buy for an item fills. The 4-hour limit resets from that moment.</p>
+<h2>Buy limit timers<span class="qm" tabindex="0" role="button" aria-label="About Buy limit timers">?<span class="tipbox">Start a timer when your first buy for an item fills. The 4-hour limit resets from that moment.</span></span></h2>
 <div id="tm-list" class="plan"></div>
-<h2>Watchlist</h2>
-<p style="color:var(--mut);font-size:14px;margin-top:0">Tap ☆ Watch on any pick or looked-up item to follow it here. Prices update every 2 minutes.</p>
+<h2>Watchlist<span class="qm" tabindex="0" role="button" aria-label="About Watchlist">?<span class="tipbox">Tap ☆ Watch on any pick or looked-up item to follow it here. Prices update every 2 minutes.</span></span></h2>
 <div class="scroll"><table class="bk"><thead><tr><th>Item</th><th>Buy offer</th><th>Sell target</th><th>Margin each</th><th>× Limit</th><th>Live buy / sell</th><th>7-day</th><th></th></tr></thead><tbody id="wl-tb"></tbody></table></div>
 </section>
 
 <section id="v-hist" hidden>
-<section id="g-hist" hidden><h2>Group results (from RuneLite)</h2><div class="chips g-filter"></div><div class="sum" id="g-sum"></div>
+<section id="g-hist" hidden><h2>Group results<span class="qm" tabindex="0" role="button" aria-label="About group results">?<span class="tipbox">Group results only count round trips (bought, then sold). Selling loot you never bought isn't counted. Everyday buys go to <b>Other buys</b> on the Morning checklist.</span></span></h2><div class="chips g-filter"></div><div class="sum" id="g-sum"></div>
 <div class="scroll" style="margin-top:12px"><table class="bk"><thead><tr><th>When</th><th>Who</th><th>Item</th><th>Qty</th><th>Bought</th><th>Sold</th><th>Profit</th></tr></thead><tbody id="g-tb"></tbody></table></div></section>
-<h2>Profit history</h2>
+<h2>Your ledger<span class="qm" tabindex="0" role="button" aria-label="About the ledger">?<span class="tipbox">To import trades: sign in at runelite.net, open your account's Grand Exchange history, export it, and choose the file above. Matched buys and sells are logged here; items still held go to the Morning checklist. Or tap Mark as sold on a Morning checklist card to log a trade here. Profit is after the 2% GE tax. History is saved on this device.</span></span></h2>
 <div class="sum"><div><span>Total profit</span><b id="h-tot" class="p">0</b></div><div><span>Trades sold</span><b id="h-n">0</b></div><div><span>Win rate</span><b id="h-w">–</b></div><div><span>Best trade</span><b id="h-best">–</b></div></div>
 <div class="scroll" style="margin-top:14px"><table class="bk"><thead><tr><th>Date</th><th>Item</th><th>Qty</th><th>Bought</th><th>Sold</th><th>Profit</th><th></th></tr></thead><tbody id="h-tb"></tbody></table></div>
 <div class="row" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><label class="alt" style="flex-direction:row;align-items:center;gap:8px;border:1px solid var(--line);border-radius:9px;padding:0 12px;min-height:44px;cursor:pointer">Import RuneLite GE history (.json)<input type="file" id="rl" accept=".json,application/json" style="display:none"></label><button class="alt" id="h-copy">Copy history (for a spreadsheet)</button></div>
-<p style="font-size:14px;color:var(--mut)">Group results only count round trips (bought, then sold). Selling loot you never bought isn't counted. Everyday buys go to <b>Other buys</b> on the Morning checklist.</p>
 <p id="rl-msg" style="font-size:14px"></p>
-<p style="color:var(--mut);font-size:13px">To import trades: sign in at runelite.net, open your account's Grand Exchange history, export it, and choose the file above. Matched buys and sells are logged here; items still held go to the Morning checklist. Or tap Mark as sold on a Morning checklist card to log a trade here. Profit is after the 2% GE tax. History is saved on this device.</p>
+
 </section>
 
 <section id="v-help" hidden style="max-width:72ch">
@@ -294,7 +298,8 @@ const tax=p=>p<50?0:Math.min(Math.floor(p*.02),5e6);
 
 [['1M',1e6],['5M',5e6],['10M',1e7],['25M',2.5e7],['50M',5e7],['100M',1e8],['500M',5e8]].forEach(([t,v])=>{const b=document.createElement('button');b.textContent=t;b.onclick=()=>{$('bank').value=t.toLowerCase();save();build()};document.querySelector('.chips').append(b)});
 $('bank').value=S.get('bank','10m');$('mem').value=S.get('mem','m');$('hrs').value=S.get('hrs','8');$('risk').value=S.get('risk','b');$('slots').value=S.get('slots','0');$('strat').value=S.get('strat','spread');
-function save(){S.set('bank',$('bank').value);S.set('mem',$('mem').value);S.set('hrs',$('hrs').value);S.set('risk',$('risk').value);S.set('slots',$('slots').value);S.set('strat',$('strat').value)}
+function setSum(){const t=[$('bank').value.toUpperCase()+' gp',$('mem').value==='f'?'F2P':'Members',$('strat').value==='big'?'Big-ticket':'Spread',$('slots').value==='0'?'all slots':$('slots').value+' items',$('hrs').value+'h away',{c:'Safe',b:'Balanced',a:'Aggressive'}[$('risk').value]];$('setsum').textContent=($('setbox').open?'Hide settings · ':'')+t.join(' · ')}
+function save(){setSum();S.set('bank',$('bank').value);S.set('mem',$('mem').value);S.set('hrs',$('hrs').value);S.set('risk',$('risk').value);S.set('slots',$('slots').value);S.set('strat',$('strat').value)}
 
 async function load(){
   $('st').textContent='Updating live prices…';
@@ -501,7 +506,7 @@ document.addEventListener('click',e=>{const t=e.target;
  if(t.dataset.lkgo){e.preventDefault();$('t-mkt').click();lkShow(+t.dataset.lkgo);mcCalc();$('lk-d').scrollIntoView({block:'start'})}});
 setInterval(()=>{timers();checkAlerts()},30000);
 function model(){const pc0=x=>Math.round(x*100)+'%';
- const box=$('mcheck');if(BT||FPN){box.hidden=false;box.innerHTML='<b>Model check:</b> confidence and likely profit come from each item\'s own overnight record, updated daily.'+(BT?' Backtest at 10M Balanced over the last '+BT.nights+' nights: <b>'+(BT.avg>=0?'+':'')+(BT.avg*100).toFixed(2)+'% per night</b>, profitable on '+pc0(BT.win)+' of nights'+(BTO?' (old rules: '+(BTO.avg>=0?'+':'')+(BTO.avg*100).toFixed(2)+'%, '+pc0(BTO.win)+')':'')+'.':'')+' Always check each price in the GE window before buying. <a href="#" data-go="help" style="color:inherit">Details</a>'}
+ const box=$('mcheck');if(BT||FPN){box.hidden=false;box.innerHTML='<b>Model check</b>'+(BT?' · backtest <b>'+(BT.avg>=0?'+':'')+(BT.avg*100).toFixed(2)+'%/night</b> · profitable '+pc0(BT.win)+' of nights':'')+' · check prices in the GE before buying'+'<span class="qm" tabindex="0" role="button" aria-label="About the model check">?<span class="tipbox">Confidence and likely profit come from each item\'s own overnight record, re-measured every day from real market data. The backtest replays the last '+(BT?BT.nights:60)+' nights at 10M Balanced using only what was known each night'+(BTO?' (old rules: '+(BTO.avg*100).toFixed(2)+'%, '+pc0(BTO.win)+')':'')+'. <a href="#" data-go="help" style="color:inherit">Full details</a></span></span>'}
  if(!BT)return;const mx=Math.max(...BT.last.map(x=>Math.abs(x[2])),1);
  $('mdet').innerHTML=(BTO?'<p>Walk-forward test: each night is judged only on what was known before it. New rules (item track record + skip items whose margin is smaller than their normal overnight swing) vs old rules: <b>'+(BT.avg*100).toFixed(2)+'%</b> vs '+(BTO.avg*100).toFixed(2)+'% per night, total <b>'+fmt(BT.total)+'</b> vs '+fmt(BTO.total)+'.</p>':'')+'<div class="sum"><div><span>Avg return per night</span><b class="'+(BT.avg>=0?'up':'dn')+'">'+(BT.avg>=0?'+':'')+(BT.avg*100).toFixed(2)+'%</b><span>10M Balanced, '+BT.nights+' nights</span></div><div><span>Profitable nights</span><b>'+pc0(BT.win)+'</b></div><div><span>Backtest total profit</span><b>'+(BT.total>=0?'+':'')+fmt(BT.total)+'</b></div></div>'+
  '<table class="bk" style="margin-top:12px"><thead><tr><th>Confidence</th><th>Starting guess</th><th>Measured (used for new items)</th><th>Picks scored</th></tr></thead><tbody>'+['H','M','L'].map(c=>'<tr><td>'+{H:'High',M:'Medium',L:'Low'}[c]+'</td><td>'+pc0(FP0[c])+'</td><td>'+pc0(FP[c])+'</td><td>'+(FPN?(FPN[c]||0).toLocaleString():'–')+'</td></tr>').join('')+'</tbody></table>'+
@@ -616,6 +621,7 @@ const THEME={plan:['Coins','Tonight\'s offers','Set them before you log out. The
 function themeIcons(){if(!map)return;const by=n=>{const m=map.find(x=>x.name===n);return m?IMG(m.icon):''};
  for(const [v,[_,title,sub,item]] of Object.entries(THEME)){const tab=$('t-'+v);if(tab&&!tab.querySelector('img')){const src=by(item)||by('Gold bar');if(src){const i=document.createElement('img');i.src=src;i.alt='';tab.prepend(i)}}
   const sec=$('v-'+v);if(sec&&!sec.querySelector('.sec-hero')){const d=document.createElement('div');d.className='sec-hero';const src=by(item)||by('Gold bar');d.innerHTML=(src?'<img src="'+src+'" alt="">':'')+'<div><b>'+esc(title)+'</b><span>'+esc(sub)+'</span></div>';sec.prepend(d)}}}
+$('setbox').addEventListener('toggle',()=>{S.set('setopen',$('setbox').open?1:0);setSum()});if(S.get('toured',0)&&!S.get('setopen',1))$('setbox').open=false;setSum();
 const TOUR=[
 ['#bank','1. Set your budget','Type how much gold to invest, like 10m or 250m, or tap a quick button. Only put in what you can leave on the GE overnight.','plan'],
 ['#mem','2. Members or F2P','Members get 8 GE slots, F2P gets 3. The plan never uses more slots than you have, and F2P only shows F2P items.','plan'],
@@ -640,7 +646,7 @@ let ti=0;const showView=v=>$('t-'+v).click();
 function tour(i){document.querySelectorAll('.hl').forEach(e=>e.classList.remove('hl'));if(i<0||i>=TOUR.length){$('tv').hidden=true;S.set('toured',1);return}
  ti=i;const [sel,h,p,v]=TOUR[i];showView(v);const el=document.querySelector(sel);if(el){el.classList.add('hl');el.scrollIntoView({block:'center',behavior:'smooth'})}
  $('tv-h').textContent=h;$('tv-p').textContent=p;$('tv-n').textContent=(i+1)+' of '+TOUR.length;$('tv-b').disabled=i===0;$('tv-f').textContent=i===TOUR.length-1?'Done':'Next';$('tv').hidden=false}
-$('tour').onclick=()=>tour(0);$('tv-f').onclick=()=>tour(ti+1);$('tv-b').onclick=()=>tour(ti-1);$('tv-x').onclick=()=>tour(-1);
+$('tour').onclick=()=>{$('setbox').open=true;tour(0)};$('tv-f').onclick=()=>tour(ti+1);$('tv-b').onclick=()=>tour(ti-1);$('tv-x').onclick=()=>tour(-1);
 document.addEventListener('keydown',e=>{if($('tv').hidden)return;if(e.key==='Escape')tour(-1);if(e.key==='ArrowRight')tour(ti+1);if(e.key==='ArrowLeft')tour(ti-1)});
 hist();banner();load().then(()=>{if(!S.get('toured',0))tour(0)});setInterval(load,120000);
 }
