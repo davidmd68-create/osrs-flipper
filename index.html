@@ -165,6 +165,7 @@ details summary{cursor:pointer;font-weight:600;font-size:14px;min-height:32px;di
 .subnav{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 0}.subnav button{background:var(--card2);color:var(--mut);border:1px solid var(--line);min-height:36px;padding:4px 14px;border-radius:999px;font-weight:600}
 .subnav button[aria-pressed=true]{background:var(--gold);color:#1d1606;border-color:var(--gold)}
 .card.tool:hover{border-color:var(--gold)}
+.card.rowc{flex-direction:row;align-items:center;gap:12px}
 @media (max-width:700px){
  .tabs{position:fixed;left:0;right:0;bottom:0;top:auto;z-index:60;display:grid;grid-template-columns:repeat(5,1fr);gap:0;margin:0;padding:4px 2px calc(4px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--line);box-shadow:0 -4px 16px #0006}
  .tabs button{flex-direction:column;gap:2px;padding:4px 0;font-size:11px;min-height:52px;border-radius:10px;justify-content:center}
@@ -320,7 +321,7 @@ th:first-child,td:first-child{text-align:left}td a{color:inherit;font-weight:600
 </main>
 
 <script src="gear.js?v=6" defer></script>
-<script src="companion.js?v=1" defer></script>
+<script src="companion.js?v=2" defer></script>
 <script>if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
 <footer class="w"><b>Overnight GE flipper</b> · built because Brett asked · prices and game data from the OSRS Wiki (CC BY-NC-SA 3.0) · not affiliated with Jagex</footer>
 <div id="toast" role="status" aria-live="polite" style="position:fixed;left:12px;bottom:12px;max-width:380px;z-index:60;display:flex;flex-direction:column;gap:8px"></div>

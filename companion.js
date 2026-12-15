@@ -52,12 +52,12 @@ const GROUPS = [
   ['group', 'Group', 'Group', 'Ring of wealth', [['hist', 'Results'], ['comp', 'Competition'], ['loot', 'Loot & drops']]],
   ['brett', "Brett's Corner", 'Brett', 'Blue partyhat', [['brett', "Brett's Corner"]]]];
 const NEW = { home: ['Home', 'Your companion', 'Everything for your account today: progress, money, gear and your group.', 'Amulet of glory'],
-  runs: ['Money makers', 'Money makers', 'Daily and weekly runs with timers, and every money maker you can do, ranked at today\'s prices.', 'Coins'],
+  runs: ['Money makers', 'Money makers', 'Daily and weekly runs with timers, and every money maker you can do, ranked at today\'s prices.', 'Gold ore'],
   edge: ['Your edge', 'Your edge', 'What actually works for you: your own flipping record, item by item.', 'Ring of wealth'],
   skills: ['Skills', 'Skills', 'The cheapest and fastest ways to train, at today\'s prices and your levels.', 'Prayer potion(4)'],
-  goals: ['Goals', 'Goals', 'Pick a quest goal and see every quest and level still in the way.', 'Quest point hood'],
-  slayer: ['Slayer', 'Slayer', 'Your task: where to go, what it\'s worth, and the gear to bring.', 'Slayer helmet'],
-  comp: ['Competition', 'This week\'s competition', 'Friendly weekly leaderboards: flip profit, XP gained and loot. No wagering.', 'Trophy'],
+  goals: ['Goals', 'Goals', 'Pick a quest goal and see every quest and level still in the way.', 'Holy symbol'],
+  slayer: ['Slayer', 'Slayer', 'Your task: where to go, what it\'s worth, and the gear to bring.', 'Enchanted gem'],
+  comp: ['Competition', 'This week\'s competition', 'Friendly weekly leaderboards: flip profit, XP gained and loot. No wagering.', 'Ring of dueling(8)'],
   loot: ['Loot & drops', 'Loot & drops', 'Drops, kill counts, pets and deaths, recorded automatically by Dink.', 'Dragon chainbody'] };
 const viewGroup = v => (GROUPS.find(g => g[4].some(x => x[0] === v)) || GROUPS[0])[0];
 let CUR = 'home';
@@ -102,7 +102,7 @@ function buildNav() {
 
 // ---------- Generic helpers ----------
 function card(title, body, opts = {}) { return '<div class="card' + (opts.cls ? ' ' + opts.cls : '') + '">' + (title ? '<div class="hd">' + (opts.icon ? '<img src="' + IMG(opts.icon) + '" alt="">' : '') + '<div><h3>' + title + '</h3>' + (opts.tag || '') + '</div></div>' : '') + body + '</div>'; }
-const iconOf = n => { const m = byName(n); return m ? m.icon : ''; };
+const iconOf = n => { const m = byName(n) || byName('Gold bar'); return m ? m.icon : ''; };
 const lk = (n, label) => { const m = byName(n); return m ? '<a href="#" data-lkgo="' + m.id + '" style="color:inherit">' + esc(label || n) + '</a>' : esc(label || n); };
 const tbl = (head, rows) => '<div class="scroll"><table class="bk"><thead><tr>' + head.map(h => '<th>' + h + '</th>').join('') + '</tr></thead><tbody>' + (rows.join('') || '<tr><td colspan="' + head.length + '">Nothing yet.</td></tr>') + '</tbody></table></div>';
 function people() { const G = A().G(); return [...new Set([...(G.people || []).map(p => p.name), ...(G.trades || []).map(t => t.person)])]; }
@@ -434,9 +434,9 @@ async function renderHome() {
   const todo = [];
   const lp = A().lastPlan(); const placed = lp ? lp.p.filter(p => !p.sold).length : 0;
   if (placed) todo.push(['Gold bar', '<b>' + placed + ' offer' + (placed > 1 ? 's' : '') + ' on the GE.</b> Check the sell advice.', 'morn']);
-  const tmReady = Object.entries(A().TM()).filter(([, t]) => t + 4 * HOUR <= Date.now()).length; if (tmReady) todo.push(['Hourglass', '<b>' + tmReady + ' buy limit' + (tmReady > 1 ? 's' : '') + ' reset.</b> You can buy again.', 'morn']);
+  const tmReady = Object.entries(A().TM()).filter(([, t]) => t + 4 * HOUR <= Date.now()).length; if (tmReady) todo.push(['Gold bar', '<b>' + tmReady + ' buy limit' + (tmReady > 1 ? 's' : '') + ' reset.</b> You can buy again.', 'morn']);
   for (const r of runsReady(mm).slice(0, 3)) { const pr = mmgProfit(r.g); todo.push(['Ranarr seed', '<b>' + esc(r.g.a || r.g.pg) + ' is ready.</b> ' + (pr.consistent ? sgn(pr.live) + ' at today\'s prices.' : ''), 'runs']); }
-  if (gs && !gs.done) todo.push(['Quest point hood', '<b>' + esc(gs.goal) + ':</b> ' + gs.todo + ' quest' + (gs.todo === 1 ? '' : 's') + ' and ' + gs.short.length + ' level' + (gs.short.length === 1 ? '' : 's') + ' to go' + (gs.short.length ? ' (' + gs.short.slice(0, 3).map(([s, l]) => s + ' ' + l).join(', ') + ')' : '') + '.', 'goals']);
+  if (gs && !gs.done) todo.push(['Holy symbol', '<b>' + esc(gs.goal) + ':</b> ' + gs.todo + ' quest' + (gs.todo === 1 ? '' : 's') + ' and ' + gs.short.length + ' level' + (gs.short.length === 1 ? '' : 's') + ' to go' + (gs.short.length ? ' (' + gs.short.slice(0, 3).map(([s, l]) => s + ' ' + l).join(', ') + ')' : '') + '.', 'goals']);
   const p0 = A().plan()[0]; if (p0) todo.push([p0.n, '<b>Top flip:</b> ' + esc(p0.n) + ', buy at ' + p0.b.toLocaleString() + ' gp, likely +' + fmt(p0.exp) + '.', 'plan']);
   if (!G.on) todo.push(['Ring of wealth', '<b>Connect your account:</b> turn on Group sync and Dink so trades, loot, levels and quests record themselves.', 'hist']);
   // group feed
@@ -448,13 +448,13 @@ async function renderHome() {
       .sort((a, b) => b.ts - a.ts).slice(0, 10);
   }
   await fiveMin(); const mv = moves(), L = A().LAT();
-  const tools = [['plan', 'Gold bar', 'Flip plan', 'GE offers for your budget and style'], ['runs', 'Coins', 'Money makers', 'Runs and methods at live prices'], ['gear', 'Rune scimitar', 'Gear', 'Best gear for your budget: train, boss, PK'], ['skills', 'Prayer potion(4)', 'Skills', 'Cheapest and fastest training'], ['goals', 'Quest point hood', 'Goals', 'Every quest and level to your goal'], ['slayer', 'Slayer helmet', 'Slayer', 'Your task, its loot and your gear'], ['mkt', 'Bullseye lantern', 'Market', 'Lookups, dumps, news, membership'], ['loot', 'Dragon chainbody', 'Loot & drops', 'Drops, kill counts, pets'], ['comp', 'Trophy', 'Competition', 'This week with your group'], ['brett', 'Blue partyhat', "Brett's Corner", 'Picks from the man himself']];
+  const tools = [['plan', 'Gold bar', 'Flip plan', 'GE offers for your budget and style'], ['runs', 'Gold ore', 'Money makers', 'Runs and methods at live prices'], ['gear', 'Rune scimitar', 'Gear', 'Best gear for your budget: train, boss, PK'], ['skills', 'Prayer potion(4)', 'Skills', 'Cheapest and fastest training'], ['goals', 'Holy symbol', 'Goals', 'Every quest and level to your goal'], ['slayer', 'Enchanted gem', 'Slayer', 'Your task, its loot and your gear'], ['mkt', 'Bullseye lantern', 'Market', 'Lookups, dumps, news, membership'], ['loot', 'Dragon chainbody', 'Loot & drops', 'Drops, kill counts, pets'], ['comp', 'Ring of dueling(8)', 'Competition', 'This week with your group'], ['brett', 'Blue partyhat', "Brett's Corner", 'Picks from the man himself']];
   el.innerHTML =
     '<div class="sum" style="margin-top:12px"><div><span>Character</span><b>' + esc(PF.rsn || 'Not set') + '</b><span>' + PF.src + (PF.when ? ' · ' + ago(PF.when) : '') + '</span></div><div><span>Combat · total level</span><b>' + combat() + ' · ' + total.toLocaleString() + '</b></div><div><span>Quests done</span><b>' + PF.done.size + '</b>' + (gs && !gs.done ? '<span>goal: ' + esc(gs.goal) + '</span>' : '') + '</div><div><span>Bond</span><b>' + fmt(L[13190] ? L[13190].high : 0) + '</b><span>' + fmt((L[13190] ? L[13190].high : 0) / 14) + ' per member day</span></div></div>' +
-    '<h2>Today for you</h2><div class="plan">' + todo.map(([ic, t, v]) => '<div class="card" style="display:flex;gap:12px;align-items:center"><img src="' + IMG(iconOf(ic)) + '" alt="" style="width:36px;height:36px;object-fit:contain;flex:none"><div style="flex:1">' + t + '</div><button class="alt" data-go="' + v + '" style="min-height:36px;padding:2px 12px">Open</button></div>').join('') + '</div>' +
+    '<h2>Today for you</h2><div class="plan">' + todo.map(([ic, t, v]) => '<div class="card rowc"><img src="' + IMG(iconOf(ic)) + '" alt="" style="width:36px;height:36px;object-fit:contain;flex:none"><div style="flex:1">' + t + '</div><button class="alt" data-go="' + v + '" style="min-height:36px;padding:2px 12px">Open</button></div>').join('') + '</div>' +
     (mv.dump.length ? '<h2>Market pulse</h2><p style="margin:6px 0">Dumping right now: ' + mv.dump.slice(0, 4).map(x => lk(x.m.name) + ' <span class="dn">' + pc(x.ch) + '</span>').join(' · ') + ' <a href="#" data-go="mkt">See all</a></p>' : '') +
     (feed.length ? '<h2>Your group</h2><ul class="feed" style="padding:0">' + feed.map(f => '<li style="list-style:none;padding:7px 0;border-bottom:1px solid var(--line);font-size:15px">' + f.t + ' <small style="color:var(--mut)">' + ago(f.ts) + '</small></li>').join('') + '</ul>' : '') +
-    '<h2>Tools</h2><div class="plan">' + tools.map(([v, ic, t, d]) => '<button class="card tool" data-go="' + v + '" style="display:flex;gap:12px;align-items:center;text-align:left;cursor:pointer;font:inherit;color:inherit"><img src="' + IMG(iconOf(ic)) + '" alt="" style="width:36px;height:36px;object-fit:contain;flex:none;pointer-events:none"><span style="pointer-events:none"><b style="display:block">' + esc(t) + '</b><small style="color:var(--mut)">' + esc(d) + '</small></span></button>').join('') + '</div>';
+    '<h2>Tools</h2><div class="plan">' + tools.map(([v, ic, t, d]) => '<button class="card tool rowc" data-go="' + v + '" style="text-align:left;cursor:pointer;font:inherit;color:inherit"><img src="' + IMG(iconOf(ic)) + '" alt="" style="width:36px;height:36px;object-fit:contain;flex:none;pointer-events:none"><span style="pointer-events:none"><b style="display:block">' + esc(t) + '</b><small style="color:var(--mut)">' + esc(d) + '</small></span></button>').join('') + '</div>';
 }
 
 // ---------- Renderers, events, startup ----------
