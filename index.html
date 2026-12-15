@@ -673,6 +673,7 @@ const RSN_MAP={Dave:'xqodxzammx'};
 window.APP={G:()=>G,gData,gFetch,gRender,plan:()=>plan,ALL:()=>ALL,D24:()=>D24,H1:()=>H1,map:()=>map||[],alertOut,toast,HS,px,hrs:()=>+$('hrs').value,lastPlan:()=>S.get('lastPlan',null),TM:()=>TM,fmt,esc,IMG,tax,byId:id=>BYID[id],LAT:()=>LAT,defaultRsn:()=>RSN_MAP[G.me]||'',live:async()=>{if(!G.on||!G.me)return null;const j=await gFetch('/api/state/profile_'+G.me.toLowerCase().replace(/[^a-z0-9_-]/g,''));return j.value}};
 let gpStarted=false;$('t-gear').addEventListener('click',()=>{if(!window.GP)return;if(!gpStarted){gpStarted=true;GP.init()}else GP.run()});
 const TOUR=[
+['#mnav','Welcome to your companion','Five areas: Home (today for you), Money (flipping, trades, market, money makers), Planner (gear, skills, goals, slayer), Group (results, competition, loot) and Brett\'s Corner. This tour starts with flipping, then shows the rest.','home'],
 ['#bank','1. Set your budget','Type how much gold to invest, like 10m or 250m, or tap a quick button. Only put in what you can leave on the GE overnight.','plan'],
 ['#mem','2. Members or F2P','Members get 8 GE slots, F2P gets 3. The plan never uses more slots than you have, and F2P only shows F2P items.','plan'],
 ['#hrs','3. Trading style','Overnight, daytime or active. Pick how soon you will check back: short holds use live margins and smaller orders that can fill quickly; overnight uses each item\'s measured overnight track record.','plan'],
@@ -682,17 +683,20 @@ const TOUR=[
 ['.sum','6. The forecast','Total invested and the likely profit after the 2% GE tax, allowing for offers that only part-fill. The best case (everything fills) is shown underneath.','plan'],
 ['#plan .card','7. Each pick','The top line says exactly what to do: buy this many at this price, sell tomorrow at that price. The margin is per item; the total shows margin × quantity. Copy buy price copies the number. Skip item (in Details) swaps in the next best pick. Tick Offer placed as you go.','plan'],
 ['#plan details','8. Details','Tap Details for why the item was picked, its history and chart, combat stats, and the Watch, timer and Skip buttons.','plan'],
-['#t-morn','9. My trades','When you check back: collect what filled. Each card says Raise, Sell at target, Sell at live, Hold or Review, with the exact price to list at. Holdings, buy-limit timers and your watchlist live here too.','morn'],
+['#v-morn .sec-hero','9. My trades','When you check back: collect what filled. Each card says Raise, Sell at target, Sell at live, Hold or Review, with the exact price to list at. Holdings, buy-limit timers and your watchlist live here too.','morn'],
 ['#q','10. All flips','Every item with a margin, searchable and sortable, right under your plan.','plan'],
 
 ['#lock','Track what you buy','After placing an offer in game, tap I placed this offer on that card. It goes straight to My trades. Or tap this button to add the whole plan at once.','plan'],
 ['#lk','Market','Search every tradeable item for live prices, margins, 30-day chart, year history and stats. Yesterday\'s market report is below it.','mkt'],
 ['#tm-list','Timers & watchlist','Tap ☆ Watch on any item to follow it, or Start 4h timer when your first buy fills. Both show on My trades.','morn'],
 ['#alertBtn','Alerts','Turn this on and keep the page open. You get a sound and a notification when a held item reaches its target or drops below what you paid, or when a buy limit timer finishes.','plan'],
-['#t-brett','Brett\'s Corner','The site exists because Brett asked. His picks get a Brett\'s pick tag everywhere, and his results show up here.','brett'],
-['#t-gear','Gear planner','Pick Train, Boss or PK, enter a budget, and get the best gear you can wear, with where to train or how fast you kill. Untick slots or swap items and it re-plans.','gear'],
-['#t-hist','Results','Completed flips for you and the group, recorded automatically by Dink, with profit after tax.','hist'],
+['#v-brett .sec-hero','Brett\'s Corner','The site exists because Brett asked. His picks get a Brett\'s pick tag everywhere, and his results show up here.','brett'],
+['#v-gear .sec-hero','Gear planner','Pick Train, Boss or PK, enter a budget, and get the best gear you can wear, with where to train or how fast you kill. Untick slots or swap items and it re-plans.','gear'],
+['#v-hist .sec-hero','Results','Completed flips for you and the group, recorded automatically by Dink, with profit after tax.','hist'],
 ['#helpBtn','How it works','How prices, confidence and the self-check work, any time.','plan'],
+['#v-skills .sec-hero','Skills','The cheapest and fastest ways to train any skill at today\'s prices, filtered to your levels.','skills'],
+['#v-goals .sec-hero','Goals','Pick a quest (like Monkey Madness II) to see every quest and level still in the way.','goals'],
+['#v-runs .sec-hero','Money makers','Daily and weekly runs with timers, plus every money maker you can do, re-priced live.','runs'],
 ['#mcheck','Before a real trade','Check each price in the GE window before you place the offer. If it is far from the buy price shown, skip the item. That\'s it. Good luck!','plan']];
 let ti=0;const showView=v=>$('t-'+v).click();$('helpBtn').onclick=()=>{$('t-help').click();window.scrollTo({top:0,behavior:'smooth'})};
 function tour(i){document.querySelectorAll('.hl').forEach(e=>e.classList.remove('hl'));if(i<0||i>=TOUR.length){$('tv').hidden=true;S.set('toured',1);return}
