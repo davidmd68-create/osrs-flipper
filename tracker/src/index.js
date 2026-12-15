@@ -5,6 +5,7 @@
 // GET  /api/people            Group members and last activity (header X-Group)
 // GET  /api/state/<name>      Shared app data, e.g. watchlist (header X-Group)
 // PUT  /api/state/<name>      Save shared app data            (header X-Group)
+// GET  /api/player/<rsn>     WikiSync + hiscores for a player (header X-Group), cached 10 minutes
 // GET  /health                Quick check
 //
 // Secrets (set with `wrangler secret put`): GROUP_CODE  - the code everyone types into the site once
@@ -93,6 +94,23 @@ export default {
            FROM trades WHERE ts > ?1 ORDER BY ts LIMIT 5000`
         ).bind(since).all();
         return json({ now: Date.now(), trades: results }, 200, c);
+      }
+      const pm = url.pathname.match(/^\/api\/player\/([A-Za-z0-9 _-]{1,12})$/);
+      if (pm && req.method === "GET") {
+        const rsn = decodeURIComponent(pm[1]).trim();
+        const cache = caches.default, key = new Request("https://cache.local/player/" + encodeURIComponent(rsn.toLowerCase()));
+        const hit = await cache.match(key);
+        if (hit) { const r = new Response(hit.body, hit); for (const [k, v] of Object.entries(c)) r.headers.set(k, v); return r; }
+        const ua = { "User-Agent": "osrs-flipper companion (github.com/davidmd68-create/osrs-flipper)" };
+        const grab = async u => { try { const r = await fetch(u, { headers: ua }); return r.ok ? await r.json() : { error: r.status }; } catch (e) { return { error: String(e) }; } };
+        const [wikisync, hiscores] = await Promise.all([
+          grab("https://sync.runescape.wiki/runelite/player/" + encodeURIComponent(rsn) + "/STANDARD"),
+          grab("https://secure.runescape.com/m=hiscore_oldschool/index_lite.json?player=" + encodeURIComponent(rsn)),
+        ]);
+        const res = json({ rsn, fetched: Date.now(), wikisync, hiscores }, 200, { "cache-control": "max-age=600" });
+        await cache.put(key, res.clone());
+        for (const [k, v] of Object.entries(c)) res.headers.set(k, v);
+        return res;
       }
       if (url.pathname === "/api/people" && req.method === "GET") {
         const { results } = await env.DB.prepare(
