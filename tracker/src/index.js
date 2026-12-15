@@ -2,6 +2,7 @@
 //
 // POST /dink/<personKey>      Dink webhook target (one secret link per person): GE trades, plus LOGIN/LEVEL/QUEST for live profiles
 // GET  /api/trades?since=ms   Everyone's GE trades            (header X-Group: <group code>)
+// GET  /api/events?since=ms   Loot, kill counts, slayer, deaths, PK, pets, XP snapshots (header X-Group)
 // GET  /api/people            Group members and last activity (header X-Group)
 // GET  /api/state/<name>      Shared app data, e.g. watchlist (header X-Group)
 // PUT  /api/state/<name>      Save shared app data            (header X-Group)
@@ -10,6 +11,21 @@
 //
 // Secrets (set with `wrangler secret put`): GROUP_CODE  - the code everyone types into the site once
 //                                           PEOPLE      - JSON {"<personKey>": "Dave", "<personKey2>": "Brett"}
+
+const EVENT_TYPES = ["LOOT", "KILL_COUNT", "COLLECTION", "PET", "SLAYER", "DEATH", "PLAYER_KILL", "CLUE"];
+let eventsReady = false;
+async function ensureEvents(env) {
+  if (eventsReady) return;
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL,
+    person TEXT NOT NULL, type TEXT NOT NULL, data TEXT NOT NULL)`).run();
+  await env.DB.prepare(`CREATE INDEX IF NOT EXISTS events_ts ON events (ts)`).run();
+  eventsReady = true;
+}
+async function addEvent(env, person, type, data) {
+  await ensureEvents(env);
+  let d = JSON.stringify(data || {}); if (d.length > 8000) d = d.slice(0, 8000);
+  await env.DB.prepare(`INSERT INTO events (ts, person, type, data) VALUES (?1, ?2, ?3, ?4)`).bind(Date.now(), person, type, d).run();
+}
 
 const json = (obj, status = 200, extra = {}) =>
   new Response(JSON.stringify(obj), { status, headers: { "content-type": "application/json", ...extra } });
@@ -63,6 +79,15 @@ export default {
       if (!person) return json({ error: "unknown link" }, 404);
       let body;
       try { body = await readDink(req); } catch { return json({ error: "bad payload" }, 400); }
+      // Activity events: loot, kill counts, slayer, deaths, PK, pets, clues
+      if (body && body.extra && EVENT_TYPES.includes(body.type)) {
+        await addEvent(env, person, body.type, body.extra);
+        return json({ ok: true, event: body.type });
+      }
+      // XP snapshot on login (for weekly group competitions)
+      if (body && body.type === "LOGIN" && body.extra && body.extra.skills && body.extra.skills.experience) {
+        await addEvent(env, person, "XP", { total: body.extra.skills.totalExperience || 0, xp: body.extra.skills.experience });
+      }
       // Live profile: levels on login and level-ups, quest names on completion
       if (body && body.extra && ["LOGIN", "LEVEL", "QUEST"].includes(body.type)) {
         const key = "profile_" + person.toLowerCase().replace(/[^a-z0-9_-]/g, "");
@@ -116,6 +141,12 @@ export default {
            FROM trades WHERE ts > ?1 ORDER BY ts LIMIT 5000`
         ).bind(since).all();
         return json({ now: Date.now(), trades: results }, 200, c);
+      }
+      if (url.pathname === "/api/events" && req.method === "GET") {
+        await ensureEvents(env);
+        const since = Number(url.searchParams.get("since") || 0);
+        const { results } = await env.DB.prepare(`SELECT id, ts, person, type, data FROM events WHERE ts > ?1 ORDER BY ts LIMIT 5000`).bind(since).all();
+        return json({ now: Date.now(), events: results.map(r => ({ ...r, data: JSON.parse(r.data) })) }, 200, c);
       }
       const pm = url.pathname.match(/^\/api\/player\/([A-Za-z0-9 _-]{1,12})$/);
       if (pm && req.method === "GET") {
