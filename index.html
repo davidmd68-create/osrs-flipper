@@ -114,7 +114,7 @@ footer b{font-family:Cinzel,serif;color:var(--gold2)}
 <div id="g-slots" style="margin-top:8px;font-size:14px"></div>
 <details style="margin-top:6px"><summary style="color:#10223a">Advanced</summary><label style="margin-top:6px">Tracker address<input id="g-url" placeholder="https://…workers.dev"></label></details>
 </div>
-<button id="tour" style="margin-top:10px;background:var(--gold);color:#1d1606">Take the tour</button> <button id="grpBtn" style="margin-top:10px;background:#10223a">Group sync: off</button> <button id="alertBtn" style="margin-top:10px;background:#10223a">Turn on alerts</button>
+<button class="alt" id="helpBtn" type="button" style="margin-top:10px">How it works</button><button id="tour" style="margin-top:10px;background:var(--gold);color:#1d1606">Take the tour</button> <button id="grpBtn" style="margin-top:10px;background:#10223a">Group sync: off</button> <button id="alertBtn" style="margin-top:10px;background:#10223a">Turn on alerts</button>
 </div></header>
 
 <style>
@@ -160,19 +160,26 @@ details summary{cursor:pointer;font-weight:600;font-size:14px;min-height:32px;di
 .mk ol{margin:0;padding:0;list-style:none}.mk li{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);font-size:15px}
 .mk li img{width:28px;height:28px;object-fit:contain;flex:none}.mk li span{margin-left:auto;font-weight:600;font-variant-numeric:tabular-nums}
 .up{color:#1f9d5a}.dn{color:#e0483a}
+.tabs .ts{display:none}
+@media (max-width:700px){
+ .tabs{position:fixed;left:0;right:0;bottom:0;top:auto;z-index:60;display:grid;grid-template-columns:repeat(6,1fr);gap:0;margin:0;padding:4px 2px calc(4px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--line);box-shadow:0 -4px 16px #0006}
+ .tabs button{flex-direction:column;gap:2px;padding:4px 0;font-size:11px;min-height:52px;border-radius:10px;justify-content:center}
+ .tabs button img{width:24px;height:24px}
+ .tabs .tl{display:none}.tabs .ts{display:block}
+ body{padding-bottom:76px}
+ #tv{bottom:84px!important}
+}
 </style>
 <main class="w">
 <p class="warn" id="upd" hidden style="margin-top:16px"></p>
 <div class="tabs" role="tablist">
-<button role="tab" id="t-plan" aria-selected="true">Flip plan</button>
-<button role="tab" id="t-brett" aria-selected="false">Brett's Corner</button>
-<button role="tab" id="t-morn" aria-selected="false">Morning checklist</button>
-<button role="tab" id="t-gear" aria-selected="false">Gear planner</button>
-<button role="tab" id="t-day" aria-selected="false">Market today</button>
-<button role="tab" id="t-mkt" aria-selected="false">Item lookup</button>
-<button role="tab" id="t-watch" aria-selected="false">Watchlist &amp; timers</button>
-<button role="tab" id="t-hist" aria-selected="false">Profit history</button>
-<button role="tab" id="t-help" aria-selected="false">How it works</button>
+<button role="tab" id="t-plan" aria-selected="true"><span class="tl">Flip plan</span><span class="ts">Plan</span></button>
+<button role="tab" id="t-morn" aria-selected="false"><span class="tl">My trades</span><span class="ts">Trades</span></button>
+<button role="tab" id="t-hist" aria-selected="false"><span class="tl">Results</span><span class="ts">Results</span></button>
+<button role="tab" id="t-mkt" aria-selected="false"><span class="tl">Market</span><span class="ts">Market</span></button>
+<button role="tab" id="t-brett" aria-selected="false"><span class="tl">Brett's Corner</span><span class="ts">Brett</span></button>
+<button role="tab" id="t-gear" aria-selected="false"><span class="tl">Gear planner</span><span class="ts">Gear</span></button>
+<button role="tab" id="t-help" aria-selected="false" hidden>How it works</button>
 </div>
 
 <section id="v-plan">
@@ -184,16 +191,20 @@ details summary{cursor:pointer;font-weight:600;font-size:14px;min-height:32px;di
 </div>
 <p class="warn" id="mcheck" hidden></p>
 <div class="row" style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
-<button id="lock" style="background:var(--gold);color:#1d1606">Add all to Morning checklist</button><button class="alt" id="refresh">Refresh prices</button><button class="alt" id="clearx">Show hidden items</button>
+<button id="lock" style="background:var(--gold);color:#1d1606">Add all to My trades</button><button class="alt" id="refresh">Refresh prices</button><button class="alt" id="clearx">Show hidden items</button>
 </div>
 <div id="tstrip" class="chips" style="margin-top:12px"></div>
 <p class="warn" id="bignote" hidden>Big-ticket puts most of the budget into 1–2 expensive items. Few of these trade each night, so offers often take longer than one night to fill, and one price drop hits harder. Risk setting does not apply here. Check the live price chart before buying. Note: on very expensive items the 2% tax (up to 5M) often eats most of the spread, so margins here are thin.</p>
 <p class="warn" id="lockedb" hidden></p>
 <div class="plan" id="plan"></div>
-<h2>More picks<span class="qm" tabindex="0" role="button" aria-label="About More picks">?<span class="tipbox">Next best items at your budget per item. Open Details on a card above and tap Skip item to swap in the next one from here.</span></span></h2>
+<h2>All flips right now<span class="qm" tabindex="0" role="button" aria-label="About all flips">?<span class="tipbox">Every item with a margin, sized to your budget, using the same math as the cards above. Items already in your plan are tagged. Tap a column to sort, a name for full details. To swap a card, open its Details and tap Skip item.</span></span></h2>
+<label style="max-width:320px;margin-top:8px">Search all flips<input id="q" placeholder="Item name" autocomplete="off"></label>
+<div class="chips" id="lf"><button data-lf="A" style="outline:3px solid var(--acc)">All</button><button data-lf="H">High</button><button data-lf="M">Medium</button><button data-lf="L">Low</button></div>
+<div class="scroll"><table class="bk"><thead><tr><th data-k="n">Item</th><th data-k="b">Buy offer</th><th data-k="s">Sell target</th><th data-k="m">Margin each</th><th data-k="q0">Qty</th><th data-k="tot">Total</th><th data-k="cn">Confidence</th><th data-k="xp">Likely profit</th></tr></thead><tbody id="tb"></tbody></table></div>
+<div hidden><h2>More picks<span class="qm" tabindex="0" role="button" aria-label="About More picks">?<span class="tipbox">Next best items at your budget per item. Open Details on a card above and tap Skip item to swap in the next one from here.</span></span></h2>
 <label style="max-width:320px;margin-top:8px">Search more picks<input id="bq" placeholder="Item name" autocomplete="off"></label>
 <div class="chips" id="bf"><button data-bf="A">All</button><button data-bf="H">High</button><button data-bf="M">Medium</button><button data-bf="L">Low</button></div>
-<div class="scroll"><table class="bk"><thead><tr><th>Item</th><th>Buy offer</th><th>Sell target</th><th>Margin each</th><th>Qty</th><th>Total</th><th>Confidence</th><th>Likely profit</th></tr></thead><tbody id="back"></tbody></table></div>
+<div class="scroll"><table class="bk"><thead><tr><th>Item</th><th>Buy offer</th><th>Sell target</th><th>Margin each</th><th>Qty</th><th>Total</th><th>Confidence</th><th>Likely profit</th></tr></thead><tbody id="back"></tbody></table></div></div>
 </section>
 
 <section id="v-brett" hidden>
@@ -203,9 +214,9 @@ details summary{cursor:pointer;font-weight:600;font-size:14px;min-height:32px;di
 <h2>Brett's picks<span class="qm" tabindex="0" role="button" aria-label="About Brett's picks">?<span class="tipbox">Items Brett recommends. They get a <b>Brett's pick</b> tag everywhere on the site.</span></span></h2>
 <div class="f" style="max-width:820px"><label>Item<input id="bp-item" list="bp-items" placeholder="Start typing an item" autocomplete="off"></label><label>Why (optional)<input id="bp-note" placeholder="e.g. dips every night"></label><label>&nbsp;<button id="bp-add">Post pick</button></label></div><datalist id="bp-items"></datalist><p id="bp-msg" style="font-size:14px"></p>
 <div class="plan" id="bp-list"></div>
-<h2>Brett's latest flips</h2><ul class="feed" id="bc-feed"></ul>
-<div class="sum" id="bc-sum" style="margin-top:12px"></div>
-<h2>Brett is holding</h2><div class="plan" id="bc-holds"></div>
+<h2>Brett's results</h2><div class="sum" id="bc-sum" style="margin-top:12px"></div>
+<div class="row" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="alt" data-gbrett="hist">See all of Brett's flips</button><button class="alt" data-gbrett="morn">See what Brett is holding</button></div>
+<div hidden><ul class="feed" id="bc-feed"></ul><div class="plan" id="bc-holds"></div></div>
 </div>
 </section>
 
@@ -235,7 +246,7 @@ details summary{cursor:pointer;font-weight:600;font-size:14px;min-height:32px;di
 </section>
 
 <section id="v-morn" hidden>
-<h2>Tomorrow morning<span class="qm" tabindex="0" role="button" aria-label="About the morning">?<span class="tipbox"><ol style="margin:0;padding-left:18px">
+<h2>Offers you placed<span class="qm" tabindex="0" role="button" aria-label="About offers you placed">?<span class="tipbox"><ol style="margin:0;padding-left:18px">
 <li>Collect everything that filled. Cancel unfilled buy offers so the gold comes back.</li>
 <li>Open this page on the same phone or computer you used last night. Your locked plan is saved there.</li>
 <li>Tap Remove on anything you didn't buy, or Clear checklist to start over.</li>
@@ -243,21 +254,17 @@ details summary{cursor:pointer;font-weight:600;font-size:14px;min-height:32px;di
 <li>Re-run your flip plan with your new total.</li>
 </ol></span></span></h2>
 <div class="row" style="display:flex;gap:8px;flex-wrap:wrap;margin:12px 0"><button class="alt" id="clr">Clear checklist</button></div>
-<p id="clr-q" hidden class="warn">Remove every item from the Morning checklist? Profit history is kept. <button id="clr-y" style="margin-left:8px">Yes, clear it</button> <button class="alt" id="clr-n">Cancel</button></p>
+<p id="clr-q" hidden class="warn">Remove every placed offer from My trades? Results are kept. <button id="clr-y" style="margin-left:8px">Yes, clear it</button> <button class="alt" id="clr-n">Cancel</button></p>
 <div class="plan" id="morn"></div>
 <section id="g-morn" hidden><h2>Holdings from RuneLite<span class="qm" tabindex="0" role="button" aria-label="About Holdings from RuneLite">?<span class="tipbox">Recorded automatically when a buy completes in game. Removed automatically when it sells.</span></span></h2><div class="chips g-filter"></div><div class="plan" id="g-holds"></div><details id="g-other" style="margin-top:14px"></details><h2>Open offers</h2><div class="plan" id="g-open"></div></section>
+
+<h2>Buy limit timers<span class="qm" tabindex="0" role="button" aria-label="About Buy limit timers">?<span class="tipbox">Start a timer when your first buy for an item fills. The 4-hour limit resets from that moment.</span></span></h2>
+<div id="tm-list" class="plan"></div>
+<h2>Watchlist<span class="qm" tabindex="0" role="button" aria-label="About Watchlist">?<span class="tipbox">Tap ☆ Watch on any pick or looked-up item to follow it here. Prices update every 2 minutes.</span></span></h2>
+<div class="scroll"><table class="bk"><thead><tr><th>Item</th><th>Buy offer</th><th>Sell target</th><th>Margin each</th><th>× Limit</th><th>Live buy / sell</th><th>7-day</th><th></th></tr></thead><tbody id="wl-tb"></tbody></table></div>
 </section>
 
-<section id="v-day" hidden>
-<h2 id="d-head">Market today</h2>
-<div class="sum" id="d-sum"></div>
-<div class="mk" style="margin-top:16px">
-<div><h2>Biggest risers<span class="qm" tabindex="0" role="button" aria-label="About these lists">?<span class="tipbox">Compares yesterday's full-day average prices (UTC) with the day before. Risers and fallers only count items with at least 1,000 trades, a 1,000 gp price, and steady buy/sell prices on both days, to skip noise and manipulation. Alch profit = high alch value − buy price − one nature rune.</span></span></h2><ol id="d-up"></ol></div>
-<div><h2>Biggest fallers</h2><ol id="d-dn"></ol></div>
-<div><h2>Most gold traded</h2><ol id="d-gp"></ol></div>
-<div><h2>High alch profits</h2><ol id="d-al"></ol></div>
-</div>
-</section>
+
 
 <section id="v-mkt" hidden>
 <style>
@@ -270,26 +277,29 @@ th:first-child,td:first-child{text-align:left}td a{color:inherit;font-weight:600
 <label style="max-width:420px">Search all tradeable items<input id="lk" placeholder="e.g. spirit shield" autocomplete="off"></label>
 <div id="lk-r" class="chips" style="margin-top:8px"></div>
 <div id="lk-d"></div>
-<h2>Live flips right now<span class="qm" tabindex="0" role="button" aria-label="About Live flips right now">?<span class="tipbox">Every item with a margin, sized to your budget and settings above, with the same math as your flip plan. Tap a column to sort, tap a name for full details.</span></span></h2>
-<label style="max-width:320px">Filter this list<input id="q" placeholder="Item name"></label>
-<div class="scroll"><table class="bk"><thead><tr><th data-k="n">Item</th><th data-k="b">Buy offer</th><th data-k="s">Sell target</th><th data-k="m">Margin each</th><th data-k="q0">Qty</th><th data-k="tot">Total</th><th data-k="cn">Confidence</th><th data-k="xp">Likely profit</th></tr></thead><tbody id="tb"></tbody></table></div>
+
+<h2 id="d-head" style="margin-top:28px">Market report</h2>
+<div class="sum" id="d-sum"></div>
+<div class="mk" style="margin-top:16px">
+<div><h2>Biggest risers<span class="qm" tabindex="0" role="button" aria-label="About these lists">?<span class="tipbox">Compares yesterday's full-day average prices (UTC) with the day before. Risers and fallers only count items with at least 1,000 trades, a 1,000 gp price, and steady buy/sell prices on both days, to skip noise and manipulation. Alch profit = high alch value − buy price − one nature rune.</span></span></h2><ol id="d-up"></ol></div>
+<div><h2>Biggest fallers</h2><ol id="d-dn"></ol></div>
+<div><h2>Most gold traded</h2><ol id="d-gp"></ol></div>
+<div><h2>High alch profits</h2><ol id="d-al"></ol></div>
+</div>
+
+
 </section>
 
-<section id="v-watch" hidden>
-<h2>Buy limit timers<span class="qm" tabindex="0" role="button" aria-label="About Buy limit timers">?<span class="tipbox">Start a timer when your first buy for an item fills. The 4-hour limit resets from that moment.</span></span></h2>
-<div id="tm-list" class="plan"></div>
-<h2>Watchlist<span class="qm" tabindex="0" role="button" aria-label="About Watchlist">?<span class="tipbox">Tap ☆ Watch on any pick or looked-up item to follow it here. Prices update every 2 minutes.</span></span></h2>
-<div class="scroll"><table class="bk"><thead><tr><th>Item</th><th>Buy offer</th><th>Sell target</th><th>Margin each</th><th>× Limit</th><th>Live buy / sell</th><th>7-day</th><th></th></tr></thead><tbody id="wl-tb"></tbody></table></div>
-</section>
+
 
 <section id="v-hist" hidden>
-<section id="g-hist" hidden><h2>Group results<span class="qm" tabindex="0" role="button" aria-label="About group results">?<span class="tipbox">Group results only count round trips (bought, then sold). Selling loot you never bought isn't counted. Everyday buys go to <b>Other buys</b> on the Morning checklist.</span></span></h2><div class="chips g-filter"></div><div class="sum" id="g-sum"></div>
+<section id="g-hist" hidden><h2>Group results<span class="qm" tabindex="0" role="button" aria-label="About group results">?<span class="tipbox">Group results only count round trips (bought, then sold). Selling loot you never bought isn't counted. Everyday buys go to <b>Other buys</b> on My trades.</span></span></h2><div class="chips g-filter"></div><div class="sum" id="g-sum"></div>
 <div class="scroll" style="margin-top:12px"><table class="bk"><thead><tr><th>When</th><th>Who</th><th>Item</th><th>Qty</th><th>Bought</th><th>Sold</th><th>Profit</th></tr></thead><tbody id="g-tb"></tbody></table></div></section>
-<h2>Your ledger<span class="qm" tabindex="0" role="button" aria-label="About the ledger">?<span class="tipbox">To import trades: sign in at runelite.net, open your account's Grand Exchange history, export it, and choose the file above. Matched buys and sells are logged here; items still held go to the Morning checklist. Or tap Mark as sold on a Morning checklist card to log a trade here. Profit is after the 2% GE tax. History is saved on this device.</span></span></h2>
+<details id="ledger-box" open style="margin-top:22px"><summary style="font:700 20px Cinzel,serif">Trades logged on this device<span class="qm" tabindex="0" role="button" aria-label="About the ledger">?<span class="tipbox">To import trades: sign in at runelite.net, open your account's Grand Exchange history, export it, and choose the file above. Matched buys and sells are logged here; items still held go to My trades. Or tap Mark as sold on a My trades card to log a trade here. Profit is after the 2% GE tax. History is saved on this device.</span></span></summary>
 <div class="sum"><div><span>Total profit</span><b id="h-tot" class="p">0</b></div><div><span>Trades sold</span><b id="h-n">0</b></div><div><span>Win rate</span><b id="h-w">–</b></div><div><span>Best trade</span><b id="h-best">–</b></div></div>
 <div class="scroll" style="margin-top:14px"><table class="bk"><thead><tr><th>Date</th><th>Item</th><th>Qty</th><th>Bought</th><th>Sold</th><th>Profit</th><th></th></tr></thead><tbody id="h-tb"></tbody></table></div>
 <div class="row" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><label class="alt" style="flex-direction:row;align-items:center;gap:8px;border:1px solid var(--line);border-radius:9px;padding:0 12px;min-height:44px;cursor:pointer">Import RuneLite GE history (.json)<input type="file" id="rl" accept=".json,application/json" style="display:none"></label><button class="alt" id="h-copy">Copy history (for a spreadsheet)</button></div>
-<p id="rl-msg" style="font-size:14px"></p>
+<p id="rl-msg" style="font-size:14px"></p></details>
 
 </section>
 
@@ -426,8 +436,9 @@ function morning(){const lp=S.get('lastPlan',null);if(!lp||!lp.p.length){$('morn
    '<p class="ex" style="font-style:normal">'+esc(a.why)+'</p><div class="row"><button class="alt" data-cp="'+a.px+'">Copy sell price</button><button data-sold="'+k+'">'+(p.sold?'Sold ✓':'Mark as sold')+'</button><button class="alt" data-rm="'+k+'">Remove</button></div></div>'}).join('')+
    '<p style="grid-column:1/-1;color:var(--mut);font-size:13px">Last updated '+new Date(lp.t).toLocaleString()+'. Advice updates every 2 minutes with live prices.</p>'}
 document.addEventListener('change',e=>{const t=e.target,k=t.dataset.mb??t.dataset.mq;if(k===undefined)return;const lp=S.get('lastPlan',null);if(!lp)return;const v=parse(t.value);if(!v&&v!==0)return;if(t.dataset.mb!==undefined)lp.p[k].fb=v;else lp.p[k].fq=v;S.set('lastPlan',lp);morning()});
+let lf='A';
 function mkt(){const q=$('q').value.toLowerCase();
-  const inPlan=new Set(plan.map(p=>p.id)),rows=ALL.filter(i=>!q||i.n.toLowerCase().includes(q));
+  const inPlan=new Set(plan.map(p=>p.id)),rows=ALL.filter(i=>(!q||i.n.toLowerCase().includes(q))&&(lf==='A'||i.c===lf));
   rows.sort((a,b)=>(typeof a[sk]==='string'?a[sk].localeCompare(b[sk]):a[sk]-b[sk])*dir);
   $('tb').innerHTML=rows.slice(0,q?300:200).map(i=>ROW(i,(inPlan.has(i.id)?' <span class="tag H">In plan</span>':'')+(i.fl?' <span class="tag L" title="Price is more than 10% away from its 24h average. Not used in plans.">Price moving fast</span>':'')+(NOFLIP.has(i.id)?' <span class="tag L">Can\'t flip</span>':'')+(i.noisy?' <span class="tag L" title="Margin is smaller than this item\'s normal overnight price swing. Not used in plans.">Swing beats margin</span>':'')+(i.loser?' <span class="tag L" title="Lost money overnight on its record. Not used in plans.">Loses overnight</span>':''))).join('')||'<tr><td colspan="8">No items match.</td></tr>'}
 
@@ -449,7 +460,7 @@ async function market(lat){
   const al=map.filter(m=>m.highalch&&lat.data[m.id]&&lat.data[m.id].high).map(m=>({m,pr:m.highalch-lat.data[m.id].high-nat,vol:a.data[m.id]?(a.data[m.id].highPriceVolume||0):0})).filter(x=>x.pr>0&&x.vol>=200).sort((x,y)=>y.pr-x.pr).slice(0,10);
   const adv=ok.filter(r=>r.ch>0).length;
   $('d-head').textContent='Market for '+new Date(t1*1000).toLocaleDateString(undefined,{timeZone:'UTC',weekday:'long',month:'short',day:'numeric'});
-  $('d-sum').innerHTML='<div><span>Gold traded</span><b>'+fmt(gp)+'</b><span class="'+(gp>=gp0?'up':'dn')+'">'+pct(gp/gp0-1)+' vs day before</span></div><div><span>Items rising vs falling</span><b>'+adv+' / '+(ok.length-adv)+'</b><span>active items</span></div><div><span>Old school bond</span><b>'+fmt(lat.data[13190]?lat.data[13190].high:0)+'</b><span>live price</span></div><div><span>Nature rune</span><b>'+nat+'</b><span>live price</span></div>';
+  $('d-sum').innerHTML='<div><span>GE value traded (Wiki-tracked)</span><b>'+fmt(gp)+'</b><span class="'+(gp>=gp0?'up':'dn')+'">'+pct(gp/gp0-1)+' vs day before</span></div><div><span>Items rising vs falling</span><b>'+adv+' / '+(ok.length-adv)+'</b><span>active items</span></div><div><span>Old school bond</span><b>'+fmt(lat.data[13190]?lat.data[13190].high:0)+'</b><span>live price</span></div><div><span>Nature rune</span><b>'+nat+'</b><span>live price</span></div>';
   $('d-up').innerHTML=up.map(r=>li(r,pct(r.ch),'up')).join('');$('d-dn').innerHTML=dn.map(r=>li(r,pct(r.ch),'dn')).join('');
   $('d-gp').innerHTML=top.map(r=>li(r,fmt(r.gp))).join('');$('d-al').innerHTML=al.map(x=>li(x,'+'+fmt(x.pr),'up')).join('')||'<li>No profitable alchs right now</li>';
 }
@@ -466,16 +477,17 @@ document.addEventListener('click',async e=>{const t=e.target;
   if(t.dataset.hide){hidden.add(+t.dataset.hide);S.set('hidden',[...hidden]);build()}
   if(t.dataset.done){done[t.dataset.done]=t.checked;S.set('done',done);t.closest('.card').classList.toggle('done',t.checked)}
   if(t.dataset.bf){bf=t.dataset.bf;document.querySelectorAll('#bf button').forEach(b=>b.style.outline=b.dataset.bf===bf?'3px solid var(--acc)':'');build()}
+  if(t.dataset.lf){lf=t.dataset.lf;document.querySelectorAll('#lf button').forEach(b=>b.style.outline=b.dataset.lf===lf?'3px solid var(--acc)':'');mkt()}
   if(t.dataset.k){dir=t.dataset.k===sk?-dir:-1;sk=t.dataset.k;mkt()}});
-$('refresh').onclick=load;$('lock').onclick=()=>{lockPlan();build();$('lock').textContent='Added! See Morning checklist';setTimeout(()=>$('lock').textContent='Add all to Morning checklist',2500)};$('clearx').onclick=()=>{hidden.clear();S.set('hidden',[]);build()};
+$('refresh').onclick=load;$('lock').onclick=()=>{lockPlan();build();$('lock').textContent='Added! See My trades';setTimeout(()=>$('lock').textContent='Add all to My trades',2500)};$('clearx').onclick=()=>{hidden.clear();S.set('hidden',[]);build()};
 ['bank','mem','hrs','risk','slots','strat'].forEach(id=>$(id).addEventListener('input',()=>{save();build()}));$('q').addEventListener('input',mkt);$('bq').addEventListener('input',build);
-const views=['plan','brett','morn','gear','day','mkt','watch','hist','help'];views.forEach(v=>$('t-'+v).onclick=()=>{views.forEach(x=>{$('v-'+x).hidden=x!==v;$('t-'+x).setAttribute('aria-selected',x===v)});$('setbox').style.display=['plan','mkt','day'].includes(v)?'':'none'});
+const views=['plan','morn','hist','mkt','brett','gear','help'];views.forEach(v=>$('t-'+v).onclick=()=>{views.forEach(x=>{$('v-'+x).hidden=x!==v;$('t-'+x).setAttribute('aria-selected',x===v)});$('setbox').style.display=v==='plan'?'':'none'});
 let lastOk=Date.now();
 const HS={get:()=>S.get('hist',[]),set:h=>S.set('hist',h)};
 function hist(){const h=HS.get(),tot=h.reduce((a,x)=>a+x.p,0),w=h.filter(x=>x.p>0).length,b=h.reduce((m,x)=>x.p>(m?m.p:-Infinity)?x:m,null);
  $('h-tot').textContent=(tot>=0?'+':'')+fmt(tot);$('h-n').textContent=h.length;$('h-w').textContent=h.length?Math.round(w/h.length*100)+'%':'–';$('h-best').textContent=b?'+'+fmt(b.p):'–';
  $('h-tb').innerHTML=h.length?h.slice().reverse().map((x,j)=>'<tr><td>'+new Date(x.t).toLocaleDateString()+'</td><td>'+esc(x.n)+'</td><td>'+x.q.toLocaleString()+'</td><td>'+x.b.toLocaleString()+'</td><td>'+x.s.toLocaleString()+'</td><td class="'+(x.p>=0?'up':'dn')+'">'+(x.p>=0?'+':'')+fmt(x.p)+'</td><td><button class="alt" data-hdel="'+(h.length-1-j)+'" style="min-height:32px;padding:2px 10px;font-size:13px">Remove</button></td></tr>').join(''):'<tr><td colspan="7">No trades logged yet.</td></tr>'}
-function banner(){const lp=S.get('lastPlan',null),b=$('lockedb');if(!lp||!lp.p.length){b.hidden=true;return}b.hidden=false;b.textContent=lp.p.length+' item'+(lp.p.length>1?'s':'')+' on your Morning checklist. Open it tomorrow to sell.'}
+function banner(){const lp=S.get('lastPlan',null),b=$('lockedb');if(!lp||!lp.p.length){b.hidden=true;return}b.hidden=false;b.textContent=lp.p.length+' item'+(lp.p.length>1?'s':'')+' on your My trades. Open it tomorrow to sell.'}
 const enc=o=>btoa(unescape(encodeURIComponent(JSON.stringify(o)))),dec=t=>JSON.parse(decodeURIComponent(escape(atob(t.trim()))));
 $('h-copy').onclick=async()=>{const h=HS.get(),txt='Date\tItem\tQty\tBought\tSold\tProfit\n'+h.map(x=>[new Date(x.t).toLocaleDateString(),x.n,x.q,x.b,x.s,x.p].join('\t')).join('\n');try{await navigator.clipboard.writeText(txt);$('h-copy').textContent='Copied: paste into Sheets or Excel'}catch{$('h-copy').textContent='Copy blocked'}setTimeout(()=>$('h-copy').textContent='Copy history (for a spreadsheet)',2500)};
 document.addEventListener('click',e=>{const t=e.target;
@@ -492,7 +504,7 @@ function lkShow(id){const m=BYID[id];if(!m)return;const l=LAT[id]||{},d=D24[id]|
  const now=l.high&&l.low?l.high-l.low-tax(l.high):null,P=px(l,d),b=P?P.b:null,sv=P?P.s:null,on=P?P.m:null;
  const N=x=>x==null?'–':Math.round(x).toLocaleString();
  $('lk-d').innerHTML='<div class="lkc"><div><div class="hd"><img src="'+IMG(m.icon)+'" alt=""><div><h3 style="margin:0;font:600 22px Outfit,sans-serif"><a href="'+WIKI(m.name)+'" target="_blank" rel="noopener" style="color:inherit">'+esc(m.name)+'</a></h3><span style="font-size:13px;color:var(--mut)">'+(m.members?'Members':'F2P')+(NOFLIP.has(id)?' · cannot be flipped (becomes untradeable)':'')+'</span></div></div><p class="ex">'+esc(m.examine||'')+'</p>'+
- (l.high&&d.avgHighPrice&&Math.abs(l.high/d.avgHighPrice-1)>.1?'<p class="warn" style="margin:0 0 8px">Price moving fast: live price is '+Math.round((l.high/d.avgHighPrice-1)*100)+'% vs its 24h average. If you hold this item, check the Morning checklist before selling.</p>':'')+'<div class="kv"><span><b>Overnight buy offer</b></span><span><b>'+N(b)+'</b></span><span><b>Sell target</b></span><span><b>'+N(sv)+'</b></span><span>Margin after tax</span><span class="'+(on>0?'up':'dn')+'">'+N(on)+(on&&b?' ('+(on/b*100).toFixed(1)+'%)':'')+'</span><span>Live: buy instantly at</span><span>'+N(l.high)+' <small>'+ago(l.highTime)+'</small></span><span>Live: sell instantly at</span><span>'+N(l.low)+' <small>'+ago(l.lowTime)+'</small></span><span>24h average low / high</span><span>'+N(d.avgLowPrice)+' / '+N(d.avgHighPrice)+'</span><span>24h trades</span><span>'+vol.toLocaleString()+'</span><span>Buy limit (4h)</span><span>'+(m.limit?m.limit.toLocaleString():'?')+'</span><span>High alch</span><span>'+N(m.highalch)+'</span></div></div>'+
+ (l.high&&d.avgHighPrice&&Math.abs(l.high/d.avgHighPrice-1)>.1?'<p class="warn" style="margin:0 0 8px">Price moving fast: live price is '+Math.round((l.high/d.avgHighPrice-1)*100)+'% vs its 24h average. If you hold this item, check the My trades before selling.</p>':'')+'<div class="kv"><span><b>Overnight buy offer</b></span><span><b>'+N(b)+'</b></span><span><b>Sell target</b></span><span><b>'+N(sv)+'</b></span><span>Margin after tax</span><span class="'+(on>0?'up':'dn')+'">'+N(on)+(on&&b?' ('+(on/b*100).toFixed(1)+'%)':'')+'</span><span>Live: buy instantly at</span><span>'+N(l.high)+' <small>'+ago(l.highTime)+'</small></span><span>Live: sell instantly at</span><span>'+N(l.low)+' <small>'+ago(l.lowTime)+'</small></span><span>24h average low / high</span><span>'+N(d.avgLowPrice)+' / '+N(d.avgHighPrice)+'</span><span>24h trades</span><span>'+vol.toLocaleString()+'</span><span>Buy limit (4h)</span><span>'+(m.limit?m.limit.toLocaleString():'?')+'</span><span>High alch</span><span>'+N(m.highalch)+'</span></div></div>'+
  '<div>'+(SPARK[id]?'<div style="font-size:13px;color:var(--mut)">Last 30 days</div>'+sparkSvg(SPARK[id]):'')+(h?hline(h):'<p class="ex" style="font-style:normal">Year history loads once the daily history job has run.</p>')+
  '<details data-st="'+esc(m.name)+'"><summary>Item stats</summary><div class="stats">Loading…</div></details><a href="https://prices.runescape.wiki/osrs/item/'+id+'" target="_blank" rel="noopener" style="font-size:13px;color:var(--mut)">Live price chart ↗</a>'+
  '<div class="row" style="display:flex;gap:6px;margin-top:10px"><button class="alt" data-star="'+id+'">'+(WL.has(id)?'★ Watching':'☆ Watch')+'</button><button class="alt" data-timer="'+id+'">Start 4h limit timer</button></div>'+'</div></div>'}
@@ -503,7 +515,7 @@ function mcCalc(){const o=$('mc-out');if(!o)return;const hi=parse($('mc-b').valu
 document.addEventListener('input',e=>{if(e.target.id==='mc-b'||e.target.id==='mc-s')mcCalc()});
 function addPos(id,q,fb,tg){const m=BYID[id];const lp=S.get('lastPlan',null)||{t:Date.now(),p:[]};lp.p.push({id,n:m.name,ic:m.icon,b:fb,s:tg,q,fq:q,fb});S.set('lastPlan',lp);banner();morning()}
 document.addEventListener('click',e=>{const t=e.target;if(t.dataset.lk){lkShow(+t.dataset.lk);$('lk-d').scrollIntoView({block:'nearest'});mcCalc()}
- if(t.dataset.af){const q=parse($('af-q').value),fb=parse($('af-b').value),tg=parse($('af-s').value);if(!q||!fb||!tg){$('af-msg').textContent='Fill in quantity, bought price and target.';return}addPos(+t.dataset.af,q,fb,tg);$('af-msg').textContent='Added. See Morning checklist for sell advice.'}});
+ if(t.dataset.af){const q=parse($('af-q').value),fb=parse($('af-b').value),tg=parse($('af-s').value);if(!q||!fb||!tg){$('af-msg').textContent='Fill in quantity, bought price and target.';return}addPos(+t.dataset.af,q,fb,tg);$('af-msg').textContent='Added. See My trades for sell advice.'}});
 $('rl').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;let rows;try{rows=JSON.parse(await f.text());if(!Array.isArray(rows))rows=rows.trades||rows.data||Object.values(rows)}catch{$('rl-msg').textContent='Could not read that file. Make sure it is the JSON export.';return}
  const g=x=>({buy:x.buy??x.isBuy??(x.type?String(x.type).toLowerCase().includes('buy'):undefined),id:+(x.itemId??x.item_id??x.id),q:+(x.quantity??x.qty??x.amount),p:+(x.price??x.unitPrice??x.priceEach),t:+(x.time??x.timestamp??x.date??0)});
  const tr=rows.map(g).filter(x=>x.id&&x.q>0&&x.p>0&&x.buy!==undefined).sort((a,b)=>a.t-b.t);
@@ -515,14 +527,14 @@ $('rl').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)retu
  HS.set(h);hist();let held=0;const lp=S.get('lastPlan',null)||{t:Date.now(),p:[]};
  for(const id in lots){const q=lots[id].reduce((a,L)=>a+L.q,0);if(!q||lp.p.some(p=>p.id==id&&!p.sold))continue;const cost=lots[id].reduce((a,L)=>a+L.q*L.p,0)/q,d=D24[id],m=BYID[id];if(!m)continue;
   lp.p.push({id:+id,n:m.name,ic:m.icon,b:Math.round(cost),s:d&&d.avgHighPrice?d.avgHighPrice-1:Math.round(cost*1.03),q,fq:q,fb:Math.round(cost)});held++}
- S.set('lastPlan',lp);banner();morning();$('rl-msg').textContent='Imported '+tr.length+' GE trades: '+logged+' completed flips logged, '+held+' items still held added to the Morning checklist.'});
+ S.set('lastPlan',lp);banner();morning();$('rl-msg').textContent='Imported '+tr.length+' GE trades: '+logged+' completed flips logged, '+held+' items still held added to My trades.'});
 document.addEventListener('click',e=>{const t=e.target;if(t.dataset.rm===undefined)return;const lp=S.get('lastPlan',null);if(!lp)return;lp.p.splice(+t.dataset.rm,1);S.set('lastPlan',lp);morning();banner()});
 $('clr').onclick=()=>{$('clr-q').hidden=false};$('clr-n').onclick=()=>{$('clr-q').hidden=true};
 $('clr-y').onclick=()=>{try{localStorage.removeItem('ofl_lastPlan')}catch{}done={};S.set('done',done);$('clr-q').hidden=true;morning();banner();build()};
 const hm=ms=>{const m=Math.ceil(ms/60000);return m>=60?Math.floor(m/60)+'h '+(m%60)+'m':m+'m'};
 function timers(){const now=Date.now(),ids=Object.keys(TM);const html=ids.map(id=>{const m=BYID[id],left=TM[id]+4*3600000-now,ready=left<=0;return '<div class="card"><div class="hd"><img src="'+IMG(m?m.icon:'')+'" alt=""><div><h3>'+esc(m?m.name:id)+'</h3><span class="tag '+(ready?'H':'M')+'">'+(ready?'Ready to buy again':hm(left)+' left')+'</span></div></div><div class="kv sm"><span>Started</span><span>'+new Date(TM[id]).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})+'</span><span>Resets at</span><span>'+new Date(TM[id]+4*3600000).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})+'</span><span>Buy limit</span><span>'+(m&&m.limit?m.limit.toLocaleString():'?')+'</span></div><div class="row"><button class="alt" data-trs="'+id+'">Restart</button><button class="alt" data-tx="'+id+'">Remove</button></div></div>'}).join('');
  $('tm-list').innerHTML=html||'<p>No timers running.</p>';
- $('tstrip').innerHTML=ids.map(id=>{const m=BYID[id],left=TM[id]+4*3600000-now;return '<button data-go="watch" style="background:'+(left<=0?'#2fbf71':'#ffffffcc')+';color:#10223a">'+esc(m?m.name:id)+': '+(left<=0?'ready':hm(left))+'</button>'}).join('')}
+ $('tstrip').innerHTML=ids.map(id=>{const m=BYID[id],left=TM[id]+4*3600000-now;return '<button data-go="morn" style="background:'+(left<=0?'#2fbf71':'#ffffffcc')+';color:#10223a">'+esc(m?m.name:id)+': '+(left<=0?'ready':hm(left))+'</button>'}).join('')}
 function watch(){const ids=[...WL];$('wl-tb').innerHTML=ids.length?ids.map(id=>{const m=BYID[id];if(!m)return'';const l=LAT[id]||{},d=D24[id],P=px(l,d),h=HIST[id],fl=l.high&&d&&d.avgHighPrice&&Math.abs(l.high/d.avgHighPrice-1)>.1;
  return '<tr><td><img src="'+IMG(m.icon)+'" alt="" width="24" height="24" style="vertical-align:middle;object-fit:contain"> <a href="#" data-lkgo="'+id+'">'+esc(m.name)+'</a>'+(fl?' <span class="tag L">Moving fast</span>':'')+'</td><td>'+(P?P.b.toLocaleString():'–')+'</td><td>'+(P?P.s.toLocaleString():'–')+'</td><td class="'+(P&&P.m>0?'up':'dn')+'">'+(P?fmt(P.m):'–')+'</td><td>'+(P&&m.limit&&P.m>0?'+'+fmt(P.m*m.limit):'–')+'</td><td>'+(l.high?fmt(l.high)+' / '+fmt(l.low):'–')+'</td><td class="'+(h&&h[0]<0?'dn':'up')+'">'+(h?pc(h[0]):'–')+'</td><td><button class="alt" data-star="'+id+'" style="min-height:32px;padding:2px 10px;font-size:13px">Remove</button></td></tr>'}).join(''):'<tr><td colspan="8">Nothing on your watchlist yet.</td></tr>'}
 document.addEventListener('click',e=>{const t=e.target;
@@ -598,7 +610,7 @@ async function gFetch(path,opt={}){const r=await fetch(G.url.replace(/\/$/,'')+p
 async function gSync(){if(!G.on||!G.url||!G.code)return;try{const j=await gFetch('/api/trades?since='+G.last);if(j.trades.length){const seen=new Set(G.trades.map(t=>t.id));for(const t of j.trades)if(!seen.has(t.id))G.trades.push(t);G.last=Math.max(...G.trades.map(t=>t.ts))}G.err='';gRender()}catch(e){G.err=e.message;gLabel()}}
 function gLabel(){$('grpBtn').textContent=G.on?(G.err?'Group sync: problem':'Group sync: on'+(G.me?' ('+G.me+')':'')):'Group sync: off'}
 function gFilterChips(){const names=['All',...new Set([...G.people.map(p=>p.name),...G.trades.map(t=>t.person)])];document.querySelectorAll('.g-filter').forEach(el=>el.innerHTML=names.map(n=>'<button data-gwho="'+esc(n)+'"'+(G.who===n?' style="outline:3px solid var(--acc)"':'')+'>'+esc(n)+'</button>').join(''))}
-function gRender(){gLabel();try{bcRender()}catch{};const on=G.on&&G.url&&G.code;$('g-morn').hidden=!on;$('g-hist').hidden=!on;if(!on)return;gFilterChips();
+function gRender(){gLabel();try{bcRender()}catch{};const on=G.on&&G.url&&G.code;$('g-morn').hidden=!on;$('g-hist').hidden=!on;if($('ledger-box'))$('ledger-box').open=!on;if(!on)return;gFilterChips();
  const GD=gData(),D=GD.D,mine=x=>G.who==='All'||x.person===G.who;
  $('g-holds').innerHTML=GD.holds.filter(mine).map(h=>{const m=BYID[h.id]||{name:'Item '+h.id,icon:''},P=px(LAT[h.id],D24[h.id]),tgt=P?Math.max(P.s,Math.ceil(h.b/0.98)+1):Math.ceil(h.b*1.03),p={id:h.id,n:m.name,fb:h.b,fq:h.q,s:tgt},a=advise(p),pr=Math.round((a.px-tax(a.px)-h.b)*h.q);
   return '<div class="card"><div class="hd"><img src="'+IMG(m.icon)+'" alt=""><div><h3>'+esc(m.name)+'</h3><span class="tag '+a.c+'">'+a.t+'</span></div></div><p class="act">'+esc(h.person)+': sell '+h.q.toLocaleString()+' at <b>'+a.px.toLocaleString()+'</b> gp each</p><p style="margin:0;font-size:12px;color:var(--mut)">'+(h.inv?'Investment':'New buy — becomes “Kept / used” after 7 days unless sold')+'</p><div class="kv"><span>Bought at</span><span>'+h.b.toLocaleString()+'</span><span>Live sell price</span><span>'+(LAT[h.id]&&LAT[h.id].high?LAT[h.id].high.toLocaleString():'–')+'</span><span>Profit at that price</span><span class="'+(pr>=0?'up':'dn')+'">'+(pr>=0?'+':'')+fmt(pr)+'</span></div><p class="ex" style="font-style:normal">'+esc(a.why)+'</p><div class="row"><button class="alt" data-cp="'+a.px+'">Copy sell price</button><button class="alt" data-nf="'+esc(h.person)+'|'+h.id+'">Not a flip</button></div></div>'}).join('')||'<p>No investments held right now.</p>';
@@ -617,7 +629,7 @@ function slotsUI(){const el=$('g-slots');if(!G.on||!G.me){el.innerHTML='';return
  el.innerHTML='<b>My flip slots</b> (optional): only trades in these GE slots count as flips. Leave all unticked to count every slot.<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:6px">'+[1,2,3,4,5,6,7,8].map(n=>'<label style="flex-direction:row;align-items:center;gap:4px;font-weight:400"><input type="checkbox" data-slot="'+n+'" style="min-height:0;width:18px;height:18px"'+(cur.includes(n)?' checked':'')+'> '+n+'</label>').join('')+'</div>'}
 document.addEventListener('change',e=>{const t=e.target;if(t.dataset.slot===undefined||!G.me)return;const n=+t.dataset.slot,on=t.checked;rulesEdit(R=>{R.slots[G.me]=R.slots[G.me]||[];on?addTo(R.slots,G.me,n):rmFrom(R.slots,G.me,n)})});$('g-me').onchange=()=>{G.me=$('g-me').value;S.set('g_me',G.me);gLabel();slotsUI();gRender()};
 $('g-off').onclick=()=>{G.on=0;S.set('g_on',0);gRender();$('g-msg').textContent='Group sync is off on this device.'};
-document.addEventListener('click',e=>{const t=e.target;if(t.dataset.gwho){G.who=t.dataset.gwho;gRender()}});
+document.addEventListener('click',e=>{const t=e.target;if(t.dataset.gwho){G.who=t.dataset.gwho;gRender()}if(t.dataset.gbrett){const nm=[...new Set([...G.people.map(p=>p.name),...G.trades.map(x=>x.person)])].find(n=>/brett/i.test(n));if(nm)G.who=nm;gRender();$('t-'+t.dataset.gbrett).click();window.scrollTo({top:0,behavior:'smooth'})}});
 gLabel();if(G.on)gFetch('/api/people').then(j=>{G.people=j.people;gRender()}).catch(()=>{});
 // ---------- Brett's Corner ----------
 let BPICKS=[];const BP=()=>new Set(BPICKS.map(p=>p.id));
@@ -640,12 +652,10 @@ document.addEventListener('click',async e=>{const t=e.target;if(t.dataset.bprm==
 // ---------- Theme: tab icons and section banners ----------
 const THEME={plan:['Coins','Your flip plan','Place these offers, then check back when your trading style says.','Gold bar'],
  brett:['Brett\'s Corner','Brett\'s Corner','Because Brett asked. His picks, his flips, his results.','Blue partyhat'],
- morn:['Morning checklist','Morning at the GE','Collect, check the advice, and sell.','Cup of tea'],
- day:['Market today','Varrock market report','Yesterday on the Grand Exchange: risers, fallers and where the gold moved.','Ring of wealth'],
+ morn:['My trades','My trades','Offers you placed, what you hold, buy-limit timers and your watchlist.','Cup of tea'],
  gear:['Gear planner','Gear planner','Your budget, your levels, your quests: the best gear and where to use it.','Rune scimitar'],
- mkt:['Item lookup','Item lookup','Any tradeable item: live prices, margins, history and stats.','Bullseye lantern'],
- watch:['Watchlist & timers','Watchlist & timers','Items you\'re eyeing and buy limits counting down.','Eye of newt'],
- hist:['Profit history','The ledger','Every completed flip and what it earned.','Papyrus'],
+ mkt:['Market','The market','Look up any item, then yesterday\'s market report below.','Bullseye lantern'],
+ hist:['Results','Results','Every completed flip and what it earned, for you and the group.','Papyrus'],
  help:['How it works','The method','How prices, confidence and the self-check work.','Saradomin page 1']};
 function themeIcons(){if(!map)return;const by=n=>{const m=map.find(x=>x.name===n);return m?IMG(m.icon):''};
  for(const [v,[_,title,sub,item]] of Object.entries(THEME)){const tab=$('t-'+v);if(tab&&!tab.querySelector('img')){const src=by(item)||by('Gold bar');if(src){const i=document.createElement('img');i.src=src;i.alt='';tab.prepend(i)}}
@@ -662,20 +672,21 @@ const TOUR=[
 ['#strat','Strategy','Spread puts the budget across many items. Big-ticket puts it into 1–2 expensive items (gear, rares). Bigger single trades, but they fill slower.','plan'],
 ['#risk','5. Risk','Safe picks busy items with small, steady margins. Aggressive allows thinner trading and bigger margins, but offers may only part-fill.','plan'],
 ['.sum','6. The forecast','Total invested and the likely profit after the 2% GE tax, allowing for offers that only part-fill. The best case (everything fills) is shown underneath.','plan'],
-['#plan .card','7. Each pick','The top line says exactly what to do: buy this many at this price, sell tomorrow at that price. The margin is per item; the total shows margin × quantity. Copy buy price copies the number. Skip item swaps in the next pick from the More picks list. Tick Offer placed as you go.','plan'],
+['#plan .card','7. Each pick','The top line says exactly what to do: buy this many at this price, sell tomorrow at that price. The margin is per item; the total shows margin × quantity. Copy buy price copies the number. Skip item (in Details) swaps in the next best pick. Tick Offer placed as you go.','plan'],
 ['#plan details','8. Details','Tap Details for why the item was picked, its history and chart, combat stats, and the Watch, timer and Skip buttons.','plan'],
-['#t-morn','9. In the morning','Collect what filled and cancel unfilled offers. Each card says Raise, Sell at target, Sell at live, Hold or Review, with the exact price to list at.','morn'],
-['#t-day','10. Market today','Yesterday\'s market: gold traded, risers, fallers, most traded and high-alch profits.','day'],
+['#t-morn','9. My trades','When you check back: collect what filled. Each card says Raise, Sell at target, Sell at live, Hold or Review, with the exact price to list at. Holdings, buy-limit timers and your watchlist live here too.','morn'],
+['#q','10. All flips','Every item with a margin, searchable and sortable, right under your plan.','plan'],
 
-['#lock','Track what you buy','After placing an offer in game, tap I placed this offer on that card. It goes straight to the Morning checklist. Or tap this button to add the whole plan at once.','plan'],
-['#lk','Look up any item','Search every tradeable item (not just today\'s picks) for live prices, margins, 30-day chart, year history and stats.','mkt'],
-['#t-watch','Watchlist & timers','Tap ☆ Watch on any item to follow its price and margin here. Tap Start 4h limit timer when your first buy fills to see when you can buy that item again.','watch'],
+['#lock','Track what you buy','After placing an offer in game, tap I placed this offer on that card. It goes straight to My trades. Or tap this button to add the whole plan at once.','plan'],
+['#lk','Market','Search every tradeable item for live prices, margins, 30-day chart, year history and stats. Yesterday\'s market report is below it.','mkt'],
+['#tm-list','Timers & watchlist','Tap ☆ Watch on any item to follow it, or Start 4h timer when your first buy fills. Both show on My trades.','morn'],
 ['#alertBtn','Alerts','Turn this on and keep the page open. You get a sound and a notification when a held item reaches its target or drops below what you paid, or when a buy limit timer finishes.','plan'],
-['#t-brett','Brett\'s Corner','The site exists because Brett asked. His picks get a Brett\'s pick tag everywhere, and his flips and results show up here automatically.','brett'],
+['#t-brett','Brett\'s Corner','The site exists because Brett asked. His picks get a Brett\'s pick tag everywhere, and his results show up here.','brett'],
 ['#t-gear','Gear planner','Pick Train, Boss or PK, enter a budget, and get the best gear you can wear, with where to train or how fast you kill. Untick slots or swap items and it re-plans.','gear'],
-['#t-hist','Profit history','In the morning, tap Mark as sold on each card, or import your RuneLite GE history. Trades are logged here with profit after tax.','hist'],
+['#t-hist','Results','Completed flips for you and the group, recorded automatically by Dink, with profit after tax.','hist'],
+['#helpBtn','How it works','How prices, confidence and the self-check work, any time.','plan'],
 ['#mcheck','Before a real trade','Check each price in the GE window before you place the offer. If it is far from the buy price shown, skip the item. That\'s it. Good luck!','plan']];
-let ti=0;const showView=v=>$('t-'+v).click();
+let ti=0;const showView=v=>$('t-'+v).click();$('helpBtn').onclick=()=>{$('t-help').click();window.scrollTo({top:0,behavior:'smooth'})};
 function tour(i){document.querySelectorAll('.hl').forEach(e=>e.classList.remove('hl'));if(i<0||i>=TOUR.length){$('tv').hidden=true;S.set('toured',1);return}
  ti=i;const [sel,h,p,v]=TOUR[i];showView(v);const el=document.querySelector(sel);if(el){el.classList.add('hl');el.scrollIntoView({block:'center',behavior:'smooth'})}
  $('tv-h').textContent=h;$('tv-p').textContent=p;$('tv-n').textContent=(i+1)+' of '+TOUR.length;$('tv-b').disabled=i===0;$('tv-f').textContent=i===TOUR.length-1?'Done':'Next';$('tv').hidden=false}
