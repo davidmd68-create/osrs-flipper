@@ -111,7 +111,7 @@ def mmg():
         j = js(r.get("json"))
         if not isinstance(j, dict):
             continue
-        io = lambda k: [[clean(x.get("name")), num(x.get("qty"), 1), bool(x.get("isph"))] for x in j.get(k) or [] if x.get("name")]
+        io = lambda k: [[clean(x.get("name")), num(x.get("qty"), 1), bool(x.get("isph")), num(x.get("value"))] for x in j.get(k) or [] if x.get("name")]
         out.append({"pg": clean(r.get("page_name")).replace("Money making guide/", ""), "a": clean(re.sub(r"\[\[|\]\]|<[^>]+>", "", j.get("activity", ""))),
                     "cat": clean(j.get("category")), "mem": bool(j.get("members")), "time": num(j.get("time"), 60),
                     "rec": clean(j.get("recurrence")), "in": io("inputs"), "out": io("outputs"), "sk": skills_in(j.get("skill", "")),
@@ -129,7 +129,9 @@ def quests():
         if not isinstance(j, dict):
             continue
         req = j.get("requirements") or ""
-        pre = sorted({clean(x) for x in LINK.findall(req) if clean(x) in names and clean(x) != clean(r.get("page_name"))})
+        links = [clean(x) for x in LINK.findall(req)]
+        links += [x.replace("/", " - ") for x in links if "/" in x and x.split("/")[0] in names]   # subquests, e.g. Recipe for Disaster/Freeing King Awowogei
+        pre = sorted({x for x in links if (x in names or " - " in x) and x != clean(r.get("page_name"))})
         out[clean(r.get("page_name"))] = {"sk": skills_in(req), "pre": pre, "d": clean(j.get("difficulty")), "len": clean(j.get("length"))}
     print("quests", len(out))
     return out

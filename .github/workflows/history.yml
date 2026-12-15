@@ -33,11 +33,14 @@ jobs:
           restore-keys: buckets-
       - name: Build summary from OSRS Wiki price history
         run: python scripts/build_history.py
+      - name: Game news (update watch)
+        continue-on-error: true
+        run: python scripts/fetch_news.py
       - name: Commit summary
         run: |
           git config user.name "history-bot"
           git config user.email "history-bot@users.noreply.github.com"
-          git add data/summary.json data/calibration.json
+          git add data/summary.json data/calibration.json data/news.json
           git diff --cached --quiet && exit 0
           git commit -m "Update market history $(date -u +%F)"
           git pull --rebase
