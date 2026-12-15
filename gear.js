@@ -392,7 +392,7 @@ function refreshPrices() {
 }
 // Rank many targets (bosses) by damage with the best gear for a budget. Runs in small steps so the page stays responsive.
 async function rankTargets(names, budget, onStep) {
-  if (!ready) await new Promise(r => { const t = setInterval(() => { if (ready) { clearInterval(t); r(); } }, 200); });
+  if (!ready || !ST.lv) await new Promise(r => { const t = setInterval(() => { if (ready && ST.lv) { clearInterval(t); r(); } }, 200); });
   refreshPrices();
   const lv = { ...ST.lv }, out = [], ancients = ST.done.has('Desert Treasure I');
   for (let i = 0; i < names.length; i++) {
