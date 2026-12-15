@@ -212,14 +212,15 @@ function moves() {
   for (const id in F) {
     const f = F[id], d = D[id], m = A().byId(+id); if (!f || !d || !m || !d.avgLowPrice || !d.avgHighPrice) continue;
     const vol24 = (d.highPriceVolume || 0) + (d.lowPriceVolume || 0);
-    if (d.avgLowPrice < 1000) continue;
+    if (d.avgLowPrice < 5000) continue;
+    const minV = Math.max(5, vol24 / 288 * .5), real = (ch, v) => vol24 >= 500 && v >= minV && Math.abs(ch) <= .6;
     if (f.avgLowPrice && f.lowPriceVolume >= 3) {
       const ch = f.avgLowPrice / d.avgLowPrice - 1;
-      if (ch <= -.08) (vol24 >= 300 ? out.dump : out.thin).push({ id: +id, m, ch, p: f.avgLowPrice, ref: d.avgLowPrice, sell: d.avgHighPrice, v: f.lowPriceVolume, vol24 });
+      if (ch <= -.08) (real(ch, f.lowPriceVolume) ? out.dump : out.thin).push({ id: +id, m, ch, p: f.avgLowPrice, ref: d.avgLowPrice, sell: d.avgHighPrice, v: f.lowPriceVolume, vol24 });
     }
     if (f.avgHighPrice && f.highPriceVolume >= 3) {
       const ch = f.avgHighPrice / d.avgHighPrice - 1;
-      if (ch >= .1) (vol24 >= 300 ? out.spike : out.thin).push({ id: +id, m, ch, p: f.avgHighPrice, ref: d.avgHighPrice, v: f.highPriceVolume, vol24 });
+      if (ch >= .1) (real(ch, f.highPriceVolume) ? out.spike : out.thin).push({ id: +id, m, ch, p: f.avgHighPrice, ref: d.avgHighPrice, v: f.highPriceVolume, vol24 });
     }
   }
   out.dump.sort((a, b) => a.ch - b.ch); out.spike.sort((a, b) => b.ch - a.ch); out.thin.sort((a, b) => Math.abs(b.ch) - Math.abs(a.ch));
@@ -239,7 +240,7 @@ async function renderMarketExtras() {
   // news
   const news = await load('news');
   el.innerHTML = '<div class="sum" style="margin-top:14px"><div><span>Old school bond</span><b>' + fmt(bond) + '</b><span>14 days of membership</span></div><div><span>Membership with gold</span><b>' + fmt(bond / 14) + '</b><span>per day · ' + fmt(bond / 14 * 30) + ' per 30 days</span></div>' + (cover ? '<div><span>Paid by flipping?</span><b>' + cover.replace(/<\/?span>/g, '').split('=')[1] + '</b>' + cover + '</div>' : '') + '</div>' +
-    '<h2>Dumps right now<span class="qm" tabindex="0" role="button">?<span class="tipbox">Items selling at least 8% under their 24-hour average in the last 5 minutes, on items with real volume (300+ trades a day). "Margin to average" is the 24h average sell price, after tax, minus today\'s dump price. Check the GE window before buying: a dump can keep falling.</span></span></h2>' +
+    '<h2>Dumps right now<span class="qm" tabindex="0" role="button">?<span class="tipbox">Items worth 5,000 gp or more selling at least 8% under their 24-hour average in the last 5 minutes, with real volume (500+ trades a day and normal 5-minute activity). Moves bigger than 60% are treated as possible manipulation. "Margin to average" is the 24h average sell price, after tax, minus today\'s dump price. Check the GE window before buying: a dump can keep falling.</span></span></h2>' +
     '<label style="flex-direction:row;align-items:center;gap:8px;font-weight:400;font-size:14px"><input type="checkbox" id="dumpAlert" style="width:18px;height:18px;min-height:0"' + (S.get('dump_alerts', 0) ? ' checked' : '') + '> Alert me about new dumps (uses the Alerts button at the top)</label>' +
     tbl(['Item', 'Vs 24h', 'Selling at', '24h average', 'Margin to average', '5-min trades'], mv.dump.slice(0, 10).map(x => row(x, true))) +
     '<h2>Spikes right now</h2>' + tbl(['Item', 'Vs 24h', 'Buying at', '24h average', '5-min trades'], mv.spike.slice(0, 8).map(x => row(x, false))) +
