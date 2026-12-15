@@ -167,13 +167,14 @@ details summary{cursor:pointer;font-weight:600;font-size:14px;min-height:32px;di
 .card.tool:hover{border-color:var(--gold)}
 .card.rowc{flex-direction:row;align-items:center;gap:12px}
 @media (max-width:700px){
- .tabs{position:fixed;left:0;right:0;bottom:0;top:auto;z-index:60;display:grid;grid-template-columns:repeat(5,1fr);gap:0;margin:0;padding:4px 2px calc(4px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--line);box-shadow:0 -4px 16px #0006}
+ .tabs{position:fixed;left:0;right:0;bottom:0;top:auto;z-index:60;display:grid;grid-template-columns:repeat(4,1fr);gap:0;margin:0;padding:4px 2px calc(4px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--line);box-shadow:0 -4px 16px #0006}
  .tabs button{flex-direction:column;gap:2px;padding:4px 0;font-size:11px;min-height:52px;border-radius:10px;justify-content:center}
  .tabs button img{width:24px;height:24px}
  .tabs .tl{display:none}.tabs .ts{display:block}
  .subnav{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}.subnav button{flex:none}
  body{padding-bottom:76px}
  #tv{bottom:84px!important}
+ #fbBtn{bottom:84px!important}#fbBox{bottom:134px!important}
 }
 </style>
 <main class="w">
@@ -320,8 +321,8 @@ th:first-child,td:first-child{text-align:left}td a{color:inherit;font-weight:600
 </section>
 </main>
 
-<script src="gear.js?v=7" defer></script>
-<script src="companion.js?v=6" defer></script>
+<script src="gear.js?v=8" defer></script>
+<script src="companion.js?v=8" defer></script>
 <script>if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
 <footer class="w"><b>Overnight GE flipper</b> · built because Brett asked · prices and game data from the OSRS Wiki (CC BY-NC-SA 3.0) · not affiliated with Jagex</footer>
 <div id="toast" role="status" aria-live="polite" style="position:fixed;left:12px;bottom:12px;max-width:380px;z-index:60;display:flex;flex-direction:column;gap:8px"></div>
@@ -673,7 +674,7 @@ const RSN_MAP={Dave:'tha broker',Brett:'pkkc',pkke:'pkke',kc84:'kc84'};   // def
 window.APP={G:()=>G,gData,gFetch,gRender,plan:()=>plan,ALL:()=>ALL,D24:()=>D24,H1:()=>H1,map:()=>map||[],alertOut,toast,HS,px,hrs:()=>+$('hrs').value,lastPlan:()=>S.get('lastPlan',null),TM:()=>TM,fmt,esc,IMG,tax,byId:id=>BYID[id],LAT:()=>LAT,defaultRsn:()=>(window.RSN_LIVE&&window.RSN_LIVE[G.me])||RSN_MAP[G.me]||'',live:async()=>{if(!G.on||!G.me)return null;const j=await gFetch('/api/state/profile_'+G.me.toLowerCase().replace(/[^a-z0-9_-]/g,''));return j.value}};
 let gpStarted=false;$('t-gear').addEventListener('click',()=>{if(!window.GP)return;if(!gpStarted){gpStarted=true;GP.init()}else GP.run()});
 const TOUR=[
-['#mnav','Welcome to your companion','Five areas: Home (today for you), Money (flipping, trades, market, money makers), Planner (gear, skills, goals, slayer), Group (results, competition, loot) and Brett\'s Corner. This tour starts with flipping, then shows the rest.','home'],
+['#mnav','Welcome to your companion','Four areas: Home (today for you), Brett\'s Corner (the whole flipping desk: plan, trades, market, results), Planner (gear, skills, goals, slayer, money makers) and Group (competition, loot, feedback). This tour starts with flipping, then shows the rest.','home'],
 ['#bank','1. Set your budget','Type how much gold to invest, like 10m or 250m, or tap a quick button. Only put in what you can leave on the GE overnight.','plan'],
 ['#mem','2. Members or F2P','Members get 8 GE slots, F2P gets 3. The plan never uses more slots than you have, and F2P only shows F2P items.','plan'],
 ['#hrs','3. Trading style','Overnight, daytime or active. Pick how soon you will check back: short holds use live margins and smaller orders that can fill quickly; overnight uses each item\'s measured overnight track record.','plan'],

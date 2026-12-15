@@ -46,10 +46,9 @@ function combat() { const L = lvl; const base = .25 * (L('Defence') + L('Hitpoin
 // ---------- Navigation: Home | Money | Planner | Group | Brett's Corner ----------
 const GROUPS = [
   ['home', 'Home', 'Home', 'Amulet of glory', [['home', 'Home']]],
-  ['money', 'Money', 'Money', 'Gold bar', [['plan', 'Flip plan'], ['morn', 'My trades'], ['mkt', 'Market'], ['runs', 'Money makers'], ['edge', 'Your edge']]],
-  ['planner', 'Planner', 'Planner', 'Rune scimitar', [['gear', 'Gear'], ['skills', 'Skills'], ['goals', 'Goals'], ['slayer', 'Slayer']]],
-  ['group', 'Group', 'Group', 'Ring of wealth', [['hist', 'Results'], ['comp', 'Competition'], ['loot', 'Loot & drops']]],
-  ['brett', "Brett's Corner", 'Brett', 'Blue partyhat', [['brett', "Brett's Corner"]]]];
+  ['brett', "Brett's Corner", 'Brett', 'Blue partyhat', [['plan', 'Flip plan'], ['morn', 'My trades'], ['mkt', 'Market'], ['hist', 'Results'], ['edge', 'Your edge'], ['brett', "Brett's picks"]]],
+  ['planner', 'Planner', 'Planner', 'Rune scimitar', [['gear', 'Gear'], ['skills', 'Skills'], ['goals', 'Goals'], ['slayer', 'Slayer'], ['runs', 'Money makers']]],
+  ['group', 'Group', 'Group', 'Ring of wealth', [['comp', 'Competition'], ['loot', 'Loot & drops'], ['feedback', 'Feedback']]]];
 const NEW = { home: ['Home', 'Your companion', 'Everything for your account today: progress, money, gear and your group.', 'Amulet of glory'],
   runs: ['Money makers', 'Money makers', 'Daily and weekly runs with timers, and every money maker you can do, ranked at today\'s prices.', 'Gold ore'],
   edge: ['Your edge', 'Your edge', 'What actually works for you: your own flipping record, item by item.', 'Ring of wealth'],
@@ -57,6 +56,7 @@ const NEW = { home: ['Home', 'Your companion', 'Everything for your account toda
   goals: ['Goals', 'Goals', 'Pick a quest goal and see every quest and level still in the way.', 'Holy symbol'],
   slayer: ['Slayer', 'Slayer', 'Your task: where to go, what it\'s worth, and the gear to bring.', 'Slayer ring (8)'],
   comp: ['Competition', 'This week\'s competition', 'Friendly weekly leaderboards: flip profit, XP gained and loot. No wagering.', 'Ring of dueling(8)'],
+  feedback: ['Feedback', 'Feedback inbox', 'Problems and ideas from the group, plus errors the site caught by itself. Fixed ones get marked done.', 'Papyrus'],
   loot: ['Loot & drops', 'Loot & drops', 'Drops, kill counts, pets and deaths, recorded automatically by Dink.', 'Dragon chainbody'] };
 const viewGroup = v => (GROUPS.find(g => g[4].some(x => x[0] === v)) || GROUPS[0])[0];
 let CUR = 'home';
@@ -452,20 +452,91 @@ async function renderHome() {
       .sort((a, b) => b.ts - a.ts).slice(0, 10);
   }
   await fiveMin(); const mv = moves(), L = A().LAT();
-  const tools = [['plan', 'Gold bar', 'Flip plan', 'GE offers for your budget and style'], ['runs', 'Gold ore', 'Money makers', 'Runs and methods at live prices'], ['gear', 'Rune scimitar', 'Gear', 'Best gear for your budget: train, boss, PK'], ['skills', 'Prayer potion(4)', 'Skills', 'Cheapest and fastest training'], ['goals', 'Holy symbol', 'Goals', 'Every quest and level to your goal'], ['slayer', 'Slayer ring (8)', 'Slayer', 'Your task, its loot and your gear'], ['mkt', 'Bullseye lantern', 'Market', 'Lookups, dumps, news, membership'], ['loot', 'Dragon chainbody', 'Loot & drops', 'Drops, kill counts, pets'], ['comp', 'Ring of dueling(8)', 'Competition', 'This week with your group'], ['brett', 'Blue partyhat', "Brett's Corner", 'Picks from the man himself']];
-  el.innerHTML =
+  const tools = [['plan', 'Blue partyhat', "Brett's Corner", 'The full flipping desk: plan, trades, market, results'], ['runs', 'Gold ore', 'Money makers', 'Runs and methods at live prices'], ['gear', 'Rune scimitar', 'Gear', 'Best gear for your budget: train, boss, PK'], ['skills', 'Prayer potion(4)', 'Skills', 'Cheapest and fastest training'], ['goals', 'Holy symbol', 'Goals', 'Every quest and level to your goal'], ['slayer', 'Slayer ring (8)', 'Slayer', 'Your task, its loot and your gear'], ['mkt', 'Bullseye lantern', 'Market', 'Lookups, dumps, news, membership'], ['loot', 'Dragon chainbody', 'Loot & drops', 'Drops, kill counts, pets'], ['comp', 'Ring of dueling(8)', 'Competition', 'This week with your group'], ['brett', 'Blue partyhat', "Brett's picks", 'Picks from the man himself']];
+  el.innerHTML = (setupNeeded() ? setupHtml() : '') + whatsNewHtml() +
     '<div class="sum" style="margin-top:12px"><div><span>Character</span><b>' + esc(PF.rsn || 'Not set') + '</b><span>' + PF.src + (PF.when ? ' · ' + ago(PF.when) : '') + '</span></div><div><span>Combat · total level</span><b>' + combat() + ' · ' + total.toLocaleString() + '</b></div><div><span>Quests done</span><b>' + PF.done.size + '</b>' + (gs && !gs.done ? '<span>goal: ' + esc(gs.goal) + '</span>' : '') + '</div><div><span>Bond</span><b>' + fmt(L[13190] ? L[13190].high : 0) + '</b><span>' + fmt((L[13190] ? L[13190].high : 0) / 14) + ' per member day</span></div></div>' +
     '<h2>Today for you</h2><div class="plan">' + todo.map(([ic, t, v]) => '<div class="card rowc"><img src="' + IMG(iconOf(ic)) + '" alt="" style="width:36px;height:36px;object-fit:contain;flex:none"><div style="flex:1">' + t + '</div><button class="alt" data-go="' + v + '" style="min-height:36px;padding:2px 12px">Open</button></div>').join('') + '</div>' +
     (mv.dump.length ? '<h2>Market pulse</h2><p style="margin:6px 0">Dumping right now: ' + mv.dump.slice(0, 4).map(x => lk(x.m.name) + ' <span class="dn">' + pc(x.ch) + '</span>').join(' · ') + ' <a href="#" data-go="mkt">See all</a></p>' : '') +
     (feed.length ? '<h2>Your group</h2><ul class="feed" style="padding:0">' + feed.map(f => '<li style="list-style:none;padding:7px 0;border-bottom:1px solid var(--line);font-size:15px">' + f.t + ' <small style="color:var(--mut)">' + ago(f.ts) + '</small></li>').join('') + '</ul>' : '') +
-    '<h2>Tools</h2><div class="plan">' + tools.map(([v, ic, t, d]) => '<button class="card tool rowc" data-go="' + v + '" style="text-align:left;cursor:pointer;font:inherit;color:inherit"><img src="' + IMG(iconOf(ic)) + '" alt="" style="width:36px;height:36px;object-fit:contain;flex:none;pointer-events:none"><span style="pointer-events:none"><b style="display:block">' + esc(t) + '</b><small style="color:var(--mut)">' + esc(d) + '</small></span></button>').join('') + '</div>';
+    '<h2>Tools</h2><div class="plan">' + tools.concat(setupNeeded() ? [] : [['home', 'Ring of wealth', 'Setup guide', 'Dink checklist and your character name']]).map(([v, ic, t, d]) => '<button class="card tool rowc" data-go="' + v + '" style="text-align:left;cursor:pointer;font:inherit;color:inherit"><img src="' + IMG(iconOf(ic)) + '" alt="" style="width:36px;height:36px;object-fit:contain;flex:none;pointer-events:none"><span style="pointer-events:none"><b style="display:block">' + esc(t) + '</b><small style="color:var(--mut)">' + esc(d) + '</small></span></button>').join('') + '</div>';
+  wireSetup(); const w = $('wnX'); if (w) w.onclick = () => { S.set('seen_version', VERSION); w.closest('#wnew').remove(); };
 }
 
+// =====================================================================================
+// TESTING TOOLS: setup guide, feedback, automatic error reports, what's new
+// =====================================================================================
+const VERSION = '2026-12-15';
+const WHATS_NEW = ['Home dashboard: what to do today, market pulse and your group\'s activity',
+  'Planner: Skills (cost per XP), Goals (quest tree to Monkey Madness II and more), Slayer, Gear with boss GP/hour',
+  'Money makers with run timers, dumps and spikes, game news, and a fill check on every flip',
+  'Group: weekly competition and loot & drops from Dink', 'Install it like an app from your browser menu'];
+async function stateGet(n) { try { const j = await A().gFetch('/api/state/' + n); return j.value; } catch { return null; } }
+async function statePut(n, v) { return A().gFetch('/api/state/' + n, { method: 'PUT', body: JSON.stringify(v) }); }
+async function stateAppend(n, item, cap) { const cur = (await stateGet(n)) || []; cur.push(item); await statePut(n, cur.slice(-cap)); }
+async function loadRsnMap() { const G = A().G(); if (!G.on) return; const m = await stateGet('rsn_map'); if (m) window.RSN_LIVE = m; }
+function setupNeeded() { const G = A().G(); return !S.get('setup_done', 0) || !G.on || !G.me; }
+function setupHtml() {
+  const G = A().G(), connected = G.on && G.code, ps = (G.people || []).map(p => p.name), rsn = A().defaultRsn();
+  const step = (n, done, title, body) => '<div style="display:flex;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)"><b style="flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:' + (done ? 'var(--jade,#2fbf71)' : 'var(--gold)') + ';color:#1d1606">' + (done ? '✓' : n) + '</b><div style="flex:1"><b>' + title + '</b>' + body + '</div></div>';
+  return '<div class="card" id="setup" style="margin-top:14px;border-color:var(--gold)"><h3 style="margin:0">Get set up (about 3 minutes)</h3>' +
+    step(1, connected, 'Join the group', connected ? '<p style="margin:4px 0 0;font-size:14px">Connected.</p>' : '<div class="f" style="margin-top:6px"><label>Group code (Dave sends it)<input id="su-code" autocomplete="off"></label><label>&nbsp;<button id="su-join">Join</button></label></div><p id="su-msg" style="font-size:14px;margin:4px 0 0"></p>') +
+    step(2, connected && G.me, 'Who are you?', connected ? '<div class="f" style="margin-top:6px"><label>Your name<select id="su-me"><option value="">Choose…</option>' + ps.map(p => '<option' + (p === G.me ? ' selected' : '') + '>' + esc(p) + '</option>').join('') + '</select></label><label>Character name<input id="su-rsn" value="' + esc(rsn) + '" placeholder="In-game name"></label><label>&nbsp;<button id="su-save">Save</button></label></div><p style="font-size:13px;color:var(--mut);margin:4px 0 0">Not on the list? Ask Dave for your personal link first.</p>' : '<p style="margin:4px 0 0;font-size:14px;color:var(--mut)">After step 1.</p>') +
+    step(3, false, 'Connect RuneLite with Dink (records everything automatically)', '<ol style="margin:6px 0 0;padding-left:20px;font-size:14px;line-height:1.6"><li>In RuneLite, open the <b>Plugin Hub</b>, search <b>Dink</b>, install it.</li><li>Open Dink\'s settings. Paste the <b>personal link Dave sent you</b> into <b>Primary Webhook URLs</b>. Keep it private: anyone with it can post as you.</li><li>Turn on these notifiers: <b>Grand Exchange</b> (set minimum value to 0), <b>Login</b>, <b>Levels</b>, <b>Quests</b>, <b>Loot</b>, <b>Kill Count</b>, <b>Collection Log</b>, <b>Pet</b>, <b>Slayer</b>, <b>Death</b>, <b>Player Kills</b>.</li><li>Log out and back in once so your levels arrive.</li></ol><p style="font-size:13px;color:var(--mut);margin:4px 0 0">Dink only reads what the game shows you and sends it to us. It never plays for you, and it\'s on RuneLite\'s approved Plugin Hub.</p>') +
+    step(4, false, 'Optional: your quest list', '<p style="margin:4px 0 0;font-size:14px">Install the <b>WikiSync</b> plugin from the Plugin Hub and log in once, then tell Dave. That loads quests you finished before today. New quests come in automatically through Dink.</p>') +
+    '<div class="row" style="display:flex;gap:8px;margin-top:10px"><button id="su-done">I\'m set up, hide this</button></div></div>';
+}
+function wireSetup() {
+  const j = $('su-join'); if (j) j.onclick = async () => { $('g-code').value = $('su-code').value.trim(); $('su-msg').textContent = 'Connecting…'; $('g-save').click();
+    for (let i = 0; i < 30 && !(A().G().on && (A().G().people || []).length); i++) await new Promise(r => setTimeout(r, 300));
+    $('su-msg').textContent = A().G().on ? '' : 'That code didn\'t work. Check it with Dave.'; renderHome(); };
+  const sv = $('su-save'); if (sv) sv.onclick = async () => { const me = $('su-me').value, rsn = $('su-rsn').value.trim().toLowerCase(); if (!me) return A().toast('Choose your name first.');
+    const sel = $('g-me'); if (sel && ![...sel.options].some(o => o.value === me)) sel.insertAdjacentHTML('beforeend', '<option>' + esc(me) + '</option>'); if (sel) { sel.value = me; sel.dispatchEvent(new Event('change')); }
+    if (rsn) { const m = (await stateGet('rsn_map')) || {}; m[me] = rsn; await statePut('rsn_map', m); window.RSN_LIVE = m; }
+    PF.ready = false; A().toast('Saved. Welcome, ' + me + '!'); renderHome(); };
+  const d = $('su-done'); if (d) d.onclick = () => { S.set('setup_done', 1); renderHome(); };
+}
+// feedback
+function feedbackButton() {
+  const b = document.createElement('button'); b.id = 'fbBtn'; b.textContent = 'Feedback'; b.title = 'Report a problem or share an idea';
+  b.style.cssText = 'position:fixed;right:14px;bottom:14px;z-index:70;min-height:40px;padding:6px 14px;background:var(--gold);color:#1d1606;border-radius:999px;box-shadow:0 4px 16px #0007';
+  document.body.append(b);
+  const box = document.createElement('div'); box.id = 'fbBox'; box.hidden = true; box.className = 'card';
+  box.style.cssText = 'position:fixed;right:14px;bottom:64px;z-index:71;width:min(92vw,380px);background:var(--bg);box-shadow:0 8px 30px #000a';
+  box.innerHTML = '<h3 style="margin:0">Feedback</h3><div class="chips" id="fbType"><button data-fbt="Problem" style="outline:3px solid var(--acc)">Problem</button><button data-fbt="Idea">Idea</button></div><textarea id="fbText" rows="4" placeholder="What happened, or what would make this better?" style="width:100%;font:inherit;padding:8px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:inherit"></textarea><div class="row" style="display:flex;gap:8px"><button id="fbSend">Send</button><button class="alt" id="fbX">Cancel</button></div><p id="fbMsg" style="font-size:13px;margin:0"></p>';
+  document.body.append(box);
+  let type = 'Problem';
+  b.onclick = () => { box.hidden = !box.hidden; };
+  $('fbX').onclick = () => { box.hidden = true; };
+  box.addEventListener('click', e => { if (e.target.dataset.fbt) { type = e.target.dataset.fbt; box.querySelectorAll('[data-fbt]').forEach(x => x.style.outline = x === e.target ? '3px solid var(--acc)' : ''); } });
+  $('fbSend').onclick = async () => { const text = $('fbText').value.trim(); if (!text) return; const G = A().G();
+    if (!G.on) { $('fbMsg').textContent = 'Join the group first (Home → Get set up) so your note reaches Dave.'; return; }
+    try { await stateAppend('feedback', { ts: Date.now(), who: G.me || '?', type, text: text.slice(0, 2000), view: CUR, ua: navigator.userAgent.slice(0, 120) }, 300); $('fbText').value = ''; $('fbMsg').textContent = 'Sent. Thank you!'; setTimeout(() => { box.hidden = true; $('fbMsg').textContent = ''; }, 1500); }
+    catch (e) { $('fbMsg').textContent = 'Could not send: ' + e.message; } };
+}
+// automatic error reports (max 5 per visit, each message once)
+const ERR_SEEN = new Set();
+function reportError(msg, src) {
+  const G = A() && A().G(); if (!G || !G.on || ERR_SEEN.size >= 5) return; const k = String(msg).slice(0, 200); if (ERR_SEEN.has(k)) return; ERR_SEEN.add(k);
+  stateAppend('errors', { ts: Date.now(), who: G.me || '?', msg: k, src: String(src || '').slice(0, 200), view: CUR, v: VERSION }, 200).catch(() => { });
+}
+window.addEventListener('error', e => reportError(e.message, (e.filename || '').split('/').pop() + ':' + e.lineno));
+window.addEventListener('unhandledrejection', e => reportError('Promise: ' + (e.reason && e.reason.message || e.reason)));
+async function renderFeedback() {
+  const el = $('feedback-body'), G = A().G();
+  if (!G.on) { el.innerHTML = '<p class="warn">Join the group to see feedback.</p>'; return; }
+  const [fb, er] = await Promise.all([stateGet('feedback'), stateGet('errors')]), done = (await stateGet('feedback_done')) || [];
+  const row = (x, i) => '<tr' + (done.includes(x.ts) ? ' style="opacity:.5"' : '') + '><td>' + ago(x.ts) + '</td><td>' + esc(x.who) + '</td><td>' + esc(x.type) + '</td><td style="white-space:normal;text-align:left">' + esc(x.text) + '</td><td>' + esc(x.view || '') + '</td><td><button class="alt" data-fbdone="' + x.ts + '" style="min-height:30px;padding:2px 10px;font-size:13px">' + (done.includes(x.ts) ? 'Reopen' : 'Done') + '</button></td></tr>';
+  el.innerHTML = '<h2>Problems and ideas</h2>' + tbl(['When', 'Who', 'Type', 'Note', 'Screen', ''], (fb || []).slice().reverse().map(row)) +
+    '<h2>Errors the site caught</h2>' + tbl(['When', 'Who', 'Error', 'Where', 'Screen'], (er || []).slice().reverse().slice(0, 50).map(x => '<tr><td>' + ago(x.ts) + '</td><td>' + esc(x.who) + '</td><td style="white-space:normal;text-align:left">' + esc(x.msg) + '</td><td>' + esc(x.src) + '</td><td>' + esc(x.view || '') + '</td></tr>'));
+}
+document.addEventListener('click', async e => { const t = e.target.closest('[data-fbdone]'); if (!t) return; const d = (await stateGet('feedback_done')) || [], ts = +t.dataset.fbdone; const i = d.indexOf(ts); i >= 0 ? d.splice(i, 1) : d.push(ts); await statePut('feedback_done', d); renderFeedback(); });
+function whatsNewHtml() { if (S.get('seen_version', '') === VERSION) return ''; return '<div class="card" id="wnew" style="margin-top:14px"><h3 style="margin:0">What\'s new</h3><ul style="margin:6px 0 0;padding-left:20px;font-size:15px;line-height:1.6">' + WHATS_NEW.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul><div class="row" style="display:flex;gap:8px"><button class="alt" id="wnX">Got it</button></div></div>'; }
+
 // ---------- Renderers, events, startup ----------
-const RENDER = { home: renderHome, edge: renderEdge, runs: renderRuns, skills: renderSkills, goals: renderGoals, slayer: renderSlayer, comp: renderComp, loot: renderLoot, mkt: renderMarketExtras, plan: () => setTimeout(annotateFills, 300), morn: () => setTimeout(annotateFills, 300) };
+const RENDER = { feedback: renderFeedback, home: renderHome, edge: renderEdge, runs: renderRuns, skills: renderSkills, goals: renderGoals, slayer: renderSlayer, comp: renderComp, loot: renderLoot, mkt: renderMarketExtras, plan: () => setTimeout(annotateFills, 300), morn: () => setTimeout(annotateFills, 300) };
 document.addEventListener('click', async e => {
   const t = e.target.closest('[data-go],[data-edgewho],[data-lootwho],[data-rundone],[data-skgo],[data-slgear]'); if (!t) return;
-  if (t.dataset.go) { e.preventDefault(); e.stopImmediatePropagation(); go(t.dataset.go); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+  if (t.dataset.go) { e.preventDefault(); e.stopImmediatePropagation(); if (t.closest('.tool') && t.textContent.includes('Setup guide')) S.set('setup_done', 0); go(t.dataset.go); window.scrollTo({ top: 0, behavior: 'smooth' }); }
   if (t.dataset.edgewho) { S.set('edge_who', t.dataset.edgewho); renderEdge(); }
   if (t.dataset.lootwho) { S.set('loot_who', t.dataset.lootwho); renderLoot(); }
   if (t.dataset.rundone) { const RT = S.get('runs', {}); RT[t.dataset.rundone] = Date.now(); S.set('runs', RT); renderRuns(); }
@@ -478,7 +549,7 @@ function observe() {
 }
 async function init() {
   for (let i = 0; i < 100 && !(A() && A().map().length); i++) await new Promise(r => setTimeout(r, 200));   // wait for item data
-  buildNav(); observe();
+  buildNav(); observe(); feedbackButton(); await loadRsnMap();
   const want = location.hash.replace('#', ''); go(want && $('t-' + want) ? want : 'home');
   load('news').then(n => { if (n) newsHtml(n); });   // fills the "In the news" tags
   setInterval(() => { if (RENDER[CUR] && ['home', 'mkt'].includes(CUR)) RENDER[CUR](); }, 120e3);
