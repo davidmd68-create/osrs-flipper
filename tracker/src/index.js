@@ -1,6 +1,6 @@
 // Overnight GE Flipper - shared trade tracker (Cloudflare Worker + D1)
 //
-// POST /dink/<personKey>      Dink "Grand Exchange" webhook target (one secret link per person)
+// POST /dink/<personKey>      Dink webhook target (one secret link per person): GE trades, plus LOGIN/LEVEL/QUEST for live profiles
 // GET  /api/trades?since=ms   Everyone's GE trades            (header X-Group: <group code>)
 // GET  /api/people            Group members and last activity (header X-Group)
 // GET  /api/state/<name>      Shared app data, e.g. watchlist (header X-Group)
@@ -63,6 +63,28 @@ export default {
       if (!person) return json({ error: "unknown link" }, 404);
       let body;
       try { body = await readDink(req); } catch { return json({ error: "bad payload" }, 400); }
+      // Live profile: levels on login and level-ups, quest names on completion
+      if (body && body.extra && ["LOGIN", "LEVEL", "QUEST"].includes(body.type)) {
+        const key = "profile_" + person.toLowerCase().replace(/[^a-z0-9_-]/g, "");
+        const row = await env.DB.prepare(`SELECT value FROM state WHERE name = ?1`).bind(key).first();
+        const p = row ? JSON.parse(row.value) : { quests: [], levels: {} };
+        const x = body.extra;
+        p.player = String(body.playerName || p.player || "").slice(0, 32);
+        if (body.type === "LOGIN" && x.skills) {
+          p.levels = x.skills.levels || p.levels; p.experience = x.skills.experience || p.experience;
+          p.questCount = x.questCount || p.questCount; p.questPoints = x.questPoints || p.questPoints; p.login = Date.now();
+        }
+        if (body.type === "LEVEL" && x.allSkills) p.levels = { ...p.levels, ...x.allSkills };
+        if (body.type === "LEVEL" && x.levelledSkills) p.levels = { ...p.levels, ...x.levelledSkills };
+        if (body.type === "QUEST" && x.questName) {
+          p.quests = [...new Set([...(p.quests || []), String(x.questName).slice(0, 80)])];
+          if (x.completedQuests) p.questCount = { completed: x.completedQuests, total: x.totalQuests };
+        }
+        p.updated = Date.now();
+        await env.DB.prepare(`INSERT INTO state (name, value, ts) VALUES (?1, ?2, ?3)
+             ON CONFLICT(name) DO UPDATE SET value = excluded.value, ts = excluded.ts`).bind(key, JSON.stringify(p), Date.now()).run();
+        return json({ ok: true, profile: true });
+      }
       if (!body || body.type !== "GRAND_EXCHANGE" || !body.extra || !body.extra.item) {
         return json({ ok: true, ignored: true }); // other Dink notifications are accepted and dropped
       }

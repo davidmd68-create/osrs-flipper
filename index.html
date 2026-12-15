@@ -167,6 +167,7 @@ details summary{cursor:pointer;font-weight:600;font-size:14px;min-height:32px;di
 <button role="tab" id="t-plan" aria-selected="true">Tonight's plan</button>
 <button role="tab" id="t-brett" aria-selected="false">Brett's Corner</button>
 <button role="tab" id="t-morn" aria-selected="false">Morning checklist</button>
+<button role="tab" id="t-gear" aria-selected="false">Gear planner</button>
 <button role="tab" id="t-day" aria-selected="false">Market today</button>
 <button role="tab" id="t-mkt" aria-selected="false">Item lookup</button>
 <button role="tab" id="t-watch" aria-selected="false">Watchlist &amp; timers</button>
@@ -206,6 +207,31 @@ details summary{cursor:pointer;font-weight:600;font-size:14px;min-height:32px;di
 <div class="sum" id="bc-sum" style="margin-top:12px"></div>
 <h2>Brett is holding</h2><div class="plan" id="bc-holds"></div>
 </div>
+</section>
+
+<section id="v-gear" hidden>
+<style>
+.gp-modes{display:flex;gap:6px;flex-wrap:wrap;margin-top:14px}.gp-modes button{background:var(--card2);color:var(--ink);border:1px solid var(--line)}.gp-modes button[aria-pressed=true]{background:var(--gold);color:#1d1606;border-color:var(--gold)}
+.gp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:8px;margin-top:12px}
+.gp-slot{display:grid;grid-template-columns:64px 36px 1fr auto;gap:10px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.gp-slot.off{opacity:.55}.gp-slot img{width:32px;height:32px;object-fit:contain;image-rendering:pixelated}.gp-sn{font-size:12px;color:var(--mut);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+.gp-it a{font-weight:600;color:inherit}.gp-it small{display:block;color:var(--mut);font-size:12px}.gp-none{grid-column:2/-1;color:var(--mut);font-size:14px}
+.gp-btns{display:flex;gap:4px}.gp-btns button{min-height:32px;padding:2px 8px;font-size:12px}
+</style>
+<div class="gp-modes"><button data-gpmode="train" aria-pressed="true">Train a skill</button><button data-gpmode="boss" aria-pressed="false">Boss</button><button data-gpmode="pk" aria-pressed="false">PK</button></div>
+<div class="f" style="max-width:1000px">
+<label>Budget (gp)<input id="gp-budget" inputmode="numeric" value="50m"></label>
+<label id="gp-skillw">Skill to train<select id="gp-skill"><option>Attack</option><option selected>Strength</option><option>Defence</option><option>Ranged</option><option>Magic</option></select></label>
+<label id="gp-bossw" hidden>Boss<select id="gp-boss"></select></label>
+<label id="gp-buildw" hidden>Build<select id="gp-build"><option value="pure">Pure (1 Defence)</option><option value="zerk" selected>Zerker (45 Defence)</option><option value="med">Med level (70 Defence)</option><option value="main">Main (my own Defence)</option></select></label>
+<label id="gp-stylew" hidden>Combat style<select id="gp-style"><option value="auto">Best for me</option><option value="melee">Melee</option><option value="ranged">Ranged</option><option value="magic">Magic</option></select></label>
+<label>Character name<input id="gp-rsn" placeholder="RuneScape name" autocomplete="off"></label>
+</div>
+<details style="margin-top:10px"><summary style="font-weight:600">Gear slots to fill<span class="qm" tabindex="0" role="button" aria-label="About slots">?<span class="tipbox">Untick a slot to leave it empty; the budget is spread over the remaining slots. Tap Swap on any item to see the next best choice, or Own it if you already have it (it then counts as free).</span></span></summary><div id="gp-slots" style="display:flex;flex-wrap:wrap;gap:12px;margin-top:8px;font-size:14px"></div></details>
+<div id="gp-bans" style="margin-top:8px;font-size:14px"></div>
+<details style="margin-top:10px"><summary style="font-weight:600">My levels and quests<span class="qm" tabindex="0" role="button" aria-label="About your levels">?<span class="tipbox">Pulled from WikiSync, then kept live by Dink: your levels update every login and level-up, and each quest you finish is added automatically. Edit anything here and it is remembered on this device.</span></span> <small id="gp-src" style="color:var(--mut);font-weight:400"></small></summary><div id="gp-prof"></div></details>
+<div class="row" style="display:flex;gap:8px;margin-top:10px"><button class="alt" id="gp-reset">Reset swaps and slots</button></div>
+<div id="gp-out"></div>
 </section>
 
 <section id="v-morn" hidden>
@@ -278,6 +304,7 @@ th:first-child,td:first-child{text-align:left}td a{color:inherit;font-weight:600
 </section>
 </main>
 
+<script src="gear.js" defer></script>
 <footer class="w"><b>Overnight GE flipper</b> · built because Brett asked · prices from the OSRS Wiki · not affiliated with Jagex</footer>
 <div id="toast" role="status" aria-live="polite" style="position:fixed;left:12px;bottom:12px;max-width:380px;z-index:60;display:flex;flex-direction:column;gap:8px"></div>
 <div id="tv" hidden role="dialog" aria-label="Tour"><h3 id="tv-h"></h3><p id="tv-p"></p><div class="row"><span id="tv-n" style="font-size:13px;color:var(--mut)"></span><span style="display:flex;gap:6px"><button class="alt" id="tv-b">Back</button><button id="tv-x" class="alt">Close</button><button id="tv-f">Next</button></span></div></div>
@@ -442,7 +469,7 @@ document.addEventListener('click',async e=>{const t=e.target;
   if(t.dataset.k){dir=t.dataset.k===sk?-dir:-1;sk=t.dataset.k;mkt()}});
 $('refresh').onclick=load;$('lock').onclick=()=>{lockPlan();build();$('lock').textContent='Added! See Morning checklist';setTimeout(()=>$('lock').textContent='Add all to Morning checklist',2500)};$('clearx').onclick=()=>{hidden.clear();S.set('hidden',[]);build()};
 ['bank','mem','hrs','risk','slots','strat'].forEach(id=>$(id).addEventListener('input',()=>{save();build()}));$('q').addEventListener('input',mkt);$('bq').addEventListener('input',build);
-const views=['plan','brett','morn','day','mkt','watch','hist','help'];views.forEach(v=>$('t-'+v).onclick=()=>{views.forEach(x=>{$('v-'+x).hidden=x!==v;$('t-'+x).setAttribute('aria-selected',x===v)})});
+const views=['plan','brett','morn','gear','day','mkt','watch','hist','help'];views.forEach(v=>$('t-'+v).onclick=()=>{views.forEach(x=>{$('v-'+x).hidden=x!==v;$('t-'+x).setAttribute('aria-selected',x===v)})});
 let lastOk=Date.now();
 const HS={get:()=>S.get('hist',[]),set:h=>S.set('hist',h)};
 function hist(){const h=HS.get(),tot=h.reduce((a,x)=>a+x.p,0),w=h.filter(x=>x.p>0).length,b=h.reduce((m,x)=>x.p>(m?m.p:-Infinity)?x:m,null);
@@ -615,6 +642,7 @@ const THEME={plan:['Coins','Tonight\'s offers','Set them before you log out. The
  brett:['Brett\'s Corner','Brett\'s Corner','Because Brett asked. His picks, his flips, his results.','Blue partyhat'],
  morn:['Morning checklist','Morning at the GE','Collect, check the advice, and sell.','Cup of tea'],
  day:['Market today','Varrock market report','Yesterday on the Grand Exchange: risers, fallers and where the gold moved.','Ring of wealth'],
+ gear:['Gear planner','Gear planner','Your budget, your levels, your quests: the best gear and where to use it.','Rune scimitar'],
  mkt:['Item lookup','Item lookup','Any tradeable item: live prices, margins, history and stats.','Bullseye lantern'],
  watch:['Watchlist & timers','Watchlist & timers','Items you\'re eyeing and buy limits counting down.','Eye of newt'],
  hist:['Profit history','The ledger','Every completed flip and what it earned.','Papyrus'],
@@ -623,6 +651,9 @@ function themeIcons(){if(!map)return;const by=n=>{const m=map.find(x=>x.name===n
  for(const [v,[_,title,sub,item]] of Object.entries(THEME)){const tab=$('t-'+v);if(tab&&!tab.querySelector('img')){const src=by(item)||by('Gold bar');if(src){const i=document.createElement('img');i.src=src;i.alt='';tab.prepend(i)}}
   const sec=$('v-'+v);if(sec&&!sec.querySelector('.sec-hero')){const d=document.createElement('div');d.className='sec-hero';const src=by(item)||by('Gold bar');d.innerHTML=(src?'<img src="'+src+'" alt="">':'')+'<div><b>'+esc(title)+'</b><span>'+esc(sub)+'</span></div>';sec.prepend(d)}}}
 $('setbox').addEventListener('toggle',()=>{S.set('setopen',$('setbox').open?1:0);setSum()});if(S.get('toured',0)&&!S.get('setopen',1))$('setbox').open=false;setSum();
+const RSN_MAP={Dave:'xqodxzammx'};
+window.APP={fmt,esc,IMG,tax,byId:id=>BYID[id],LAT:()=>LAT,defaultRsn:()=>RSN_MAP[G.me]||'',live:async()=>{if(!G.on||!G.me)return null;const j=await gFetch('/api/state/profile_'+G.me.toLowerCase().replace(/[^a-z0-9_-]/g,''));return j.value}};
+let gpStarted=false;$('t-gear').addEventListener('click',()=>{if(!window.GP)return;if(!gpStarted){gpStarted=true;GP.init()}else GP.run()});
 const TOUR=[
 ['#bank','1. Set your budget','Type how much gold to invest, like 10m or 250m, or tap a quick button. Only put in what you can leave on the GE overnight.','plan'],
 ['#mem','2. Members or F2P','Members get 8 GE slots, F2P gets 3. The plan never uses more slots than you have, and F2P only shows F2P items.','plan'],
@@ -641,6 +672,7 @@ const TOUR=[
 ['#t-watch','Watchlist & timers','Tap ☆ Watch on any item to follow its price and margin here. Tap Start 4h limit timer when your first buy fills to see when you can buy that item again.','watch'],
 ['#alertBtn','Alerts','Turn this on and keep the page open. You get a sound and a notification when a held item reaches its target or drops below what you paid, or when a buy limit timer finishes.','plan'],
 ['#t-brett','Brett\'s Corner','The site exists because Brett asked. His picks get a Brett\'s pick tag everywhere, and his flips and results show up here automatically.','brett'],
+['#t-gear','Gear planner','Pick Train, Boss or PK, enter a budget, and get the best gear you can wear, with where to train or how fast you kill. Untick slots or swap items and it re-plans.','gear'],
 ['#t-hist','Profit history','In the morning, tap Mark as sold on each card, or import your RuneLite GE history. Trades are logged here with profit after tax.','hist'],
 ['#mcheck','Before a real trade','Check each price in the GE window before you place the offer. If it is far from the buy price shown, skip the item. That\'s it. Good luck!','plan']];
 let ti=0;const showView=v=>$('t-'+v).click();
