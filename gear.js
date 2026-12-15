@@ -313,7 +313,7 @@ async function loadProfile() {
   let p = null, live = null;
   if (rsn) { try { const r = await fetch('data/players/' + encodeURIComponent(rsn.replace(/ /g, '_')) + '.json', { cache: 'no-cache' }); if (r.ok) p = await r.json(); } catch { } }
   try { live = await A().live(); } catch { }
-  if (live && live.player && rsn && live.player.toLowerCase() !== rsn) live = null;   // live data belongs to a different character
+  if (live && rsn && rsn !== (A().defaultRsn() || '').toLowerCase()) live = null;   // live data is the signed-in person's; ignore it when viewing someone else
   const saved = S.get('lv_' + rsn, null);
   const liveLv = live && live.levels && Object.keys(live.levels).length ? live.levels : null;
   ST.lv = Object.assign({ Attack: 60, Strength: 60, Defence: 60, Ranged: 60, Magic: 60, Hitpoints: 60, Prayer: 43 }, p ? p.levels : {}, liveLv || {}, saved || {});

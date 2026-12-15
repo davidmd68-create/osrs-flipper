@@ -28,9 +28,8 @@ async function profile(force) {
   if (PF.ready && !force) return PF;
   const rsn = (A().defaultRsn() || S.get('rsn', '') || '').toLowerCase(); PF.rsn = rsn;
   let snap = null, live = null;
-  if (rsn) snap = await fetch('data/players/' + encodeURIComponent(rsn) + '.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null);
+  if (rsn) snap = await fetch('data/players/' + encodeURIComponent(rsn.replace(/ /g, '_')) + '.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null);
   try { live = await A().live(); } catch { }
-  if (live && live.player && rsn && live.player.toLowerCase() !== rsn) live = null;
   let edits = {}; try { edits = JSON.parse(localStorage.getItem('gp_lv_' + rsn) || '{}') || {}; } catch { }
   PF.lv = Object.assign({}, snap ? snap.levels : {}, live && live.levels || {}, edits);
   PF.xp = live && live.experience || {};
