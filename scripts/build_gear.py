@@ -12,6 +12,7 @@ import json, os, sys, urllib.request
 DPS = "https://raw.githubusercontent.com/weirdgloop/osrs-dps-calc/main/cdn/json/"
 REB = "https://raw.githubusercontent.com/0xNeffarion/osrsreboxed-db/master/docs/items-json-slot/items-{}.json"
 SLOTS = ["weapon", "2h", "head", "body", "legs", "feet", "hands", "cape", "neck", "ring", "ammo", "shield"]
+WIELD_SKILLS = {"attack", "strength", "defence", "ranged", "magic", "prayer", "hitpoints", "agility", "slayer"}
 UA = {"User-Agent": "osrs-flipper gear planner (github.com/davidmd68-create/osrs-flipper)"}
 
 QUEST_LOCKS = {
@@ -50,7 +51,11 @@ def main():
         if not x.get("id") or x["id"] < 0:
             continue
         o, d, b = x["offensive"], x["defensive"], x["bonuses"]
-        r = (cache.get(x["id"], {}) if cache is not None else reqs.get(x["id"]))
+        # Newer items: wield requirements are item params in the game cache (keep combat/wield skills only;
+        # the same params also hold "skill to make" levels such as Crafting for battlestaves).
+        # Older items: their requirements live in client scripts, so fall back to osrsreboxed-db.
+        cr = {k: v for k, v in (cache or {}).get(x["id"], {}).items() if k in WIELD_SKILLS}
+        r = cr if cr else reqs.get(x["id"], {} if cache is not None else None)
         rec = {"id": x["id"], "n": x["name"], "v": x.get("version") or "", "s": x["slot"], "c": x.get("category") or "",
                "sp": x.get("speed") or 0, "th": bool(x.get("isTwoHanded")),
                "o": [o["stab"], o["slash"], o["crush"], o["magic"], o["ranged"]],
