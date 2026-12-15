@@ -287,17 +287,18 @@ function trainHtml(set, lv, st) {
 function bossHtml(tgt, results, kill) {
   const w = tgt.w ? 'Weak to ' + tgt.w.element + ' (' + tgt.w.severity + '%)' : '';
   const att = (tgt.a || []).length ? 'Counts as: ' + tgt.a.join(', ') : '';
-  const kph = kill ? Math.floor(3600 / (kill + 60)) : 0;
-  return '<h2>' + esc(tgt.n) + (tgt.v ? ' <small style="font:400 14px Inter">(' + esc(tgt.v) + ')</small>' : '') + '</h2><div class="kv sm" style="max-width:640px"><span>Combat level · Hitpoints</span><span>' + tgt.l + ' · ' + tgt.hp + '</span><span>Attacks with</span><span>' + esc((tgt.st || []).join(', ') || '–') + '</span><span>Max hit</span><span>' + esc(tgt.mh || '–') + '</span><span>Best style for this budget</span><span>' + results.map(x => ({ melee: 'Melee', ranged: 'Ranged', magic: 'Magic' })[x.st] + ' ' + x.r.dps.toFixed(2) + ' dps').join(' · ') + '</span>' + (kph ? '<span>Rough kills/hour</span><span>~' + kph + ' (allowing a minute between kills)</span>' : '') + '</div>' +
+  const kph = kill ? Math.floor(3600 / (kill + gapFor(ST.boss))) : 0;
+  return '<h2>' + esc(tgt.n) + (tgt.v ? ' <small style="font:400 14px Inter">(' + esc(tgt.v) + ')</small>' : '') + '</h2><div class="kv sm" style="max-width:640px"><span>Combat level · Hitpoints</span><span>' + tgt.l + ' · ' + tgt.hp + '</span><span>Attacks with</span><span>' + esc((tgt.st || []).join(', ') || '–') + '</span><span>Max hit</span><span>' + esc(tgt.mh || '–') + '</span><span>Best style for this budget</span><span>' + results.map(x => ({ melee: 'Melee', ranged: 'Ranged', magic: 'Magic' })[x.st] + ' ' + x.r.dps.toFixed(2) + ' dps').join(' · ') + '</span>' + (kph ? '<span>Rough kills/hour</span><span>~' + kph + ' (allowing ' + (gapFor(ST.boss) >= 60 ? 'a minute' : gapFor(ST.boss) + ' seconds') + ' between kills)</span>' : '') + '</div>' +
     (w || att ? '<p class="ex" style="font-style:normal">' + esc([w, att].filter(Boolean).join(' · ')) + '</p>' : '') +
     '<div id="gp-gphr"></div>' +
     '<p class="ex" style="font-style:normal;font-size:13px">Gear is chosen for damage. For bosses that hit hard, add defence, food and the right protection prayer.</p>';
 }
+const gapFor = n => BOSSES.includes(n) ? 60 : 5;   // bosses: respawn/banking pause; normal monsters: next one is close by
 async function fillGpHr(tgt, kill) {
   const el = $('gp-gphr'); if (!el) return;
   const v = await CP.lootPerKill(ST.boss); if (v == null) { el.innerHTML = '<p class="ex" style="font-style:normal">No drop table on record for this monster yet.</p>'; return; }
-  const kph = 3600 / (kill + 60);
-  el.innerHTML = '<div class="sum" style="margin-top:10px"><div><span>Loot per kill</span><b>' + fmt(v) + '</b><span>drop table at live prices</span></div><div><span>Your GP per hour</span><b class="p">' + fmt(v * kph) + '</b><span>~' + Math.floor(kph) + ' kills/hour with this gear</span></div></div><p class="ex" style="font-style:normal;font-size:13px">Average drop value (instant-sell price after tax) × your kills per hour, allowing a minute between kills. Supplies (food, potions, charges) are not subtracted yet.</p>';
+  const kph = 3600 / (kill + gapFor(ST.boss));
+  el.innerHTML = '<div class="sum" style="margin-top:10px"><div><span>Loot per kill</span><b>' + fmt(v) + '</b><span>drop table at live prices</span></div><div><span>Your GP per hour</span><b class="p">' + fmt(v * kph) + '</b><span>~' + Math.floor(kph) + ' kills/hour with this gear</span></div></div><p class="ex" style="font-style:normal;font-size:13px">Average drop value (instant-sell price after tax) × your kills per hour, allowing ' + (gapFor(ST.boss) >= 60 ? 'a minute' : gapFor(ST.boss) + ' seconds') + ' between kills. Supplies (food, potions, charges) are not subtracted yet.</p>';
 }
 function pkHtml(set) {
   const items = SLOTS.map(s => set[s]).filter(Boolean).map(it => ({ n: it.n, v: (PRICE[it.id] || 0) * (it.s === 'ammo' ? 100 : 1) })).sort((a, c) => c.v - a.v);
