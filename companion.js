@@ -314,7 +314,10 @@ async function renderSkills() {
   const sk = S.get('sk_skill', 'Prayer'), cur = lvl(sk), tgt = Math.min(99, Math.max(cur + 1, S.get('sk_tgt_' + sk, Math.min(99, cur + 5))));
   const need = Math.max(0, XP[tgt] - xpOf(sk)), sort = S.get('sk_sort', 'cheap');
   let skipped = 0;
-  const rows = rc.filter(r => r.s === sk && r.l <= Math.max(cur + 5, 1)).map(r => {
+  // Prayer methods whose extra costs (spell runes, wine, Magic levels) aren't in the recipe data are hidden rather than mis-priced
+  const incomplete = r => r.s === 'Prayer' && (/offering|dark altar|libation/i.test(r.f || '') || /^ensouled/i.test(r.n));
+  let hiddenPrayer = 0;
+  const rows = rc.filter(r => r.s === sk && r.l <= Math.max(cur + 5, 1)).filter(r => incomplete(r) ? (hiddenPrayer++, false) : true).map(r => {
     let cost = 0, ok = true; for (const [n, q] of r.m) { const p = buyPx(n); if (p == null) { ok = false; break; } cost += p * q; }
     if (!ok) { skipped++; return null; }
     if (!r.m.length && r.s === 'Prayer') { const p = buyPx(r.n); if (p == null) { skipped++; return null; } cost = p; }   // bones/ashes: the item itself is used up
@@ -329,7 +332,7 @@ async function renderSkills() {
     '<div class="sum" style="margin-top:12px"><div><span>' + esc(sk) + ' level</span><b>' + cur + '</b><span>' + PF.src + '</span></div><div><span>XP to level ' + tgt + '</span><b>' + fmt(need) + '</b></div><div><span>Cheapest method</span><b>' + (uniq.find(x => !x.locked) ? esc(uniq.filter(x => !x.locked).sort((a, b) => a.gpxp - b.gpxp)[0].r.n) : '—') + '</b>' + (uniq.find(x => !x.locked) ? '<span>' + gpx(uniq.filter(x => !x.locked).sort((a, b) => a.gpxp - b.gpxp)[0].gpxp) + ' per XP</span>' : '') + '</div></div>' +
     tbl(['Method', 'Level', 'XP each', 'GP per XP<span class="qm" tabindex="0" role="button">?<span class="tipbox">Cost per XP at live prices: materials at the instant-buy price, minus what the product sells for after tax. Negative means you make money while training.</span></span>', 'XP/hour', 'Cost to goal', 'Time to goal'],
       uniq.slice(0, 40).map(x => '<tr' + (x.locked ? ' style="opacity:.5"' : '') + '><td>' + lk(x.r.n) + (x.r.f ? ' <small style="color:var(--mut)">at ' + esc(x.r.f) + '</small>' : '') + (x.r.m.length ? '<br><small style="color:var(--mut)">' + esc(x.r.m.map(m => (m[1] !== 1 ? m[1] + '× ' : '') + m[0]).join(' + ')) + '</small>' : '') + (x.sellable ? '' : ' <small style="color:var(--mut)">(product not sellable)</small>') + '</td><td>' + x.r.l + (x.locked ? ' 🔒' : '') + '</td><td>' + x.r.xp + '</td><td class="' + (x.gpxp <= 0 ? 'up' : '') + '">' + gpx(x.gpxp) + '</td><td>' + (x.xph ? fmt(x.xph) : '—') + '</td><td class="' + (x.gpxp <= 0 ? 'up' : 'dn') + '">' + (need ? sgn(-x.gpxp * need) : '—') + '</td><td>' + (x.xph && need ? hrsTxt(need / x.xph) : '—') + '</td></tr>')) +
-    '<p class="ex" style="font-style:normal;font-size:13px">XP/hour assumes no banking or walking, so real rates are lower for bank-heavy methods. ' + (skipped ? skipped + ' methods with ingredients that aren\'t on the GE are hidden. ' : '') + 'Combat skills: use Gear → Train. Data: OSRS Wiki recipes (CC BY-NC-SA 3.0) and live GE prices.</p>';
+    '<p class="ex" style="font-style:normal;font-size:13px">XP/hour assumes no banking or walking, so real rates are lower for bank-heavy methods. ' + (skipped ? skipped + ' methods with ingredients that aren\'t on the GE are hidden. ' : '') + (hiddenPrayer ? 'Offering spells, the Dark Altar, the libation bowl and ensouled heads are hidden until their rune and ingredient costs are in the data. ' : '') + 'Combat skills: use Gear → Train. Data: OSRS Wiki recipes (CC BY-NC-SA 3.0) and live GE prices.</p>';
   $('skSel').onchange = e => { S.set('sk_skill', e.target.value); renderSkills(); };
   $('skTgt').onchange = e => { S.set('sk_tgt_' + sk, Math.max(1, Math.min(99, parseInt(e.target.value) || cur + 1))); renderSkills(); };
   $('skSort').onchange = e => { S.set('sk_sort', e.target.value); renderSkills(); };
