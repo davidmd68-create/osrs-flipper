@@ -329,7 +329,7 @@ function renderProfile() {
 function controls() {
   const m = ST.mode;
   const show = (id, on) => { $(id).style.display = on ? '' : 'none'; }; show('gp-skillw', m === 'train'); show('gp-bossw', m === 'boss'); show('gp-buildw', m === 'pk'); show('gp-stylew', m !== 'train');
-  $('gp-unv').checked = ST.unv;
+  $('gp-unv').checked = ST.unv; $('gp-unv').parentElement.style.display = GEAR.some(g => g.ru) ? '' : 'none';
   document.querySelectorAll('[data-gpmode]').forEach(b => b.setAttribute('aria-pressed', b.dataset.gpmode === m));
   $('gp-slots').innerHTML = SLOTS.map(s => '<label style="flex-direction:row;align-items:center;gap:6px;font-weight:400"><input type="checkbox" data-gpslot="' + s + '" style="min-height:0;width:18px;height:18px"' + (ST.off.has(s) ? '' : ' checked') + '> ' + SLOT_NAME[s] + '</label>').join('');
   const bans = [...ST.ban]; $('gp-bans').innerHTML = bans.length ? 'Skipped: ' + bans.map(id => { const it = GEAR.find(g => g.id === id); return '<button class="alt" data-gpunban="' + id + '" style="min-height:30px;padding:2px 10px;font-size:13px">' + esc(it ? it.n : id) + ' ✕</button>'; }).join(' ') : '';
