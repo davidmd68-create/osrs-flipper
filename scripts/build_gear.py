@@ -2,7 +2,8 @@
 
 Sources:
   - OSRS Wiki DPS calculator data (weirdgloop/osrs-dps-calc): current equipment and monster stats
-  - osrsreboxed-db (0xNeffarion): equipment level requirements (last full update Oct 2024)
+  - data/reqs.json (scripts/cache_reqs.py): wield requirements read from the live game cache
+  - osrsreboxed-db (0xNeffarion): fallback requirements if the cache read is unavailable
   - QUEST_LOCKS below: common GE-tradeable gear that also needs a quest to wield
 Run weekly by GitHub Actions; can also be run by hand.
 """
@@ -31,6 +32,10 @@ def get(url):
 
 def main():
     eq = get(DPS + "equipment.json")
+    cache = None
+    if os.path.exists("data/reqs.json"):
+        cache = {int(k): v for k, v in json.load(open("data/reqs.json"))["reqs"].items()}
+        print("using game-cache requirements for", len(cache), "items")
     mons = get(DPS + "monsters.json")
     reqs = {}
     for s in SLOTS:
@@ -45,7 +50,7 @@ def main():
         if not x.get("id") or x["id"] < 0:
             continue
         o, d, b = x["offensive"], x["defensive"], x["bonuses"]
-        r = reqs.get(x["id"])
+        r = (cache.get(x["id"], {}) if cache is not None else reqs.get(x["id"]))
         rec = {"id": x["id"], "n": x["name"], "v": x.get("version") or "", "s": x["slot"], "c": x.get("category") or "",
                "sp": x.get("speed") or 0, "th": bool(x.get("isTwoHanded")),
                "o": [o["stab"], o["slash"], o["crush"], o["magic"], o["ranged"]],

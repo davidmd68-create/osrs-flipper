@@ -1,25 +1,24 @@
-name: Player profiles (WikiSync)
+name: Gear data (game cache + Wiki DPS data)
 
 on:
   schedule:
-    - cron: "41 */2 * * *"   # every 2 hours
+    - cron: "23 6 * * 1,4"   # Monday and Thursday
   workflow_dispatch:
   push:
     paths:
-      - data/players.json
-      - scripts/fetch_players.py
       - scripts/build_gear.py
+      - scripts/cache_reqs.py
       - .github/workflows/players.yml
 
 permissions:
   contents: write
 
 concurrency:
-  group: players
+  group: gear
   cancel-in-progress: true
 
 jobs:
-  fetch:
+  build:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -27,18 +26,14 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Fetch WikiSync profiles
-        run: python scripts/fetch_players.py
-      - name: Refresh gear data (Mondays or when the script changes)
-        if: github.event_name != 'schedule' || (github.event.schedule == '41 */2 * * *' && format('{0}', github.run_number) != '')
-        run: |
-          if [ "$(date -u +%u)" = "1" ] || [ "${{ github.event_name }}" != "schedule" ]; then python scripts/build_gear.py; fi
+      - name: Wield requirements from the live game cache
+        run: python scripts/cache_reqs.py
+      - name: Gear and monster stats
+        run: python scripts/build_gear.py
       - name: Commit
         run: |
           git config user.name "history-bot"
           git config user.email "history-bot@users.noreply.github.com"
-          git add data/players data/gear.json data/monsters.json
-          git diff --cached --quiet && exit 0
-          git commit -m "Update player profiles $(date -u +%F' '%H:%M)"
-          git pull --rebase
-          git push
+          git add data/reqs.json data/gear.json data/monsters.json
+          git diff --cached --quiet || git commit -m "Gear data refresh"
+          git pull --rebase -q && git push
