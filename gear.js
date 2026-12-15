@@ -22,7 +22,7 @@ const SPOTS = [
   { n: 'Sand Crabs', m: 'Sand Crab', where: 'Hosidius south coast, Great Kourend', lv: [30, 75], afk: true, q: [], note: 'Popular AFK spot; reset aggression every 10 minutes.' },
   { n: 'Experiments', m: 'Experiment', where: 'Experiment Cave, west of Canifis', lv: [40, 70], afk: true, q: ['Creature of Fenkenstrain'], note: 'Aggressive; low defence. Shortcut needs the quest.' },
   { n: 'Ammonite Crabs', m: 'Ammonite Crab', where: 'Fossil Island (north-west coast)', lv: [50, 99], afk: true, q: ['Bone Voyage'], note: 'Best AFK crab XP; 100 HP each.' },
-  { n: 'Ogresses (safe spot)', m: 'Ogress Warrior', where: 'Corsair Cove Dungeon', lv: [60, 99], afk: false, q: ['The Corsair Curse'], note: 'Ranged/Magic from the safe spot; good drops.' },
+  { n: 'Ogresses (safe spot)', m: 'Ogress Warrior', where: 'Corsair Cove Dungeon', lv: [60, 99], afk: false, q: ['The Corsair Curse'], only: ['ranged', 'magic'], note: 'Ranged/Magic from the safe spot; good drops.' },
   { n: 'Gemstone Crab', m: 'Gemstone Crab', where: 'Varlamore (Tlati Rainforest)', lv: [70, 99], afk: true, q: ['Children of the Sun'], note: 'Huge HP; very AFK; mines gems after it burrows.' },
 ];
 // ---------- Bosses offered in the dropdown ----------
@@ -54,7 +54,7 @@ const isBolt = n => / bolts( \(e\))?$/i.test(n) && !/broad|kebbit|bone|grapple|m
 const isDart = n => / dart$/i.test(n);
 
 // ---------- State ----------
-const ST = { mode: 'train', budget: '50m', style: 'auto', skill: 'Strength', boss: 'Vorkath', build: 'zerk', off: new Set(), ban: new Set(), own: new Set(), rsn: '', lv: null, done: new Set(), src: '' };
+const ST = { unv: false, mode: 'train', budget: '50m', style: 'auto', skill: 'Strength', boss: 'Vorkath', build: 'zerk', off: new Set(), ban: new Set(), own: new Set(), rsn: '', lv: null, done: new Set(), src: '' };
 let GEAR = null, MONS = null, PRICE = {}, ready = false;
 const S = { get(k, d) { try { const v = localStorage.getItem('gp_' + k); return v == null ? d : JSON.parse(v); } catch { return d; } }, set(k, v) { try { localStorage.setItem('gp_' + k, JSON.stringify(v)); } catch { } } };
 const parseGp = s => { s = String(s).toLowerCase().replace(/[, gp]/g, ''); const m = s.match(/^([\d.]+)([kmb]?)$/); return m ? +m[1] * ({ k: 1e3, m: 1e6, b: 1e9 }[m[2]] || 1) : 0; };
@@ -137,6 +137,7 @@ function buildCands(lv, done, style, defCap) {
     if (!PRICE[it.id] && !ST.own.has(it.id)) continue;         // must be on the GE (or owned)
     if (ST.ban.has(it.id)) continue;
     if (!meets(it, lv, done)) continue;
+    if (it.ru && !ST.unv && !ST.own.has(it.id)) continue;            // requirements unknown: only when the user allows it
     if (defCap != null && it.r && it.r.defence > defCap) continue;
     const sum = it.o.reduce((a, c) => a + Math.abs(c), 0) + it.b.reduce((a, c) => a + Math.abs(c), 0) + it.d.reduce((a, c) => a + Math.abs(c), 0);
     if (!sum && it.s !== 'weapon') continue;
@@ -248,7 +249,7 @@ function run() {
     if (!it) return '<div class="gp-slot"><span class="gp-sn">' + SLOT_NAME[s] + '</span><span class="gp-none">Nothing worth buying</span></div>';
     const m = A().byId(it.id) || {}, p = priceOf(it), ammo = s === 'ammo';
     return '<div class="gp-slot"><span class="gp-sn">' + SLOT_NAME[s] + '</span><img src="' + IMG(m.icon || '') + '" alt=""><div class="gp-it"><a href="#" data-lkgo="' + it.id + '">' + esc(it.n) + '</a><small>' +
-      (ST.own.has(it.id) ? 'You own this' : fmt(p * (ammo ? 500 : 1)) + (ammo ? ' for 500' : '')) + (it.ru ? ' · requirements not verified' : '') + (it.q ? ' · needs ' + esc(it.q) : '') + '</small></div>' +
+      (ST.own.has(it.id) ? 'You own this' : fmt(p * (ammo ? 500 : 1)) + (ammo ? ' for 500' : '')) + (it.ru ? ' · <span class="dn">check level requirement</span>' : '') + (it.q ? ' · needs ' + esc(it.q) : '') + '</small></div>' +
       '<div class="gp-btns"><button class="alt" data-gpown="' + it.id + '" title="I already own this (counts as free)">' + (ST.own.has(it.id) ? '✓ Owned' : 'Own it') + '</button><button class="alt" data-gpban="' + it.id + '" title="Suggest something else">Swap</button></div></div>';
   }).join('');
   const cost = SLOTS.reduce((a, s) => a + (r.set[s] ? priceOf(r.set[s]) * (s === 'ammo' ? 500 : 1) : 0), 0);
@@ -274,7 +275,7 @@ function trainHtml(set, lv, st) {
     const locked = sp.q.filter(q => !ST.done.has(q)), fits = cur >= sp.lv[0] - 10 && cur <= sp.lv[1] + 10;
     const xph = r.dps * 3600 * per * 0.7;
     return { sp, m, r, locked, fits, xph };
-  }).filter(Boolean).filter(x => x.fits).sort((a, c) => (a.locked.length - c.locked.length) || c.xph - a.xph);
+  }).filter(Boolean).filter(x => x.fits && (!x.sp.only || x.sp.only.includes(st))).sort((a, c) => (a.locked.length - c.locked.length) || c.xph - a.xph);
   const hrs = (a, b) => { const x = rows.find(r => !r.locked.length); return x && x.xph > 0 ? ((b - a) / x.xph) : null; };
   const toNext = cur < 99 ? hrs(xpNow, xpNext) : null, to99 = cur < 99 ? hrs(xpNow, xp99) : null;
   return '<h2>Where to train ' + esc(skill) + '</h2><p class="ex" style="font-style:normal">You are level ' + cur + '. ' + (toNext ? 'About <b>' + toNext.toFixed(1) + ' hours</b> to level ' + (cur + 1) + (to99 ? ' and <b>' + Math.round(to99) + ' hours</b> to 99' : '') + ' at the best spot below.' : '') + '</p>' +
@@ -327,12 +328,13 @@ function renderProfile() {
 // ---------- Controls ----------
 function controls() {
   const m = ST.mode;
-  $('gp-skillw').hidden = m !== 'train'; $('gp-bossw').hidden = m !== 'boss'; $('gp-buildw').hidden = m !== 'pk'; $('gp-stylew').hidden = m === 'train';
+  const show = (id, on) => { $(id).style.display = on ? '' : 'none'; }; show('gp-skillw', m === 'train'); show('gp-bossw', m === 'boss'); show('gp-buildw', m === 'pk'); show('gp-stylew', m !== 'train');
+  $('gp-unv').checked = ST.unv;
   document.querySelectorAll('[data-gpmode]').forEach(b => b.setAttribute('aria-pressed', b.dataset.gpmode === m));
   $('gp-slots').innerHTML = SLOTS.map(s => '<label style="flex-direction:row;align-items:center;gap:6px;font-weight:400"><input type="checkbox" data-gpslot="' + s + '" style="min-height:0;width:18px;height:18px"' + (ST.off.has(s) ? '' : ' checked') + '> ' + SLOT_NAME[s] + '</label>').join('');
   const bans = [...ST.ban]; $('gp-bans').innerHTML = bans.length ? 'Skipped: ' + bans.map(id => { const it = GEAR.find(g => g.id === id); return '<button class="alt" data-gpunban="' + id + '" style="min-height:30px;padding:2px 10px;font-size:13px">' + esc(it ? it.n : id) + ' ✕</button>'; }).join(' ') : '';
 }
-function save() { S.set('st', { mode: ST.mode, budget: ST.budget, style: ST.style, skill: ST.skill, boss: ST.boss, build: ST.build, off: [...ST.off], ban: [...ST.ban], own: [...ST.own], rsn: ST.rsn }); }
+function save() { S.set('st', { unv: ST.unv, mode: ST.mode, budget: ST.budget, style: ST.style, skill: ST.skill, boss: ST.boss, build: ST.build, off: [...ST.off], ban: [...ST.ban], own: [...ST.own], rsn: ST.rsn }); }
 function wire() {
   document.addEventListener('click', e => {
     const t = e.target;
@@ -353,6 +355,7 @@ function wire() {
   $('gp-boss').addEventListener('change', () => { ST.boss = $('gp-boss').value; save(); run(); });
   $('gp-build').addEventListener('change', () => { ST.build = $('gp-build').value; save(); run(); });
   $('gp-rsn').addEventListener('change', () => { ST.rsn = $('gp-rsn').value.trim(); save(); loadProfile(); });
+  $('gp-unv').addEventListener('change', () => { ST.unv = $('gp-unv').checked; save(); run(); });
   $('gp-reset').addEventListener('click', () => { ST.ban.clear(); ST.off.clear(); controls(); save(); run(); });
 }
 async function init() {
