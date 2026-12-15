@@ -80,7 +80,7 @@ function buildNav() {
   nav.innerHTML = GROUPS.map(([id, l, s]) => '<button role="tab" data-m="' + id + '"><span class="tl">' + esc(l) + '</span><span class="ts">' + esc(s) + '</span></button>').join('');
   tabs.before(nav); tabs.style.display = 'none';
   const sub = document.createElement('div'); sub.id = 'subnav'; sub.className = 'subnav'; nav.after(sub);
-  nav.addEventListener('click', e => { const b = e.target.closest('button[data-m]'); if (!b) return; const G = GROUPS.find(x => x[0] === b.dataset.m); go(S.get('last_' + G[0], G[4][0][0])); window.scrollTo({ top: 0 }); });
+  nav.addEventListener('click', e => { const b = e.target.closest('button[data-m]'); if (!b) return; const G = GROUPS.find(x => x[0] === b.dataset.m), last = S.get('last_' + G[0], ''); go(G[4].some(x => x[0] === last) ? last : G[4][0][0]); window.scrollTo({ top: 0 }); });
   // icons for the main tabs
   for (const [id, , , icon] of GROUPS) { const m = byName(icon); if (m) { const i = document.createElement('img'); i.src = IMG(m.icon); i.alt = ''; nav.querySelector('[data-m="' + id + '"]').prepend(i); } }
   // new sections
@@ -500,17 +500,18 @@ function feedbackButton() {
   const b = document.createElement('button'); b.id = 'fbBtn'; b.textContent = 'Feedback'; b.title = 'Report a problem or share an idea';
   b.style.cssText = 'position:fixed;right:14px;bottom:14px;z-index:70;min-height:40px;padding:6px 14px;background:var(--gold);color:#1d1606;border-radius:999px;box-shadow:0 4px 16px #0007';
   document.body.append(b);
-  const box = document.createElement('div'); box.id = 'fbBox'; box.hidden = true; box.className = 'card';
-  box.style.cssText = 'position:fixed;right:14px;bottom:64px;z-index:71;width:min(92vw,380px);background:var(--bg);box-shadow:0 8px 30px #000a';
+  const box = document.createElement('div'); box.id = 'fbBox'; box.className = 'card';
+  box.style.cssText = 'display:none;position:fixed;right:14px;bottom:64px;z-index:71;width:min(92vw,380px);background:var(--bg);box-shadow:0 8px 30px #000a';
+  const open = on => { box.style.display = on ? 'flex' : 'none'; };
   box.innerHTML = '<h3 style="margin:0">Feedback</h3><div class="chips" id="fbType"><button data-fbt="Problem" style="outline:3px solid var(--acc)">Problem</button><button data-fbt="Idea">Idea</button></div><textarea id="fbText" rows="4" placeholder="What happened, or what would make this better?" style="width:100%;font:inherit;padding:8px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:inherit"></textarea><div class="row" style="display:flex;gap:8px"><button id="fbSend">Send</button><button class="alt" id="fbX">Cancel</button></div><p id="fbMsg" style="font-size:13px;margin:0"></p>';
   document.body.append(box);
   let type = 'Problem';
-  b.onclick = () => { box.hidden = !box.hidden; };
-  $('fbX').onclick = () => { box.hidden = true; };
+  b.onclick = () => open(box.style.display === 'none');
+  $('fbX').onclick = () => open(false);
   box.addEventListener('click', e => { if (e.target.dataset.fbt) { type = e.target.dataset.fbt; box.querySelectorAll('[data-fbt]').forEach(x => x.style.outline = x === e.target ? '3px solid var(--acc)' : ''); } });
   $('fbSend').onclick = async () => { const text = $('fbText').value.trim(); if (!text) return; const G = A().G();
     if (!G.on) { $('fbMsg').textContent = 'Join the group first (Home → Get set up) so your note reaches Dave.'; return; }
-    try { await stateAppend('feedback', { ts: Date.now(), who: G.me || '?', type, text: text.slice(0, 2000), view: CUR, ua: navigator.userAgent.slice(0, 120) }, 300); $('fbText').value = ''; $('fbMsg').textContent = 'Sent. Thank you!'; setTimeout(() => { box.hidden = true; $('fbMsg').textContent = ''; }, 1500); }
+    try { await stateAppend('feedback', { ts: Date.now(), who: G.me || '?', type, text: text.slice(0, 2000), view: CUR, ua: navigator.userAgent.slice(0, 120) }, 300); $('fbText').value = ''; $('fbMsg').textContent = 'Sent. Thank you!'; setTimeout(() => { open(false); $('fbMsg').textContent = ''; }, 1500); }
     catch (e) { $('fbMsg').textContent = 'Could not send: ' + e.message; } };
 }
 // automatic error reports (max 5 per visit, each message once)
