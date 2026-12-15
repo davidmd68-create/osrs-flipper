@@ -123,16 +123,18 @@ def mmg():
 
 def quests():
     rows = bucket("bucket('quest').select('page_name','json')")
-    names = {clean(r.get("page_name")) for r in rows}
+    norm = lambda n: clean(str(n).replace("_", " ").replace("/", " - "))
+    for r in rows:
+        r["page_name"] = norm(r.get("page_name"))
+    names = {r["page_name"] for r in rows}
     out = {}
     for r in rows:
         j = js(r.get("json"))
         if not isinstance(j, dict):
             continue
         req = j.get("requirements") or ""
-        links = [clean(x) for x in LINK.findall(req)]
-        links += [x.replace("/", " - ") for x in links if "/" in x and x.split("/")[0] in names]   # subquests, e.g. Recipe for Disaster/Freeing King Awowogei
-        pre = sorted({x for x in links if (x in names or " - " in x) and x != clean(r.get("page_name"))})
+        links = [norm(x) for x in LINK.findall(req)]   # subquests become "Recipe for Disaster - Freeing King Awowogei" (WikiSync naming)
+        pre = sorted({x for x in links if x in names and x != r["page_name"]})
         out[clean(r.get("page_name"))] = {"sk": skills_in(req), "pre": pre, "d": clean(j.get("difficulty")), "len": clean(j.get("length"))}
     print("quests", len(out))
     return out

@@ -88,6 +88,8 @@ export default {
       if (body && body.type === "LOGIN" && body.extra && body.extra.skills && body.extra.skills.experience) {
         await addEvent(env, person, "XP", { total: body.extra.skills.totalExperience || 0, xp: body.extra.skills.experience });
       }
+      if (body && body.type === "LEVEL" && body.extra && body.extra.levelledSkills) await addEvent(env, person, "LEVEL", { skills: body.extra.levelledSkills });
+      if (body && body.type === "QUEST" && body.extra && body.extra.questName) await addEvent(env, person, "QUEST", { quest: body.extra.questName });
       // Live profile: levels on login and level-ups, quest names on completion
       if (body && body.extra && ["LOGIN", "LEVEL", "QUEST"].includes(body.type)) {
         const key = "profile_" + person.toLowerCase().replace(/[^a-z0-9_-]/g, "");

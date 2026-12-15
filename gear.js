@@ -258,6 +258,7 @@ function run() {
   if (ST.mode === 'train') extra = trainHtml(r.set, lv, top.st);
   if (ST.mode === 'boss') extra = bossHtml(tgt, results, kill);
   if (ST.mode === 'pk') extra = pkHtml(r.set);
+  if (ST.mode === 'boss' && kill && window.CP) setTimeout(() => fillGpHr(tgt, kill), 0);
   out.innerHTML =
     '<div class="sum" style="margin-top:12px"><div><span>Gear cost</span><b>' + fmt(cost) + '</b><span>of ' + fmt(budget) + '</span></div>' +
     '<div><span>Style</span><b>' + ({ melee: 'Melee', ranged: 'Ranged', magic: 'Magic' })[top.st] + '</b><span>' + esc(res.style || '') + '</span></div>' +
@@ -289,7 +290,14 @@ function bossHtml(tgt, results, kill) {
   const kph = kill ? Math.floor(3600 / (kill + 60)) : 0;
   return '<h2>' + esc(tgt.n) + (tgt.v ? ' <small style="font:400 14px Inter">(' + esc(tgt.v) + ')</small>' : '') + '</h2><div class="kv sm" style="max-width:640px"><span>Combat level · Hitpoints</span><span>' + tgt.l + ' · ' + tgt.hp + '</span><span>Attacks with</span><span>' + esc((tgt.st || []).join(', ') || '–') + '</span><span>Max hit</span><span>' + esc(tgt.mh || '–') + '</span><span>Best style for this budget</span><span>' + results.map(x => ({ melee: 'Melee', ranged: 'Ranged', magic: 'Magic' })[x.st] + ' ' + x.r.dps.toFixed(2) + ' dps').join(' · ') + '</span>' + (kph ? '<span>Rough kills/hour</span><span>~' + kph + ' (allowing a minute between kills)</span>' : '') + '</div>' +
     (w || att ? '<p class="ex" style="font-style:normal">' + esc([w, att].filter(Boolean).join(' · ')) + '</p>' : '') +
+    '<div id="gp-gphr"></div>' +
     '<p class="ex" style="font-style:normal;font-size:13px">Gear is chosen for damage. For bosses that hit hard, add defence, food and the right protection prayer.</p>';
+}
+async function fillGpHr(tgt, kill) {
+  const el = $('gp-gphr'); if (!el) return;
+  const v = await CP.lootPerKill(ST.boss); if (v == null) { el.innerHTML = '<p class="ex" style="font-style:normal">No drop table on record for this monster yet.</p>'; return; }
+  const kph = 3600 / (kill + 60);
+  el.innerHTML = '<div class="sum" style="margin-top:10px"><div><span>Loot per kill</span><b>' + fmt(v) + '</b><span>drop table at live prices</span></div><div><span>Your GP per hour</span><b class="p">' + fmt(v * kph) + '</b><span>~' + Math.floor(kph) + ' kills/hour with this gear</span></div></div><p class="ex" style="font-style:normal;font-size:13px">Average drop value (instant-sell price after tax) × your kills per hour, allowing a minute between kills. Supplies (food, potions, charges) are not subtracted yet.</p>';
 }
 function pkHtml(set) {
   const items = SLOTS.map(s => set[s]).filter(Boolean).map(it => ({ n: it.n, v: (PRICE[it.id] || 0) * (it.s === 'ammo' ? 100 : 1) })).sort((a, c) => c.v - a.v);
@@ -365,7 +373,7 @@ async function init() {
   $('gp-out').innerHTML = '<p>Loading gear data…</p>';
   [GEAR, MONS] = await Promise.all([fetch('data/gear.json').then(r => r.json()), fetch('data/monsters.json').then(r => r.json())]);
   const bosses = BOSSES.filter(b => MONS.some(m => m.n === b)); $('gp-boss').innerHTML = bosses.map(b => '<option' + (b === ST.boss ? ' selected' : '') + '>' + esc(b) + '</option>').join('');
-  refreshPrices(); ready = true; controls(); wire(); await loadProfile();
+  refreshPrices(); ready = true; controls(); wire(); await loadProfile(); if (PENDING) { const p = PENDING; PENDING = null; setTarget(p); }
 }
 const CHG = new Set();   // charged items priced from their tradeable uncharged form
 function refreshPrices() {
@@ -379,5 +387,9 @@ function refreshPrices() {
     if (alt) { PRICE[it.id] = PRICE[byName[alt]]; CHG.add(it.id); }
   }
 }
-window.GP = { init, run: () => { if (ready) { refreshPrices(); run(); } }, _test: { evalSet, hitChance, tbow, poweredBase, bowMax, xbowMax, optimize, XP_TABLE, ST, setData: (g, m, p) => { GEAR = g; MONS = m; PRICE = p; ready = true; } } };
+let PENDING = null;
+function setTarget(name) { if (!ready) { PENDING = name; return; } if (!MONS.some(m => m.n === name && m.hp > 0)) { $('gp-out').insertAdjacentHTML('afterbegin', '<p class="warn">No combat stats on record for ' + esc(name) + '.</p>'); return; }
+  const sel = $('gp-boss'); if (![...sel.options].some(o => o.value === name)) sel.insertAdjacentHTML('afterbegin', '<option>' + esc(name) + '</option>');
+  ST.mode = 'boss'; ST.boss = name; sel.value = name; controls(); save(); run(); }
+window.GP = { init, setTarget, run: () => { if (ready) { refreshPrices(); run(); } }, _test: { evalSet, hitChance, tbow, poweredBase, bowMax, xbowMax, optimize, XP_TABLE, ST, setData: (g, m, p) => { GEAR = g; MONS = m; PRICE = p; ready = true; } } };
 })();

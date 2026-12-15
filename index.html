@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>GE flipper - Because Brett asked</title>
+<title>Adventurer's Companion - Because Brett asked</title>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Outfit:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <meta name="theme-color" content="#0d1117">
 <style>
@@ -92,8 +92,8 @@ footer b{font-family:Cinzel,serif;color:var(--gold2)}
 </head><body>
 <header><div class="w">
 <div class="brand"><svg class="crest" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="cg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6d98a"/><stop offset="1" stop-color="#b8862b"/></linearGradient></defs><circle cx="32" cy="34" r="22" fill="url(#cg)" stroke="#6b4a12" stroke-width="2"/><circle cx="32" cy="34" r="16" fill="none" stroke="#8a611a" stroke-width="1.5" opacity=".7"/><text x="32" y="41" text-anchor="middle" font-family="Cinzel,serif" font-weight="700" font-size="18" fill="#5a3d0c">GE</text><path d="M44 6a10 10 0 1 0 10 14a8 8 0 1 1-10-14z" fill="#e9eefc"/><circle cx="12" cy="10" r="1.6" fill="#fff"/><circle cx="20" cy="4" r="1" fill="#fff"/></svg>
-<h1>GE flipper<span class="by">- Because Brett asked</span></h1></div>
-<div class="tag-line">Flip the Grand Exchange your way: overnight, daytime or active. Plus a gear planner built on your own levels. Live OSRS Wiki prices.</div>
+<h1>Adventurer's Companion<span class="by">- Because Brett asked</span></h1></div>
+<div class="tag-line">Your all-in-one Old School companion: money, gear, skills, goals, slayer and your group, built on your own levels and live prices.</div>
 <details id="setbox" open><summary id="setsum">Your settings</summary>
 <div class="f">
 <label>Budget (gp)<input id="bank" inputmode="numeric" value="10m"></label>
@@ -161,11 +161,15 @@ details summary{cursor:pointer;font-weight:600;font-size:14px;min-height:32px;di
 .mk li img{width:28px;height:28px;object-fit:contain;flex:none}.mk li span{margin-left:auto;font-weight:600;font-variant-numeric:tabular-nums}
 .up{color:#1f9d5a}.dn{color:#e0483a}
 .tabs .ts{display:none}
+.subnav{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 0}.subnav button{background:var(--card2);color:var(--mut);border:1px solid var(--line);min-height:36px;padding:4px 14px;border-radius:999px;font-weight:600}
+.subnav button[aria-pressed=true]{background:var(--gold);color:#1d1606;border-color:var(--gold)}
+.card.tool:hover{border-color:var(--gold)}
 @media (max-width:700px){
- .tabs{position:fixed;left:0;right:0;bottom:0;top:auto;z-index:60;display:grid;grid-template-columns:repeat(6,1fr);gap:0;margin:0;padding:4px 2px calc(4px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--line);box-shadow:0 -4px 16px #0006}
+ .tabs{position:fixed;left:0;right:0;bottom:0;top:auto;z-index:60;display:grid;grid-template-columns:repeat(5,1fr);gap:0;margin:0;padding:4px 2px calc(4px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--line);box-shadow:0 -4px 16px #0006}
  .tabs button{flex-direction:column;gap:2px;padding:4px 0;font-size:11px;min-height:52px;border-radius:10px;justify-content:center}
  .tabs button img{width:24px;height:24px}
  .tabs .tl{display:none}.tabs .ts{display:block}
+ .subnav{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}.subnav button{flex:none}
  body{padding-bottom:76px}
  #tv{bottom:84px!important}
 }
@@ -314,8 +318,9 @@ th:first-child,td:first-child{text-align:left}td a{color:inherit;font-weight:600
 </section>
 </main>
 
-<script src="gear.js?v=5" defer></script>
-<footer class="w"><b>Overnight GE flipper</b> · built because Brett asked · prices from the OSRS Wiki · not affiliated with Jagex</footer>
+<script src="gear.js?v=6" defer></script>
+<script src="companion.js?v=1" defer></script>
+<footer class="w"><b>Overnight GE flipper</b> · built because Brett asked · prices and game data from the OSRS Wiki (CC BY-NC-SA 3.0) · not affiliated with Jagex</footer>
 <div id="toast" role="status" aria-live="polite" style="position:fixed;left:12px;bottom:12px;max-width:380px;z-index:60;display:flex;flex-direction:column;gap:8px"></div>
 <div id="tv" hidden role="dialog" aria-label="Tour"><h3 id="tv-h"></h3><p id="tv-p"></p><div class="row"><span id="tv-n" style="font-size:13px;color:var(--mut)"></span><span style="display:flex;gap:6px"><button class="alt" id="tv-b">Back</button><button id="tv-x" class="alt">Close</button><button id="tv-f">Next</button></span></div></div>
 <script>
@@ -411,7 +416,7 @@ function build(){
 
 const IMG=ic=>ic?'https://oldschool.runescape.wiki/images/'+encodeURIComponent(ic.replace(/ /g,'_')):'';
 const WIKI=n=>'https://oldschool.runescape.wiki/w/'+encodeURIComponent(n.replace(/ /g,'_'));
-const card=p=>{const placed=!!done[p.id];return '<div class="card'+(placed?' done':'')+'"><div class="hd"><img src="'+IMG(p.ic)+'" alt="" loading="lazy"><div><h3><a href="'+WIKI(p.n)+'" target="_blank" rel="noopener">'+esc(p.n)+'</a></h3><span class="tag '+p.c+'">'+{H:'High',M:'Medium',L:'Low'}[p.c]+' confidence</span>'+(BP().has(p.id)?' <span class="tag H" style="background:var(--gold);color:#1d1606">Brett\'s pick</span>':'')+'</div></div>'+
+const card=p=>{const placed=!!done[p.id];return '<div class="card'+(placed?' done':'')+'"><div class="hd"><img src="'+IMG(p.ic)+'" alt="" loading="lazy"><div><h3><a href="'+WIKI(p.n)+'" target="_blank" rel="noopener">'+esc(p.n)+'</a></h3><span class="tag '+p.c+'">'+{H:'High',M:'Medium',L:'Low'}[p.c]+' confidence</span>'+(BP().has(p.id)?' <span class="tag H" style="background:var(--gold);color:#1d1606">Brett\'s pick</span>':'')+(window.CP&&CP.cardTag?CP.cardTag(p.id):'')+'</div></div>'+
  '<p class="act">Buy <b>'+p.q.toLocaleString()+'</b> at <b>'+p.b.toLocaleString()+'</b> gp<br>'+(+$('hrs').value>=6?'Sell tomorrow at':'Then sell at')+' <b>'+p.s.toLocaleString()+'</b> gp</p>'+
  '<div class="kv"><span>Cost</span><span>'+fmt(p.cost)+'</span><span>Margin each (after tax)</span><span>'+p.m.toLocaleString()+' gp ('+(p.r*100).toFixed(1)+'%)</span><span>Total if all '+p.q.toLocaleString()+' sell</span><span>+'+fmt(p.pro)+'</span><span>Likely profit</span><span class="big">+'+fmt(p.exp)+'</span></div>'+
  '<div class="row"><button class="alt" data-cp="'+p.b+'">Copy buy price</button><button data-placed="'+p.id+'"'+(placed?'':' class="alt"')+'>'+(placed?'✓ Offer placed':'I placed this offer')+'</button></div>'+
@@ -587,9 +592,9 @@ function groupDerive(trades,taxf){
   const pk=t.person+'|'+t.item_id;lots[pk]=lots[pk]||[];
   if(FINAL_BUY.has(t.status)){lots[pk].push({q:t.qty,p:t.price_each,ts:t.ts});continue}
   if(!FINAL_SELL.has(t.status))continue;
-  let left=t.qty,cost=0,qq=0;
-  while(left>0&&lots[pk].length){const L=lots[pk][0],u=Math.min(L.q,left);cost+=u*L.p;qq+=u;L.q-=u;left-=u;if(!L.q)lots[pk].shift()}
-  if(qq){const taxEach=t.seller_tax&&t.qty?t.seller_tax/t.qty:taxf(t.price_each);flips.push({ts:t.ts,person:t.person,id:t.item_id,n:t.item_name,q:qq,b:Math.round(cost/qq),s:t.price_each,p:Math.round((t.price_each-taxEach)*qq-cost)})}}
+  let left=t.qty,cost=0,qq=0,bt=0;
+  while(left>0&&lots[pk].length){const L=lots[pk][0],u=Math.min(L.q,left);bt=bt||L.ts;cost+=u*L.p;qq+=u;L.q-=u;left-=u;if(!L.q)lots[pk].shift()}
+  if(qq){const taxEach=t.seller_tax&&t.qty?t.seller_tax/t.qty:taxf(t.price_each);flips.push({ts:t.ts,bt,person:t.person,id:t.item_id,n:t.item_name,q:qq,b:Math.round(cost/qq),s:t.price_each,p:Math.round((t.price_each-taxEach)*qq-cost)})}}
  const holds=[];for(const pk in lots){const q=lots[pk].reduce((a,L)=>a+L.q,0);if(!q)continue;const [person,id]=pk.split('|');const cost=lots[pk].reduce((a,L)=>a+L.q*L.p,0);holds.push({person,id:+id,q,b:Math.round(cost/q),ts:Math.min(...lots[pk].map(L=>L.ts))})}
  return {flips,holds,open:Object.values(open)}}
 let RULES={notflip:{},slots:{},invest:{}};
@@ -662,7 +667,7 @@ function themeIcons(){if(!map)return;const by=n=>{const m=map.find(x=>x.name===n
   const sec=$('v-'+v);if(sec&&!sec.querySelector('.sec-hero')){const d=document.createElement('div');d.className='sec-hero';const src=by(item)||by('Gold bar');d.innerHTML=(src?'<img src="'+src+'" alt="">':'')+'<div><b>'+esc(title)+'</b><span>'+esc(sub)+'</span></div>';sec.prepend(d)}}}
 $('setbox').addEventListener('toggle',()=>{S.set('setopen',$('setbox').open?1:0);setSum()});if(S.get('toured',0)&&!S.get('setopen',1))$('setbox').open=false;setSum();
 const RSN_MAP={Dave:'xqodxzammx'};
-window.APP={fmt,esc,IMG,tax,byId:id=>BYID[id],LAT:()=>LAT,defaultRsn:()=>RSN_MAP[G.me]||'',live:async()=>{if(!G.on||!G.me)return null;const j=await gFetch('/api/state/profile_'+G.me.toLowerCase().replace(/[^a-z0-9_-]/g,''));return j.value}};
+window.APP={G:()=>G,gData,gFetch,gRender,plan:()=>plan,ALL:()=>ALL,D24:()=>D24,H1:()=>H1,map:()=>map||[],alertOut,toast,HS,px,hrs:()=>+$('hrs').value,lastPlan:()=>S.get('lastPlan',null),TM:()=>TM,fmt,esc,IMG,tax,byId:id=>BYID[id],LAT:()=>LAT,defaultRsn:()=>RSN_MAP[G.me]||'',live:async()=>{if(!G.on||!G.me)return null;const j=await gFetch('/api/state/profile_'+G.me.toLowerCase().replace(/[^a-z0-9_-]/g,''));return j.value}};
 let gpStarted=false;$('t-gear').addEventListener('click',()=>{if(!window.GP)return;if(!gpStarted){gpStarted=true;GP.init()}else GP.run()});
 const TOUR=[
 ['#bank','1. Set your budget','Type how much gold to invest, like 10m or 250m, or tap a quick button. Only put in what you can leave on the GE overnight.','plan'],

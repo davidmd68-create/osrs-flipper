@@ -1,0 +1,485 @@
+// Companion: Home dashboard, navigation, and the companion tools
+// (Your edge, Fill check, Dumps & spikes, Membership, Game news, Money makers & runs, Skills, Goals, Slayer,
+//  Group competition, Loot & drops). Data: OSRS Wiki (prices + data tables, CC BY-NC-SA 3.0), Dink via our tracker.
+(function () {
+'use strict';
+const A = () => window.APP, $ = id => document.getElementById(id);
+const fmt = n => A().fmt(n), esc = s => A().esc(String(s == null ? '' : s)), IMG = i => A().IMG(i || '');
+const DAY = 864e5, HOUR = 36e5;
+const SKILLS = ['Attack', 'Strength', 'Defence', 'Ranged', 'Prayer', 'Magic', 'Runecraft', 'Construction', 'Hitpoints', 'Agility', 'Herblore', 'Thieving', 'Crafting', 'Fletching', 'Slayer', 'Hunter', 'Mining', 'Smithing', 'Fishing', 'Cooking', 'Firemaking', 'Woodcutting', 'Farming', 'Sailing'];
+const XP = (() => { const t = [0, 0]; let p = 0; for (let l = 1; l < 99; l++) { p += Math.floor(l + 300 * Math.pow(2, l / 7)); t.push(Math.floor(p / 4)); } return t; })();
+const S = { get(k, d) { try { const v = localStorage.getItem('cp_' + k); return v == null ? d : JSON.parse(v); } catch { return d; } }, set(k, v) { try { localStorage.setItem('cp_' + k, JSON.stringify(v)); } catch { } } };
+const DATA = {};
+const load = n => DATA[n] || (DATA[n] = fetch('data/' + n + '.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null));
+const pc = x => (x > 0 ? '+' : '') + (x * 100).toFixed(1) + '%';
+const sgn = x => (x >= 0 ? '+' : '−') + fmt(Math.abs(x));
+const hrsTxt = h => h == null || !isFinite(h) ? '—' : h < 1 ? Math.round(h * 60) + ' min' : h < 48 ? h.toFixed(1) + ' h' : Math.round(h / 24) + ' days';
+const ago = t => { const m = (Date.now() - t) / 6e4; return m < 60 ? Math.max(1, Math.round(m)) + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' d ago'; };
+
+// ---------- Prices by item name ----------
+let NAME = null;
+function byName(n) { if (!NAME) { NAME = {}; for (const m of A().map()) NAME[m.name.toLowerCase()] = m; } return NAME[String(n || '').toLowerCase()]; }
+function buyPx(n, fb) { if (/^coins$/i.test(n)) return 1; const m = byName(n), l = m && A().LAT()[m.id]; return l && (l.high || l.low) ? (l.high || l.low) : (fb || null); }   // what you pay
+function sellPx(n, fb) { if (/^coins$/i.test(n)) return 1; const m = byName(n), l = m && A().LAT()[m.id]; if (l && (l.low || l.high)) { const p = l.low || l.high; return p - A().tax(p); } return fb || null; } // what you get, after tax
+
+// ---------- Player profile (WikiSync snapshot + live Dink + edits) ----------
+const PF = { lv: {}, xp: {}, done: new Set(), rsn: '', src: '', ready: false };
+async function profile(force) {
+  if (PF.ready && !force) return PF;
+  const rsn = (A().defaultRsn() || S.get('rsn', '') || '').toLowerCase(); PF.rsn = rsn;
+  let snap = null, live = null;
+  if (rsn) snap = await fetch('data/players/' + encodeURIComponent(rsn) + '.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null);
+  try { live = await A().live(); } catch { }
+  if (live && live.player && rsn && live.player.toLowerCase() !== rsn) live = null;
+  let edits = {}; try { edits = JSON.parse(localStorage.getItem('gp_lv_' + rsn) || '{}') || {}; } catch { }
+  PF.lv = Object.assign({}, snap ? snap.levels : {}, live && live.levels || {}, edits);
+  PF.xp = live && live.experience || {};
+  let qe = []; try { qe = JSON.parse(localStorage.getItem('gp_q_' + rsn) || '[]') || []; } catch { }
+  PF.done = new Set([...(snap ? snap.done : []), ...(live && live.quests || []), ...qe]);
+  PF.src = live && live.levels ? 'Live from RuneLite' : snap ? 'WikiSync snapshot' : 'No profile yet';
+  PF.when = live && (live.login || live.updated) || (snap && Date.parse(snap.timestamp)) || 0;
+  PF.ready = true; return PF;
+}
+const lvl = s => PF.lv[s] || (s === 'Hitpoints' ? 10 : 1);
+const xpOf = s => PF.xp[s] || XP[lvl(s)];
+function combat() { const L = lvl; const base = .25 * (L('Defence') + L('Hitpoints') + Math.floor(L('Prayer') / 2)); return Math.floor(base + Math.max(.325 * (L('Attack') + L('Strength')), .325 * Math.floor(L('Ranged') * 1.5), .325 * Math.floor(L('Magic') * 1.5))); }
+
+// ---------- Navigation: Home | Money | Planner | Group | Brett's Corner ----------
+const GROUPS = [
+  ['home', 'Home', 'Home', 'Amulet of glory', [['home', 'Home']]],
+  ['money', 'Money', 'Money', 'Gold bar', [['plan', 'Flip plan'], ['morn', 'My trades'], ['mkt', 'Market'], ['runs', 'Money makers'], ['edge', 'Your edge']]],
+  ['planner', 'Planner', 'Planner', 'Rune scimitar', [['gear', 'Gear'], ['skills', 'Skills'], ['goals', 'Goals'], ['slayer', 'Slayer']]],
+  ['group', 'Group', 'Group', 'Ring of wealth', [['hist', 'Results'], ['comp', 'Competition'], ['loot', 'Loot & drops']]],
+  ['brett', "Brett's Corner", 'Brett', 'Blue partyhat', [['brett', "Brett's Corner"]]]];
+const NEW = { home: ['Home', 'Your companion', 'Everything for your account today: progress, money, gear and your group.', 'Amulet of glory'],
+  runs: ['Money makers', 'Money makers', 'Daily and weekly runs with timers, and every money maker you can do, ranked at today\'s prices.', 'Coins'],
+  edge: ['Your edge', 'Your edge', 'What actually works for you: your own flipping record, item by item.', 'Ring of wealth'],
+  skills: ['Skills', 'Skills', 'The cheapest and fastest ways to train, at today\'s prices and your levels.', 'Prayer potion(4)'],
+  goals: ['Goals', 'Goals', 'Pick a quest goal and see every quest and level still in the way.', 'Quest point hood'],
+  slayer: ['Slayer', 'Slayer', 'Your task: where to go, what it\'s worth, and the gear to bring.', 'Slayer helmet'],
+  comp: ['Competition', 'This week\'s competition', 'Friendly weekly leaderboards: flip profit, XP gained and loot. No wagering.', 'Trophy'],
+  loot: ['Loot & drops', 'Loot & drops', 'Drops, kill counts, pets and deaths, recorded automatically by Dink.', 'Dragon chainbody'] };
+const viewGroup = v => (GROUPS.find(g => g[4].some(x => x[0] === v)) || GROUPS[0])[0];
+let CUR = 'home';
+function show(v) {
+  document.querySelectorAll('main > section[id^="v-"]').forEach(s => { s.hidden = s.id !== 'v-' + v; });
+  CUR = v; const g = viewGroup(v); S.set('last_' + g, v);
+  document.querySelectorAll('#mnav button').forEach(b => b.setAttribute('aria-selected', b.dataset.m === g));
+  const G = GROUPS.find(x => x[0] === g), sub = $('subnav');
+  sub.innerHTML = G[4].length > 1 ? G[4].map(([id, l]) => '<button data-go="' + id + '"' + (id === v ? ' aria-pressed="true"' : '') + '>' + esc(l) + '</button>').join('') : '';
+  sub.hidden = G[4].length < 2;
+  const sb = $('setbox'); if (sb) sb.style.display = v === 'plan' ? '' : 'none';
+  if (RENDER[v]) RENDER[v]();
+}
+const go = v => { const b = $('t-' + v); if (b) b.click(); else show(v); };
+function buildNav() {
+  const tabs = document.querySelector('.tabs');
+  // keep the original (now hidden) per-view buttons: other code and the tour click them
+  const views = [...new Set(GROUPS.flatMap(g => g[4].map(x => x[0])).concat(['help']))];
+  for (const v of views) { let b = $('t-' + v); if (!b) { b = document.createElement('button'); b.id = 't-' + v; tabs.append(b); } b.style.display = 'none'; b.onclick = () => show(v); }
+  const nav = document.createElement('div'); nav.id = 'mnav'; nav.className = 'tabs'; nav.setAttribute('role', 'tablist');
+  nav.innerHTML = GROUPS.map(([id, l, s]) => '<button role="tab" data-m="' + id + '"><span class="tl">' + esc(l) + '</span><span class="ts">' + esc(s) + '</span></button>').join('');
+  tabs.before(nav); tabs.style.display = 'none';
+  const sub = document.createElement('div'); sub.id = 'subnav'; sub.className = 'subnav'; nav.after(sub);
+  nav.addEventListener('click', e => { const b = e.target.closest('button[data-m]'); if (!b) return; const G = GROUPS.find(x => x[0] === b.dataset.m); go(S.get('last_' + G[0], G[4][0][0])); window.scrollTo({ top: 0 }); });
+  // icons for the main tabs
+  for (const [id, , , icon] of GROUPS) { const m = byName(icon); if (m) { const i = document.createElement('img'); i.src = IMG(m.icon); i.alt = ''; nav.querySelector('[data-m="' + id + '"]').prepend(i); } }
+  // new sections
+  const main = document.querySelector('main');
+  for (const [v, [, title, sub2, icon]] of Object.entries(NEW)) {
+    if ($('v-' + v)) continue;
+    const s = document.createElement('section'); s.id = 'v-' + v; s.hidden = true;
+    const m = byName(icon);
+    s.innerHTML = '<div class="sec-hero">' + (m ? '<img src="' + IMG(m.icon) + '" alt="">' : '') + '<div><b>' + esc(title) + '</b><span>' + esc(sub2) + '</span></div></div><div id="' + v + '-body"><p>Loading…</p></div>';
+    main.append(s);
+  }
+  // flipping settings live inside the Flip plan, not the site header
+  const sb = $('setbox'), vp = $('v-plan'); if (sb && vp) { const hero = vp.querySelector('.sec-hero'); vp.insertBefore(sb, hero ? hero.nextSibling : vp.firstChild); sb.style.marginTop = '12px'; }
+  // the market tab gets dumps, membership and news above the lookup
+  const mk = $('v-mkt'); if (mk && !$('mk-extra')) { const d = document.createElement('div'); d.id = 'mk-extra'; const hero = mk.querySelector('.sec-hero'); mk.insertBefore(d, hero ? hero.nextSibling : mk.firstChild); }
+  // results tab: competition and loot have their own screens; Your edge moved to Money
+}
+
+// ---------- Generic helpers ----------
+function card(title, body, opts = {}) { return '<div class="card' + (opts.cls ? ' ' + opts.cls : '') + '">' + (title ? '<div class="hd">' + (opts.icon ? '<img src="' + IMG(opts.icon) + '" alt="">' : '') + '<div><h3>' + title + '</h3>' + (opts.tag || '') + '</div></div>' : '') + body + '</div>'; }
+const iconOf = n => { const m = byName(n); return m ? m.icon : ''; };
+const lk = (n, label) => { const m = byName(n); return m ? '<a href="#" data-lkgo="' + m.id + '" style="color:inherit">' + esc(label || n) + '</a>' : esc(label || n); };
+const tbl = (head, rows) => '<div class="scroll"><table class="bk"><thead><tr>' + head.map(h => '<th>' + h + '</th>').join('') + '</tr></thead><tbody>' + (rows.join('') || '<tr><td colspan="' + head.length + '">Nothing yet.</td></tr>') + '</tbody></table></div>';
+function people() { const G = A().G(); return [...new Set([...(G.people || []).map(p => p.name), ...(G.trades || []).map(t => t.person)])]; }
+function me() { return A().G().me || ''; }
+
+// ---------- Events from the tracker (loot, KC, slayer, deaths, PK, levels, quests, XP) ----------
+let EV = { list: [], last: 0, t: 0 };
+async function events() {
+  const G = A().G(); if (!G.on || !G.code) return [];
+  if (Date.now() - EV.t < 60e3) return EV.list;
+  try { const j = await A().gFetch('/api/events?since=' + EV.last); if (j.events && j.events.length) { const seen = new Set(EV.list.map(e => e.id)); for (const e of j.events) if (!seen.has(e.id)) EV.list.push(e); EV.last = Math.max(...EV.list.map(e => e.ts)); } EV.t = Date.now(); } catch { }
+  return EV.list;
+}
+const lootValue = e => (e.data.items || []).reduce((a, x) => a + (x.priceEach || 0) * (x.quantity || 0), 0);
+
+// =====================================================================================
+// 1. YOUR EDGE: personal flip analytics
+// =====================================================================================
+function flipsFor(who) { const { D } = A().gData(); return D.flips.filter(f => !who || who === 'All' || f.person === who); }
+function edgeStats(fl) {
+  const by = {};
+  for (const f of fl) {
+    const k = f.id, cost = f.b * f.q, hold = f.bt ? Math.max(.05, (f.ts - f.bt) / HOUR) : null;
+    const e = by[k] = by[k] || { id: k, n: f.n, flips: 0, q: 0, p: 0, win: 0, cost: 0, hold: [], tax: 0 };
+    e.flips++; e.q += f.q; e.p += f.p; e.win += f.p > 0 ? 1 : 0; e.cost += cost; if (hold != null) e.hold.push(hold); e.tax += A().tax(f.s) * f.q;
+  }
+  return Object.values(by).map(e => { const h = e.hold.length ? e.hold.reduce((a, b) => a + b, 0) / e.hold.length : null; return { ...e, h, rd: h ? e.p / e.cost / (h / 24) : null }; });
+}
+function renderEdge() {
+  const G = A().G(), el = $('edge-body');
+  if (!G.on) { el.innerHTML = '<p class="warn">Turn on <b>Group sync</b> at the top to see your own record. Flips are recorded automatically by Dink.</p>'; return; }
+  const who = S.get('edge_who', me() || 'All'), ps = people();
+  const fl = flipsFor(who), st = edgeStats(fl).sort((a, b) => b.p - a.p);
+  const tot = fl.reduce((a, f) => a + f.p, 0), wins = fl.filter(f => f.p > 0).length, tax = st.reduce((a, e) => a + e.tax, 0);
+  const holds = fl.filter(f => f.bt).map(f => (f.ts - f.bt) / HOUR), avgHold = holds.length ? holds.reduce((a, b) => a + b, 0) / holds.length : null;
+  const hours = Array.from({ length: 24 }, () => ({ n: 0, r: 0 }));
+  for (const f of fl) if (f.bt) { const h = new Date(f.bt).getHours(); hours[h].n++; hours[h].r += f.p / (f.b * f.q); }
+  const bestH = hours.map((x, h) => ({ h, n: x.n, r: x.n ? x.r / x.n : 0 })).filter(x => x.n >= 2).sort((a, b) => b.r - a.r).slice(0, 3);
+  const losers = st.filter(e => e.p < 0 && e.flips >= 2);
+  el.innerHTML = '<div class="chips" style="margin-top:10px">' + ['All', ...ps].map(n => '<button data-edgewho="' + esc(n) + '"' + (n === who ? ' style="outline:3px solid var(--acc)"' : '') + '>' + esc(n) + '</button>').join('') + '</div>' +
+    (fl.length ? '<div class="sum" style="margin-top:12px"><div><span>Profit after tax</span><b class="' + (tot >= 0 ? 'up' : 'dn') + '">' + sgn(tot) + '</b><span>' + fl.length + ' flips</span></div><div><span>Win rate</span><b>' + Math.round(wins / fl.length * 100) + '%</b><span>flips that made money</span></div><div><span>Average hold</span><b>' + hrsTxt(avgHold) + '</b><span>buy fill to sale</span></div><div><span>GE tax paid</span><b>' + fmt(tax) + '</b><span>2% on sales</span></div></div>' +
+      (bestH.length ? '<p class="ex" style="font-style:normal;margin-top:10px">Your best times to buy (by return per flip): ' + bestH.map(x => '<b>' + String(x.h).padStart(2, '0') + ':00</b> (' + pc(x.r) + ', ' + x.n + ' flips)').join(' · ') + '</p>' : '') +
+      (losers.length ? '<p class="warn">Items that keep losing you money: ' + losers.map(e => lk(e.n) + ' (' + sgn(e.p) + ' over ' + e.flips + ')').join(', ') + '. They are tagged on your flip plan.</p>' : '') +
+      '<h2>Item by item</h2>' + tbl(['Item', 'Flips', 'Win rate', 'Profit', 'Avg hold', 'Return per day<span class="qm" tabindex="0" role="button">?<span class="tipbox">Profit divided by gold tied up, per day held. Higher means the item earns faster for the cash it needs.</span></span>'],
+        st.map(e => '<tr><td>' + lk(e.n) + '</td><td>' + e.flips + '</td><td>' + Math.round(e.win / e.flips * 100) + '%</td><td class="' + (e.p >= 0 ? 'up' : 'dn') + '">' + sgn(e.p) + '</td><td>' + hrsTxt(e.h) + '</td><td>' + (e.rd != null ? pc(e.rd) : '—') + '</td></tr>'))
+      : '<p style="margin-top:12px">No completed flips yet for ' + esc(who) + '. Once a buy and its sale both come through Dink, they show up here.</p>');
+}
+function cardTag(id) {
+  const out = [];
+  try {
+    const G = A().G(); if (G.on && me()) { const e = edgeStats(flipsFor(me())).find(x => x.id === id); if (e && e.flips >= 2) out.push(e.p < 0 ? '<span class="tag L" title="Your own record on this item">You lost ' + fmt(-e.p) + ' over ' + e.flips + '</span>' : '<span class="tag H" title="Your own record on this item">Your record ' + sgn(e.p) + '</span>'); }
+    if (NEWS_IDS.has(id)) out.push('<span class="tag M" title="Mentioned in recent game news. Prices often move on update day.">In the news</span>');
+  } catch { }
+  return out.length ? ' ' + out.join(' ') : '';
+}
+
+// =====================================================================================
+// 2. FILL CHECK: will my buy offer fill?
+// =====================================================================================
+const TS = {};
+async function series(id) { const c = TS[id]; if (c && Date.now() - c.t < 5 * 6e4) return c.d; const j = await fetch('https://prices.runescape.wiki/api/v1/osrs/timeseries?timestep=5m&id=' + id).then(r => r.json()).catch(() => null); const d = j && j.data || []; TS[id] = { t: Date.now(), d }; return d; }
+const SHARE = .25;   // assume we get about a quarter of the matching sell volume (other buyers compete at the same price)
+function fillCheck(d, price, qty, hours) {
+  const last = d.filter(x => x.timestamp * 1000 > Date.now() - DAY && x.avgLowPrice && x.lowPriceVolume);
+  if (last.length < 12) return null;
+  const span = Math.max(1, (Date.now() - last[0].timestamp * 1000) / HOUR), k = hours / span * SHARE;
+  const vol = p => last.reduce((a, x) => a + (x.avgLowPrice <= p ? x.lowPriceVolume : 0), 0);
+  const exp = vol(price) * k, chance = Math.min(1, exp / qty);
+  const prices = [...new Set(last.map(x => x.avgLowPrice))].sort((a, b) => a - b);
+  const need = prices.find(p => vol(p) * k >= qty);
+  return { chance, exp, need };
+}
+let fillBusy = false;
+async function annotateFills() {
+  if (fillBusy) return; fillBusy = true;
+  try {
+    const hrs = A().hrs();
+    for (const c of document.querySelectorAll('#plan .card')) {
+      const btn = c.querySelector('[data-placed]'); if (!btn || c.querySelector('.fillchk')) continue;
+      const id = +btn.dataset.placed, p = A().plan().find(x => x.id === id); if (!p) continue;
+      const d = await series(id), f = fillCheck(d, p.b, p.q, hrs);
+      const el = document.createElement('p'); el.className = 'fillchk'; el.style.cssText = 'font-size:13px;margin:6px 0 0;color:var(--mut)';
+      el.innerHTML = f ? 'Fill check: about <b style="color:var(--ink)">' + Math.round(f.chance * 100) + '%</b> of ' + p.q.toLocaleString() + ' likely to fill in ' + (hrs < 1 ? Math.round(hrs * 60) + ' min' : hrs + ' h') + '.' + (f.chance < .9 && f.need ? ' To fill all, offer about <b style="color:var(--ink)">' + f.need.toLocaleString() + '</b> gp.' : '') + ' <span class="qm" tabindex="0" role="button">?<span class="tipbox">From the last 24 hours of trades: how much sold at or below your offer price, scaled to your trading time, assuming you win about 1 in 4 of those sales against other buyers.</span></span>'
+        : 'Fill check: not enough recent trades to estimate.';
+      const act = c.querySelector('.act'); if (act) act.after(el);
+    }
+    for (const c of document.querySelectorAll('#g-open .card')) {
+      if (c.querySelector('.fillchk') || !/Buying/.test(c.innerText)) continue;
+      const nm = c.querySelector('h3') && c.querySelector('h3').textContent, m = byName(nm); if (!m) continue;
+      const kv = c.innerText.match(/Filled so far\s*([\d,]+)(?:\s*of\s*([\d,]+))?[\s\S]*Offer price\s*([\d,]+)/); if (!kv) continue;
+      const done = +kv[1].replace(/,/g, ''), want = kv[2] ? +kv[2].replace(/,/g, '') : 0, price = +kv[3].replace(/,/g, ''); if (!want || want <= done) continue;
+      const f = fillCheck(await series(m.id), price, want - done, A().hrs()); if (!f) continue;
+      const el = document.createElement('p'); el.className = 'fillchk'; el.style.cssText = 'font-size:13px;margin:6px 0 0';
+      el.innerHTML = f.chance >= .9 ? 'On track: the rest should fill at this price.' : 'Only about <b>' + Math.round(f.chance * 100) + '%</b> of the rest likely to fill.' + (f.need ? ' Raise to about <b>' + f.need.toLocaleString() + '</b> gp to fill it.' : '');
+      c.append(el);
+    }
+  } finally { fillBusy = false; }
+}
+
+// =====================================================================================
+// 6 + 10 + 11. MARKET EXTRAS: dumps & spikes, membership with gold, game news
+// =====================================================================================
+let FIVE = null, FIVE_T = 0, NEWS_IDS = new Set(), SEEN_DUMP = S.get('seen_dump', {});
+async function fiveMin() { if (FIVE && Date.now() - FIVE_T < 110e3) return FIVE; const j = await fetch('https://prices.runescape.wiki/api/v1/osrs/5m').then(r => r.json()).catch(() => null); if (j) { FIVE = j.data; FIVE_T = Date.now(); } return FIVE; }
+function moves() {
+  const D = A().D24(), F = FIVE || {}, out = { dump: [], spike: [], thin: [] };
+  for (const id in F) {
+    const f = F[id], d = D[id], m = A().byId(+id); if (!f || !d || !m || !d.avgLowPrice || !d.avgHighPrice) continue;
+    const vol24 = (d.highPriceVolume || 0) + (d.lowPriceVolume || 0);
+    if (d.avgLowPrice < 1000) continue;
+    if (f.avgLowPrice && f.lowPriceVolume >= 3) {
+      const ch = f.avgLowPrice / d.avgLowPrice - 1;
+      if (ch <= -.08) (vol24 >= 300 ? out.dump : out.thin).push({ id: +id, m, ch, p: f.avgLowPrice, ref: d.avgLowPrice, sell: d.avgHighPrice, v: f.lowPriceVolume, vol24 });
+    }
+    if (f.avgHighPrice && f.highPriceVolume >= 3) {
+      const ch = f.avgHighPrice / d.avgHighPrice - 1;
+      if (ch >= .1) (vol24 >= 300 ? out.spike : out.thin).push({ id: +id, m, ch, p: f.avgHighPrice, ref: d.avgHighPrice, v: f.highPriceVolume, vol24 });
+    }
+  }
+  out.dump.sort((a, b) => a.ch - b.ch); out.spike.sort((a, b) => b.ch - a.ch); out.thin.sort((a, b) => Math.abs(b.ch) - Math.abs(a.ch));
+  return out;
+}
+async function renderMarketExtras() {
+  const el = $('mk-extra'); if (!el) return;
+  await fiveMin(); const mv = moves(), L = A().LAT();
+  // alerts for new dumps
+  if (S.get('dump_alerts', 0)) for (const x of mv.dump.slice(0, 5)) { if (!SEEN_DUMP[x.id] || Date.now() - SEEN_DUMP[x.id] > 6 * HOUR) { SEEN_DUMP[x.id] = Date.now(); A().alertOut('Dump: ' + x.m.name, 'Trading ' + pc(x.ch) + ' below its 24h average at ' + x.p.toLocaleString() + ' gp'); } }
+  S.set('seen_dump', SEEN_DUMP);
+  const row = (x, dump) => { const margin = dump ? x.sell - A().tax(x.sell) - x.p : null; return '<tr><td><img src="' + IMG(x.m.icon) + '" alt="" style="width:22px;height:22px;vertical-align:middle;margin-right:6px">' + lk(x.m.name) + '</td><td class="' + (dump ? 'dn' : 'up') + '">' + pc(x.ch) + '</td><td>' + x.p.toLocaleString() + '</td><td>' + x.ref.toLocaleString() + '</td>' + (dump ? '<td class="' + (margin > 0 ? 'up' : 'dn') + '">' + (margin > 0 ? '+' : '') + margin.toLocaleString() + '</td>' : '') + '<td>' + x.v.toLocaleString() + '</td></tr>'; };
+  // membership with gold
+  const bond = L[13190] ? L[13190].high : 0;
+  let cover = '';
+  try { const fl = flipsFor(me()).filter(f => f.ts > Date.now() - 14 * DAY), p14 = fl.reduce((a, f) => a + f.p, 0); if (fl.length && bond) cover = '<span>Your flips (last 14 days): ' + sgn(p14) + ' = ' + Math.round(p14 / bond * 100) + '% of a bond</span>'; } catch { }
+  // news
+  const news = await load('news');
+  el.innerHTML = '<div class="sum" style="margin-top:14px"><div><span>Old school bond</span><b>' + fmt(bond) + '</b><span>14 days of membership</span></div><div><span>Membership with gold</span><b>' + fmt(bond / 14) + '</b><span>per day · ' + fmt(bond / 14 * 30) + ' per 30 days</span></div>' + (cover ? '<div><span>Paid by flipping?</span><b>' + cover.replace(/<\/?span>/g, '').split('=')[1] + '</b>' + cover + '</div>' : '') + '</div>' +
+    '<h2>Dumps right now<span class="qm" tabindex="0" role="button">?<span class="tipbox">Items selling at least 8% under their 24-hour average in the last 5 minutes, on items with real volume (300+ trades a day). "Margin to average" is the 24h average sell price, after tax, minus today\'s dump price. Check the GE window before buying: a dump can keep falling.</span></span></h2>' +
+    '<label style="flex-direction:row;align-items:center;gap:8px;font-weight:400;font-size:14px"><input type="checkbox" id="dumpAlert" style="width:18px;height:18px;min-height:0"' + (S.get('dump_alerts', 0) ? ' checked' : '') + '> Alert me about new dumps (uses the Alerts button at the top)</label>' +
+    tbl(['Item', 'Vs 24h', 'Selling at', '24h average', 'Margin to average', '5-min trades'], mv.dump.slice(0, 10).map(x => row(x, true))) +
+    '<h2>Spikes right now</h2>' + tbl(['Item', 'Vs 24h', 'Buying at', '24h average', '5-min trades'], mv.spike.slice(0, 8).map(x => row(x, false))) +
+    (mv.thin.length ? '<p class="warn" style="font-size:14px">Thin-market warning: ' + mv.thin.slice(0, 6).map(x => esc(x.m.name) + ' ' + pc(x.ch)).join(', ') + '. Big moves on items with few trades are often manipulation. Avoid.</p>' : '') +
+    (news && news.items && news.items.length ? '<h2>Game news<span class="qm" tabindex="0" role="button">?<span class="tipbox">Latest Old School news posts. Tradeable items named in a post are listed under it and tagged "In the news" on your flip plan. Prices often move on update day.</span></span></h2>' + newsHtml(news) : '');
+  const cb = $('dumpAlert'); if (cb) cb.onchange = () => { S.set('dump_alerts', cb.checked ? 1 : 0); if (cb.checked) A().toast('Dump alerts on. Make sure Alerts (top of page) are turned on too.'); };
+}
+const STOP = new Set(['bones', 'coal', 'logs', 'feather', 'feathers', 'needle', 'hammer', 'bucket', 'knife', 'chisel', 'rope', 'spade', 'jug', 'cake', 'bread', 'pie', 'egg', 'water', 'clay', 'tin', 'iron', 'gold', 'silver', 'copper', 'bronze', 'steel', 'black', 'white', 'rune', 'runes', 'coins', 'key', 'map', 'staff', 'cape', 'boots', 'gloves', 'shield', 'potion', 'leather', 'ashes', 'shark', 'cheese', 'mushroom', 'seaweed', 'grapes', 'eye', 'tooth', 'axe', 'pickaxe', 'harpoon', 'net', 'tiara', 'book', 'ring', 'amulet', 'necklace', 'bracelet', 'arrow', 'bolts', 'bow', 'crossbow', 'sword', 'dagger', 'mace', 'whip', 'claws', 'spear', 'hasta', 'banana', 'cabbage', 'onion', 'potato', 'tomato', 'cog', 'barrel', 'chest', 'present', 'plank', 'nails', 'string', 'hat', 'mask', 'scroll', 'trident', 'crystal', 'shards', 'shard', 'scale', 'scales', 'sack', 'sacks', 'herb', 'seed', 'seeds']);
+let NEWS_MATCH = null;
+function newsMatches(text) {
+  if (!NEWS_MATCH) { NEWS_MATCH = A().map().filter(m => m.name.length >= 6 && !STOP.has(m.name.toLowerCase()) && !/\(\d\)$/.test(m.name)).sort((a, b) => b.name.length - a.name.length); }
+  const t = ' ' + text.toLowerCase().replace(/[^a-z0-9' ]/g, ' ').replace(/\s+/g, ' ') + ' ', hit = [];
+  let rest = t;
+  for (const m of NEWS_MATCH) { const k = ' ' + m.name.toLowerCase().replace(/[^a-z0-9' ]/g, ' ') + ' '; if (rest.includes(k)) { hit.push(m); rest = rest.split(k).join(' '); if (hit.length >= 12) break; } }
+  return hit;
+}
+function newsHtml(news) {
+  return news.items.slice(0, 6).map(n => { const ms = newsMatches(n.t + ' ' + n.x), d = Date.parse(n.d); if (Date.now() - d < 7 * DAY) ms.forEach(m => NEWS_IDS.add(m.id));
+    return '<div class="card" style="margin-top:8px"><h3 style="margin:0"><a href="' + esc(n.u) + '" target="_blank" rel="noopener" style="color:inherit">' + esc(n.t) + '</a></h3><small style="color:var(--mut)">' + (d ? new Date(d).toLocaleDateString() : '') + '</small>' +
+      (ms.length ? '<p style="font-size:14px;margin:6px 0 0">Items mentioned: ' + ms.map(m => '<a href="#" data-lkgo="' + m.id + '">' + esc(m.name) + '</a>').join(', ') + '</p>' : '') + '</div>'; }).join('');
+}
+
+// =====================================================================================
+// 8. MONEY MAKERS & RUNS
+// =====================================================================================
+function questNames() { return DATA._qn || null; }
+async function reqCheck(g) {
+  const qs = await load('quests'); const QN = new Set(Object.keys(qs || {}));
+  const sk = Object.entries(g.sk || {}).filter(([s, l]) => lvl(s) < l).map(([s, l]) => s + ' ' + l);
+  const q = (g.q || []).filter(x => QN.has(x) && !PF.done.has(x));
+  return { ok: !sk.length && !q.length, miss: [...sk, ...q] };
+}
+function mmgProfit(g) {
+  const side = (list, isOut) => { let live = 0, wiki = 0, miss = 0; for (const [n, q, , v] of list) { const p = isOut ? sellPx(n, v) : buyPx(n, v); if (p == null) miss++; live += (p || 0) * q; wiki += (v || 0) * q; } return { live, wiki, miss }; };
+  const o = side(g.out, true), i = side(g.in, false);
+  const wikiCalc = o.wiki - i.wiki, consistent = Math.abs(wikiCalc - g.v) <= Math.max(2000, Math.abs(g.v) * .03);
+  return { live: o.live - i.live, consistent, miss: o.miss + i.miss };
+}
+const recurMs = s => { const m = String(s).toLowerCase().match(/([\d.]+)\s*(minute|hour|day|week)/); if (!m) return /daily|day/.test(s) ? DAY : /week/.test(s) ? 7 * DAY : null; return +m[1] * { minute: 6e4, hour: HOUR, day: DAY, week: 7 * DAY }[m[2]]; };
+async function renderRuns() {
+  const el = $('runs-body'); await profile(); const mm = await load('mmg'); if (!mm) { el.innerHTML = '<p>Money-making data is still building. Check back in a few minutes.</p>'; return; }
+  const RT = S.get('runs', {}), memOnly = S.get('mm_f2p', 0);
+  const runs = [], all = [];
+  for (const g of mm) {
+    if (memOnly && g.mem) continue;
+    const pr = mmgProfit(g); if (!pr.consistent) continue;          // only show guides whose maths we can reproduce exactly
+    const rq = await reqCheck(g);
+    const x = { g, pr, rq };
+    if (g.rec) runs.push(x); else all.push(x);
+  }
+  runs.sort((a, b) => (b.rq.ok - a.rq.ok) || b.pr.live - a.pr.live);
+  all.sort((a, b) => (b.rq.ok - a.rq.ok) || b.pr.live - a.pr.live);
+  const runRow = x => { const ms = recurMs(x.g.rec), last = RT[x.g.pg], ready = !last || !ms || Date.now() - last >= ms;
+    return '<tr><td><a href="https://oldschool.runescape.wiki/w/Money_making_guide/' + encodeURIComponent(x.g.pg.replace(/ /g, '_')) + '" target="_blank" rel="noopener" style="color:inherit">' + esc(x.g.a || x.g.pg) + '</a>' + (x.rq.ok ? '' : '<br><small class="dn">Needs ' + esc(x.rq.miss.slice(0, 3).join(', ')) + '</small>') + '</td><td class="' + (x.pr.live >= 0 ? 'up' : 'dn') + '">' + sgn(x.pr.live) + '</td><td>' + esc(x.g.rec) + '</td><td>' + Math.round(x.g.time) + ' min</td><td>' + (ready ? '<b class="up">Ready</b>' : 'in ' + hrsTxt((last + ms - Date.now()) / HOUR)) + '</td><td><button class="alt" data-rundone="' + esc(x.g.pg) + '" style="min-height:32px;padding:2px 10px;font-size:13px">Did it</button></td></tr>'; };
+  const allRow = x => '<tr><td><a href="https://oldschool.runescape.wiki/w/Money_making_guide/' + encodeURIComponent(x.g.pg.replace(/ /g, '_')) + '" target="_blank" rel="noopener" style="color:inherit">' + esc(x.g.a || x.g.pg) + '</a>' + (x.rq.ok ? '' : '<br><small class="dn">Needs ' + esc(x.rq.miss.slice(0, 3).join(', ')) + '</small>') + '</td><td>' + esc(x.g.cat) + '</td><td class="' + (x.pr.live >= 0 ? 'up' : 'dn') + '">' + sgn(x.pr.live) + '</td><td>' + (x.g.mem ? 'Members' : 'F2P') + '</td></tr>';
+  el.innerHTML = '<label style="flex-direction:row;align-items:center;gap:8px;font-weight:400;font-size:14px;margin-top:12px"><input type="checkbox" id="mmF2p" style="width:18px;height:18px;min-height:0"' + (memOnly ? ' checked' : '') + '> Free-to-play only</label>' +
+    '<h2>Daily and weekly runs<span class="qm" tabindex="0" role="button">?<span class="tipbox">Profit per run at live GE prices (inputs at the instant-buy price, outputs at the instant-sell price after tax). Tap Did it when you finish a run; the timer says when it\'s ready again, and Home reminds you.</span></span></h2>' +
+    tbl(['Run', 'Profit per run', 'Repeats every', 'Takes', 'Status', ''], runs.map(runRow)) +
+    '<h2>Every money maker you can do<span class="qm" tabindex="0" role="button">?<span class="tipbox">Profit per hour from the OSRS Wiki money-making guides, re-priced live. Ones you can do with your levels and quests come first. Guides we can\'t re-price exactly are left out rather than guessed.</span></span></h2>' +
+    tbl(['Method', 'Type', 'Profit per hour', ''], all.slice(0, 60).map(allRow)) +
+    '<p class="ex" style="font-style:normal;font-size:13px">Data: OSRS Wiki money-making guides (CC BY-NC-SA 3.0), re-priced with live GE prices.</p>';
+  $('mmF2p').onchange = e => { S.set('mm_f2p', e.target.checked ? 1 : 0); renderRuns(); };
+}
+function runsReady(mm) { const RT = S.get('runs', {}); return (mm || []).filter(g => g.rec && RT[g.pg]).map(g => ({ g, at: RT[g.pg] + (recurMs(g.rec) || 0) })).filter(x => x.at <= Date.now()); }
+
+// =====================================================================================
+// 3. SKILLS: GP per XP at live prices
+// =====================================================================================
+async function renderSkills() {
+  const el = $('skills-body'); await profile(); const rc = await load('recipes'); if (!rc) { el.innerHTML = '<p>Recipe data is still building.</p>'; return; }
+  const skills = [...new Set(rc.map(r => r.s))].filter(s => !['Attack', 'Strength', 'Defence', 'Ranged', 'Hitpoints'].includes(s)).sort();
+  const sk = S.get('sk_skill', 'Prayer'), cur = lvl(sk), tgt = Math.min(99, Math.max(cur + 1, S.get('sk_tgt_' + sk, Math.min(99, cur + 5))));
+  const need = Math.max(0, XP[tgt] - xpOf(sk)), sort = S.get('sk_sort', 'cheap');
+  let skipped = 0;
+  const rows = rc.filter(r => r.s === sk && r.l <= Math.max(cur + 5, 1)).map(r => {
+    let cost = 0, ok = true; for (const [n, q] of r.m) { const p = buyPx(n); if (p == null) { ok = false; break; } cost += p * q; }
+    if (!ok) { skipped++; return null; }
+    const outP = sellPx(r.n), gain = outP != null ? outP * r.oq : 0;
+    const net = gain - cost, gpxp = -net / r.xp, xph = r.t > 0 ? r.xp * 3600 / (r.t * .6) : null;
+    return { r, net, gpxp, xph, sellable: outP != null, locked: r.l > cur };
+  }).filter(Boolean);
+  // drop exact duplicates
+  const seen = new Set(), uniq = rows.filter(x => { const k = x.r.n + '|' + x.r.xp + '|' + x.r.f + '|' + x.r.m.map(m => m[0]).join(','); if (seen.has(k)) return false; seen.add(k); return true; });
+  uniq.sort((a, b) => (a.locked - b.locked) || (sort === 'fast' ? (b.xph || 0) - (a.xph || 0) : a.gpxp - b.gpxp));
+  el.innerHTML = '<div class="f" style="max-width:760px;margin-top:10px"><label>Skill<select id="skSel">' + skills.map(s => '<option' + (s === sk ? ' selected' : '') + '>' + s + '</option>').join('') + '</select></label><label>Goal level<input id="skTgt" inputmode="numeric" value="' + tgt + '"></label><label>Sort by<select id="skSort"><option value="cheap"' + (sort === 'cheap' ? ' selected' : '') + '>Cheapest per XP</option><option value="fast"' + (sort === 'fast' ? ' selected' : '') + '>Fastest XP</option></select></label></div>' +
+    '<div class="sum" style="margin-top:12px"><div><span>' + esc(sk) + ' level</span><b>' + cur + '</b><span>' + PF.src + '</span></div><div><span>XP to level ' + tgt + '</span><b>' + fmt(need) + '</b></div><div><span>Cheapest method</span><b>' + (uniq.find(x => !x.locked) ? esc(uniq.filter(x => !x.locked).sort((a, b) => a.gpxp - b.gpxp)[0].r.n) : '—') + '</b>' + (uniq.find(x => !x.locked) ? '<span>' + gpx(uniq.filter(x => !x.locked).sort((a, b) => a.gpxp - b.gpxp)[0].gpxp) + ' per XP</span>' : '') + '</div></div>' +
+    tbl(['Method', 'Level', 'XP each', 'GP per XP<span class="qm" tabindex="0" role="button">?<span class="tipbox">Cost per XP at live prices: materials at the instant-buy price, minus what the product sells for after tax. Negative means you make money while training.</span></span>', 'XP/hour', 'Cost to goal', 'Time to goal'],
+      uniq.slice(0, 40).map(x => '<tr' + (x.locked ? ' style="opacity:.5"' : '') + '><td>' + lk(x.r.n) + (x.r.f ? ' <small style="color:var(--mut)">at ' + esc(x.r.f) + '</small>' : '') + (x.r.m.length ? '<br><small style="color:var(--mut)">' + esc(x.r.m.map(m => (m[1] !== 1 ? m[1] + '× ' : '') + m[0]).join(' + ')) + '</small>' : '') + (x.sellable ? '' : ' <small style="color:var(--mut)">(product not sellable)</small>') + '</td><td>' + x.r.l + (x.locked ? ' 🔒' : '') + '</td><td>' + x.r.xp + '</td><td class="' + (x.gpxp <= 0 ? 'up' : '') + '">' + gpx(x.gpxp) + '</td><td>' + (x.xph ? fmt(x.xph) : '—') + '</td><td class="' + (x.gpxp <= 0 ? 'up' : 'dn') + '">' + (need ? sgn(-x.gpxp * need) : '—') + '</td><td>' + (x.xph && need ? hrsTxt(need / x.xph) : '—') + '</td></tr>')) +
+    '<p class="ex" style="font-style:normal;font-size:13px">XP/hour assumes no banking or walking, so real rates are lower for bank-heavy methods. ' + (skipped ? skipped + ' methods with ingredients that aren\'t on the GE are hidden. ' : '') + 'Combat skills: use Gear → Train. Data: OSRS Wiki recipes (CC BY-NC-SA 3.0) and live GE prices.</p>';
+  $('skSel').onchange = e => { S.set('sk_skill', e.target.value); renderSkills(); };
+  $('skTgt').onchange = e => { S.set('sk_tgt_' + sk, Math.max(1, Math.min(99, parseInt(e.target.value) || cur + 1))); renderSkills(); };
+  $('skSort').onchange = e => { S.set('sk_sort', e.target.value); renderSkills(); };
+}
+const gpx = v => (v <= 0 ? '+' : '−') + Math.abs(v).toFixed(Math.abs(v) < 10 ? 1 : 0) + ' gp';
+
+// =====================================================================================
+// 5. GOALS: quest requirement tree
+// =====================================================================================
+const qn = n => String(n).replace(/_/g, ' ').replace(/\//g, ' - ').replace(/\s+/g, ' ').trim();
+function questTree(qs, name, acc = new Set()) { const q = qs[name]; if (!q) return acc; for (const p0 of q.pre) { const p = qn(p0); if (acc.has(p)) continue; acc.add(p); questTree(qs, qs[p] ? p : p0, acc); } return acc; }
+async function renderGoals() {
+  const el = $('goals-body'); await profile(); const qs = await load('quests'); if (!qs) { el.innerHTML = '<p>Quest data is still building.</p>'; return; }
+  const names = Object.keys(qs).sort(), goal = S.get('goal', 'Monkey Madness II'), q = qs[goal];
+  const tree = [...questTree(qs, goal)];
+  const doneQ = n => PF.done.has(n) || (n.includes(' - ') && PF.done.has(n)) || (!n.includes(' - ') && PF.done.has(n));
+  const todo = tree.filter(n => !doneQ(n)), done = tree.filter(doneQ);
+  const skillNeed = {}; for (const n of [goal, ...tree]) { const r = qs[n] || qs[n.split(' - ')[0]]; if (!r) continue; for (const [s, l] of Object.entries(r.sk)) skillNeed[s] = Math.max(skillNeed[s] || 0, l); }
+  const gaps = Object.entries(skillNeed).map(([s, l]) => ({ s, l, cur: lvl(s), xp: Math.max(0, XP[l] - xpOf(s)) })).sort((a, b) => b.xp - a.xp);
+  const short = gaps.filter(g => g.cur < g.l);
+  // order quests: ones whose own prerequisites are done first
+  const order = todo.map(n => { const r = qs[n] || qs[n.split(' - ')[0]] || { pre: [], sk: {} }; const blocked = r.pre.filter(p => !doneQ(p)).length, lv = Object.entries(r.sk).filter(([s, l]) => lvl(s) < l); return { n, r, blocked, lv }; }).sort((a, b) => a.blocked - b.blocked || a.lv.length - b.lv.length);
+  const isDone = PF.done.has(goal);
+  el.innerHTML = '<div class="f" style="max-width:640px;margin-top:10px"><label>Goal quest<input id="goalIn" list="goalList" value="' + esc(goal) + '" autocomplete="off"><datalist id="goalList">' + names.map(n => '<option value="' + esc(n) + '">').join('') + '</datalist></label></div>' +
+    (isDone ? '<p class="warn" style="margin-top:12px">You\'ve already completed ' + esc(goal) + '. Pick another goal.</p>' :
+      '<div class="sum" style="margin-top:12px"><div><span>Quests still to do</span><b>' + todo.length + '</b><span>of ' + tree.length + ' required</span></div><div><span>Levels short</span><b>' + short.length + '</b><span>' + short.map(g => g.s).join(', ') + '</span></div><div><span>Difficulty · length</span><b>' + esc(q ? q.d : '') + '</b><span>' + esc(q ? q.len : '') + '</span></div><div><span>Profile</span><b>' + PF.done.size + ' quests done</b><span>' + PF.src + '</span></div></div>' +
+      (short.length ? '<h2>Levels to train</h2>' + tbl(['Skill', 'You', 'Needed', 'XP to go', ''], short.map(g => '<tr><td>' + g.s + '</td><td>' + g.cur + '</td><td>' + g.l + '</td><td>' + fmt(g.xp) + '</td><td>' + (['Attack', 'Strength', 'Defence', 'Ranged', 'Magic', 'Hitpoints'].includes(g.s) ? '<button class="alt" data-go="gear" style="min-height:32px;padding:2px 10px;font-size:13px">Plan gear</button>' : '<button class="alt" data-skgo="' + g.s + '|' + g.l + '" style="min-height:32px;padding:2px 10px;font-size:13px">Cheapest way</button>') + '</td></tr>')) : '<p style="margin-top:12px">Your levels already meet every requirement.</p>') +
+      '<h2>Quests in a sensible order</h2>' + tbl(['Quest', 'Ready?', 'Difficulty'], order.map(o => '<tr><td><a href="https://oldschool.runescape.wiki/w/' + encodeURIComponent(o.n.split(' - ')[0].replace(/ /g, '_')) + '" target="_blank" rel="noopener" style="color:inherit">' + esc(o.n) + '</a></td><td>' + (o.blocked ? '<span class="dn">after ' + o.blocked + ' more quest' + (o.blocked > 1 ? 's' : '') + '</span>' : o.lv.length ? '<span class="dn">needs ' + esc(o.lv.map(([s, l]) => s + ' ' + l).join(', ')) + '</span>' : '<b class="up">Ready now</b>') + '</td><td>' + esc(o.r.d || '') + '</td></tr>')) +
+      (done.length ? '<details style="margin-top:12px"><summary>Already done (' + done.length + ')</summary><p style="font-size:14px">' + done.map(esc).join(', ') + '</p></details>' : '')) +
+    '<p class="ex" style="font-style:normal;font-size:13px">Requirements from the OSRS Wiki quest data (CC BY-NC-SA 3.0); boostable levels are counted as needed. Completed quests update automatically through Dink, or tick them in Gear → My levels and quests.</p>';
+  const inp = $('goalIn'); inp.onchange = () => { if (qs[inp.value]) { S.set('goal', inp.value); renderGoals(); } };
+}
+async function goalSummary() { const qs = await load('quests'); if (!qs) return null; const goal = S.get('goal', 'Monkey Madness II'); if (PF.done.has(goal)) return { goal, done: true }; const tree = [...questTree(qs, goal)], todo = tree.filter(n => !PF.done.has(n)); const need = {}; for (const n of [goal, ...tree]) { const r = qs[n] || qs[n.split(' - ')[0]]; if (r) for (const [s, l] of Object.entries(r.sk)) need[s] = Math.max(need[s] || 0, l); } const short = Object.entries(need).filter(([s, l]) => lvl(s) < l); return { goal, todo: todo.length, total: tree.length, short }; }
+
+// =====================================================================================
+// 7. SLAYER
+// =====================================================================================
+async function renderSlayer() {
+  const el = $('slayer-body'); await profile(); const [sl, dr] = await Promise.all([load('slayer'), load('drops')]); if (!sl) { el.innerHTML = '<p>Slayer data is still building.</p>'; return; }
+  const cats = [...new Set(sl.flatMap(m => m.cat))].filter(c => c !== 'Bosses').sort(), task = S.get('task', 'Abyssal Demons');
+  const mons = sl.filter(m => m.cat.includes(task)).sort((a, b) => a.lv - b.lv || a.cb - b.cb);
+  const sLv = lvl('Slayer');
+  const rows = mons.map(m => { const gp = lootPerKill(dr, m.pg); return '<tr' + (m.lv > sLv ? ' style="opacity:.5"' : '') + '><td><a href="https://oldschool.runescape.wiki/w/' + encodeURIComponent(m.pg.replace(/ /g, '_')) + '" target="_blank" rel="noopener" style="color:inherit">' + esc(m.n) + '</a></td><td>' + (m.lv || 1) + (m.lv > sLv ? ' 🔒' : '') + '</td><td>' + m.cb + '</td><td>' + m.hp + '</td><td>' + (gp != null ? fmt(gp) : '—') + '</td><td>' + esc(m.by.map(x => x[0].toUpperCase() + x.slice(1)).join(', ')) + '</td><td><button class="alt" data-slgear="' + esc(m.n) + '" style="min-height:32px;padding:2px 10px;font-size:13px">Plan gear</button></td></tr>'; });
+  el.innerHTML = '<div class="f" style="max-width:640px;margin-top:10px"><label>Your task<select id="taskSel">' + cats.map(c => '<option' + (c === task ? ' selected' : '') + '>' + esc(c) + '</option>').join('') + '</select></label></div>' +
+    '<div class="sum" style="margin-top:12px"><div><span>Slayer level</span><b>' + sLv + '</b><span>' + PF.src + '</span></div><div><span>Slayer XP per kill</span><b>= monster HP</b><span>for most monsters</span></div></div>' +
+    tbl(['Monster', 'Slayer level', 'Combat', 'Hitpoints', 'Loot per kill<span class="qm" tabindex="0" role="button">?<span class="tipbox">Average value of the drop table at live GE prices (instant-sell, after tax). Untradeable drops count as 0.</span></span>', 'Assigned by', ''], rows) +
+    '<p class="ex" style="font-style:normal;font-size:13px">Plan gear opens the Gear planner against that monster with your budget and levels. Data: OSRS Wiki monster and drop data (CC BY-NC-SA 3.0).</p>';
+  $('taskSel').onchange = e => { S.set('task', e.target.value); renderSlayer(); };
+}
+function lootPerKill(dr, page, pref) {
+  const lines = dr && dr[page]; if (!lines || !lines.length) return null;
+  const srcs = [...new Set(lines.map(l => l[4]))], use = pref ? srcs.find(s => s.toLowerCase().includes(pref)) : (srcs.find(s => /post-quest|standard|normal/i.test(s)) || srcs[0]);
+  let v = 0; for (const [n, q, rate, rolls, src] of lines) { if (src !== use) continue; const p = sellPx(n); if (p) v += p * q * rate * (rolls || 1); }
+  return v;
+}
+
+// =====================================================================================
+// 14. COMPETITION   9. LOOT & DROPS
+// =====================================================================================
+function weekStart() { const d = new Date(); d.setUTCHours(0, 0, 0, 0); const dow = (d.getUTCDay() + 6) % 7; return d.getTime() - dow * DAY; }
+async function renderComp() {
+  const el = $('comp-body'), G = A().G();
+  if (!G.on) { el.innerHTML = '<p class="warn">Turn on <b>Group sync</b> to join the weekly competition.</p>'; return; }
+  const ev = await events(), ws = weekStart(), ps = people();
+  const flips = flipsFor('All').filter(f => f.ts >= ws);
+  const board = ps.map(p => {
+    const fp = flips.filter(f => f.person === p).reduce((a, f) => a + f.p, 0);
+    const xs = ev.filter(e => e.person === p && e.type === 'XP').sort((a, b) => a.ts - b.ts);
+    const before = xs.filter(e => e.ts < ws).pop() || xs.find(e => e.ts >= ws), after = xs[xs.length - 1];
+    const xp = before && after && after.ts >= ws ? (after.data.total || 0) - (before.data.total || 0) : null;
+    const loot = ev.filter(e => e.person === p && e.type === 'LOOT' && e.ts >= ws).reduce((a, e) => a + lootValue(e), 0);
+    return { p, fp, xp, loot };
+  });
+  const medal = (arr, k) => { const s = [...arr].filter(x => x[k] != null).sort((a, b) => b[k] - a[k]); return x => { const i = s.indexOf(x); return i === 0 && x[k] > 0 ? ' 🥇' : i === 1 && x[k] > 0 ? ' 🥈' : i === 2 && x[k] > 0 ? ' 🥉' : ''; }; };
+  const mf = medal(board, 'fp'), mx = medal(board, 'xp'), ml = medal(board, 'loot');
+  const end = new Date(ws + 7 * DAY);
+  el.innerHTML = '<p style="margin-top:12px">Week of ' + new Date(ws).toLocaleDateString(undefined, { timeZone: 'UTC' }) + ' · resets ' + end.toLocaleString(undefined, { weekday: 'long', hour: 'numeric', minute: '2-digit' }) + '. Just for fun: no entry fees, no prizes in gold.</p>' +
+    tbl(['Player', 'Flip profit', 'XP gained<span class="qm" tabindex="0" role="button">?<span class="tipbox">Total XP from Dink login snapshots: the first login this week (or last week\'s last) compared with the latest. Needs Dink\'s Login notifier.</span></span>', 'Loot value'], board.map(b => '<tr><td><b>' + esc(b.p) + '</b></td><td class="' + (b.fp >= 0 ? 'up' : 'dn') + '">' + sgn(b.fp) + mf(b) + '</td><td>' + (b.xp != null ? fmt(b.xp) + mx(b) : '—') + '</td><td>' + fmt(b.loot) + ml(b) + '</td></tr>'));
+}
+async function renderLoot() {
+  const el = $('loot-body'), G = A().G();
+  if (!G.on) { el.innerHTML = '<p class="warn">Turn on <b>Group sync</b> to see loot. In Dink, turn on the Loot, Kill Count, Collection Log, Pet, Slayer, Death and Player Kill notifiers with your same link.</p>'; return; }
+  const ev = await events(), who = S.get('loot_who', 'All'), ps = people(), mine = e => who === 'All' || e.person === who;
+  const L = ev.filter(e => mine(e) && e.type === 'LOOT'), KC = {}, wk = Date.now() - 7 * DAY;
+  for (const e of ev.filter(e => mine(e) && e.type === 'KILL_COUNT')) { const k = e.person + '|' + e.data.boss; KC[k] = { who: e.person, boss: e.data.boss, n: e.data.count, pb: e.data.isPersonalBest ? e.data.time : null, ts: e.ts }; }
+  const deaths = ev.filter(e => mine(e) && e.type === 'DEATH'), pks = ev.filter(e => mine(e) && e.type === 'PLAYER_KILL'), pets = ev.filter(e => mine(e) && e.type === 'PET'), cl = ev.filter(e => mine(e) && e.type === 'COLLECTION');
+  const bySrc = {}; for (const e of L) { const s = e.data.source || 'Unknown'; bySrc[s] = bySrc[s] || { s, v: 0, n: 0 }; bySrc[s].v += lootValue(e); bySrc[s].n++; }
+  const big = L.flatMap(e => (e.data.items || []).map(x => ({ e, x, v: (x.priceEach || 0) * (x.quantity || 0) }))).sort((a, b) => b.v - a.v).slice(0, 10);
+  const lost = deaths.reduce((a, e) => a + (e.data.valueLost || 0), 0);
+  el.innerHTML = '<div class="chips" style="margin-top:10px">' + ['All', ...ps].map(n => '<button data-lootwho="' + esc(n) + '"' + (n === who ? ' style="outline:3px solid var(--acc)"' : '') + '>' + esc(n) + '</button>').join('') + '</div>' +
+    '<div class="sum" style="margin-top:12px"><div><span>Loot value</span><b class="up">' + fmt(L.reduce((a, e) => a + lootValue(e), 0)) + '</b><span>last 7 days: ' + fmt(L.filter(e => e.ts > wk).reduce((a, e) => a + lootValue(e), 0)) + '</span></div><div><span>Deaths</span><b>' + deaths.length + '</b><span>' + fmt(lost) + ' lost</span></div><div><span>Player kills</span><b>' + pks.length + '</b></div><div><span>Pets · collection log</span><b>' + pets.length + ' · ' + cl.length + '</b><span>new slots logged</span></div></div>' +
+    '<h2>Best drops</h2>' + tbl(['When', 'Who', 'Item', 'From', 'Value', 'Rarity'], big.map(b => '<tr><td>' + ago(b.e.ts) + '</td><td>' + esc(b.e.person) + '</td><td>' + lk(b.x.name, (b.x.quantity > 1 ? b.x.quantity + ' × ' : '') + b.x.name) + '</td><td>' + esc(b.e.data.source || '') + '</td><td>' + fmt(b.v) + '</td><td>' + (b.e.data.rarestProbability && b.x === (b.e.data.items || [])[0] ? '1 in ' + Math.round(1 / b.e.data.rarestProbability).toLocaleString() : '') + '</td></tr>')) +
+    '<h2>Loot by source</h2>' + tbl(['Source', 'Drops', 'Total value', 'Average'], Object.values(bySrc).sort((a, b) => b.v - a.v).slice(0, 20).map(s => '<tr><td>' + esc(s.s) + '</td><td>' + s.n + '</td><td>' + fmt(s.v) + '</td><td>' + fmt(s.v / s.n) + '</td></tr>')) +
+    '<h2>Kill counts</h2>' + tbl(['Who', 'Boss', 'Kill count', 'Personal best', 'Updated'], Object.values(KC).sort((a, b) => b.n - a.n).map(k => '<tr><td>' + esc(k.who) + '</td><td>' + esc(k.boss) + '</td><td>' + (k.n || 0).toLocaleString() + '</td><td>' + esc(k.pb || '') + '</td><td>' + ago(k.ts) + '</td></tr>'));
+}
+
+// =====================================================================================
+// HOME
+// =====================================================================================
+async function renderHome() {
+  const el = $('home-body'); await profile(); const G = A().G(), mm = await load('mmg'), gs = await goalSummary();
+  const total = SKILLS.reduce((a, s) => a + (PF.lv[s] || (s === 'Hitpoints' ? 10 : 1)), 0);
+  const todo = [];
+  const lp = A().lastPlan(); const placed = lp ? lp.p.filter(p => !p.sold).length : 0;
+  if (placed) todo.push(['Gold bar', '<b>' + placed + ' offer' + (placed > 1 ? 's' : '') + ' on the GE.</b> Check the sell advice.', 'morn']);
+  const tmReady = Object.entries(A().TM()).filter(([, t]) => t + 4 * HOUR <= Date.now()).length; if (tmReady) todo.push(['Hourglass', '<b>' + tmReady + ' buy limit' + (tmReady > 1 ? 's' : '') + ' reset.</b> You can buy again.', 'morn']);
+  for (const r of runsReady(mm).slice(0, 3)) { const pr = mmgProfit(r.g); todo.push(['Ranarr seed', '<b>' + esc(r.g.a || r.g.pg) + ' is ready.</b> ' + (pr.consistent ? sgn(pr.live) + ' at today\'s prices.' : ''), 'runs']); }
+  if (gs && !gs.done) todo.push(['Quest point hood', '<b>' + esc(gs.goal) + ':</b> ' + gs.todo + ' quest' + (gs.todo === 1 ? '' : 's') + ' and ' + gs.short.length + ' level' + (gs.short.length === 1 ? '' : 's') + ' to go' + (gs.short.length ? ' (' + gs.short.slice(0, 3).map(([s, l]) => s + ' ' + l).join(', ') + ')' : '') + '.', 'goals']);
+  const p0 = A().plan()[0]; if (p0) todo.push([p0.n, '<b>Top flip:</b> ' + esc(p0.n) + ', buy at ' + p0.b.toLocaleString() + ' gp, likely +' + fmt(p0.exp) + '.', 'plan']);
+  if (!G.on) todo.push(['Ring of wealth', '<b>Connect your account:</b> turn on Group sync and Dink so trades, loot, levels and quests record themselves.', 'hist']);
+  // group feed
+  let feed = [];
+  if (G.on) {
+    const ev = await events();
+    feed = ev.filter(e => ['LOOT', 'LEVEL', 'QUEST', 'PET', 'COLLECTION', 'KILL_COUNT'].includes(e.type)).map(e => ({ ts: e.ts, t: e.type === 'LOOT' ? esc(e.person) + ' got ' + esc(((e.data.items || []).sort((a, b) => b.priceEach * b.quantity - a.priceEach * a.quantity)[0] || {}).name || 'loot') + ' (' + fmt(lootValue(e)) + ') from ' + esc(e.data.source || '') : e.type === 'LEVEL' ? esc(e.person) + ' reached ' + Object.entries(e.data.skills || {}).map(([s, l]) => s + ' ' + l).join(', ') : e.type === 'QUEST' ? esc(e.person) + ' completed ' + esc(e.data.quest) : e.type === 'PET' ? esc(e.person) + ' got a pet: ' + esc(e.data.petName || '') : e.type === 'COLLECTION' ? esc(e.person) + ' logged ' + esc(e.data.itemName || '') : esc(e.person) + ': ' + esc(e.data.boss || '') + ' kill ' + (e.data.count || '') }))
+      .concat(flipsFor('All').slice(-30).map(f => ({ ts: f.ts, t: esc(f.person) + ' flipped ' + esc(f.n) + ' for ' + sgn(f.p) })))
+      .sort((a, b) => b.ts - a.ts).slice(0, 10);
+  }
+  await fiveMin(); const mv = moves(), L = A().LAT();
+  const tools = [['plan', 'Gold bar', 'Flip plan', 'GE offers for your budget and style'], ['runs', 'Coins', 'Money makers', 'Runs and methods at live prices'], ['gear', 'Rune scimitar', 'Gear', 'Best gear for your budget: train, boss, PK'], ['skills', 'Prayer potion(4)', 'Skills', 'Cheapest and fastest training'], ['goals', 'Quest point hood', 'Goals', 'Every quest and level to your goal'], ['slayer', 'Slayer helmet', 'Slayer', 'Your task, its loot and your gear'], ['mkt', 'Bullseye lantern', 'Market', 'Lookups, dumps, news, membership'], ['loot', 'Dragon chainbody', 'Loot & drops', 'Drops, kill counts, pets'], ['comp', 'Trophy', 'Competition', 'This week with your group'], ['brett', 'Blue partyhat', "Brett's Corner", 'Picks from the man himself']];
+  el.innerHTML =
+    '<div class="sum" style="margin-top:12px"><div><span>Character</span><b>' + esc(PF.rsn || 'Not set') + '</b><span>' + PF.src + (PF.when ? ' · ' + ago(PF.when) : '') + '</span></div><div><span>Combat · total level</span><b>' + combat() + ' · ' + total.toLocaleString() + '</b></div><div><span>Quests done</span><b>' + PF.done.size + '</b>' + (gs && !gs.done ? '<span>goal: ' + esc(gs.goal) + '</span>' : '') + '</div><div><span>Bond</span><b>' + fmt(L[13190] ? L[13190].high : 0) + '</b><span>' + fmt((L[13190] ? L[13190].high : 0) / 14) + ' per member day</span></div></div>' +
+    '<h2>Today for you</h2><div class="plan">' + todo.map(([ic, t, v]) => '<div class="card" style="display:flex;gap:12px;align-items:center"><img src="' + IMG(iconOf(ic)) + '" alt="" style="width:36px;height:36px;object-fit:contain;flex:none"><div style="flex:1">' + t + '</div><button class="alt" data-go="' + v + '" style="min-height:36px;padding:2px 12px">Open</button></div>').join('') + '</div>' +
+    (mv.dump.length ? '<h2>Market pulse</h2><p style="margin:6px 0">Dumping right now: ' + mv.dump.slice(0, 4).map(x => lk(x.m.name) + ' <span class="dn">' + pc(x.ch) + '</span>').join(' · ') + ' <a href="#" data-go="mkt">See all</a></p>' : '') +
+    (feed.length ? '<h2>Your group</h2><ul class="feed" style="padding:0">' + feed.map(f => '<li style="list-style:none;padding:7px 0;border-bottom:1px solid var(--line);font-size:15px">' + f.t + ' <small style="color:var(--mut)">' + ago(f.ts) + '</small></li>').join('') + '</ul>' : '') +
+    '<h2>Tools</h2><div class="plan">' + tools.map(([v, ic, t, d]) => '<button class="card tool" data-go="' + v + '" style="display:flex;gap:12px;align-items:center;text-align:left;cursor:pointer;font:inherit;color:inherit"><img src="' + IMG(iconOf(ic)) + '" alt="" style="width:36px;height:36px;object-fit:contain;flex:none;pointer-events:none"><span style="pointer-events:none"><b style="display:block">' + esc(t) + '</b><small style="color:var(--mut)">' + esc(d) + '</small></span></button>').join('') + '</div>';
+}
+
+// ---------- Renderers, events, startup ----------
+const RENDER = { home: renderHome, edge: renderEdge, runs: renderRuns, skills: renderSkills, goals: renderGoals, slayer: renderSlayer, comp: renderComp, loot: renderLoot, mkt: renderMarketExtras, plan: () => setTimeout(annotateFills, 300), morn: () => setTimeout(annotateFills, 300) };
+document.addEventListener('click', async e => {
+  const t = e.target.closest('[data-go],[data-edgewho],[data-lootwho],[data-rundone],[data-skgo],[data-slgear]'); if (!t) return;
+  if (t.dataset.go) { e.preventDefault(); e.stopImmediatePropagation(); go(t.dataset.go); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+  if (t.dataset.edgewho) { S.set('edge_who', t.dataset.edgewho); renderEdge(); }
+  if (t.dataset.lootwho) { S.set('loot_who', t.dataset.lootwho); renderLoot(); }
+  if (t.dataset.rundone) { const RT = S.get('runs', {}); RT[t.dataset.rundone] = Date.now(); S.set('runs', RT); renderRuns(); }
+  if (t.dataset.skgo) { const [s, l] = t.dataset.skgo.split('|'); S.set('sk_skill', s); S.set('sk_tgt_' + s, +l); go('skills'); }
+  if (t.dataset.slgear) { go('gear'); if (window.GP && GP.setTarget) GP.setTarget(t.dataset.slgear); }
+}, true);
+function observe() {
+  const mo = new MutationObserver(() => { if (CUR === 'plan' || CUR === 'morn') setTimeout(annotateFills, 200); });
+  for (const id of ['plan', 'g-open']) { const n = $(id); if (n) mo.observe(n, { childList: true }); }
+}
+async function init() {
+  for (let i = 0; i < 100 && !(A() && A().map().length); i++) await new Promise(r => setTimeout(r, 200));   // wait for item data
+  buildNav(); observe();
+  const want = location.hash.replace('#', ''); go(want && $('t-' + want) ? want : 'home');
+  load('news').then(n => { if (n) newsHtml(n); });   // fills the "In the news" tags
+  setInterval(() => { if (RENDER[CUR] && ['home', 'mkt'].includes(CUR)) RENDER[CUR](); }, 120e3);
+  setInterval(async () => { if (S.get('dump_alerts', 0) && CUR !== 'mkt') { await fiveMin(); renderMarketExtras(); } }, 120e3);
+}
+window.CP = { cardTag, go, profile, lootPerKill: async (page, pref) => lootPerKill(await load('drops'), page, pref), _t: { fillCheck, moves, mmgProfit, edgeStats, questTree, XP } };
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+})();
