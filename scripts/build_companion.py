@@ -82,7 +82,7 @@ def skills_in(text):
 
 
 def recipes():
-    rows = bucket("bucket('recipe').select('page_name','production_json')")
+    rows = bucket("bucket('recipe').select('page_name','production_json','uses_facility','uses_tool')")
     out = []
     for r in rows:
         p = js(r.get("production_json"))
@@ -99,7 +99,8 @@ def recipes():
         mats = [[clean(m.get("name")), num(m.get("quantity"), 1)] for m in p.get("materials") or [] if m.get("name")]
         out.append({"n": clean(o.get("name")) or clean(r.get("page_name")), "oq": num(o.get("quantity"), 1), "s": clean(s.get("name")),
                     "l": int(num(s.get("level"), 1)), "xp": xp, "t": num(p.get("ticks"), 0), "m": mats, "mem": bool(p.get("members")),
-                    "pg": clean(r.get("page_name"))})
+                    "pg": clean(r.get("page_name")),
+                    "f": ", ".join(clean(x) for x in (js(r.get("uses_facility")) or []) if x) if isinstance(js(r.get("uses_facility")), list) else clean(js(r.get("uses_facility")) or "")})
     print("recipes", len(out))
     return out
 
