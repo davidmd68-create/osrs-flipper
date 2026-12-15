@@ -93,7 +93,7 @@ footer b{font-family:Cinzel,serif;color:var(--gold2)}
 <header><div class="w">
 <div class="brand"><svg class="crest" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="cg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6d98a"/><stop offset="1" stop-color="#b8862b"/></linearGradient></defs><circle cx="32" cy="34" r="22" fill="url(#cg)" stroke="#6b4a12" stroke-width="2"/><circle cx="32" cy="34" r="16" fill="none" stroke="#8a611a" stroke-width="1.5" opacity=".7"/><text x="32" y="41" text-anchor="middle" font-family="Cinzel,serif" font-weight="700" font-size="18" fill="#5a3d0c">GE</text><path d="M44 6a10 10 0 1 0 10 14a8 8 0 1 1-10-14z" fill="#e9eefc"/><circle cx="12" cy="10" r="1.6" fill="#fff"/><circle cx="20" cy="4" r="1" fill="#fff"/></svg>
 <h1>GE flipper<span class="by">- Because Brett asked</span></h1></div>
-<div class="tag-line">Set your offers before you log out. Wake up to sell targets and the forecast profit. Live OSRS Wiki prices.</div>
+<div class="tag-line">Flip the Grand Exchange your way: overnight, daytime or active. Plus a gear planner built on your own levels. Live OSRS Wiki prices.</div>
 <details id="setbox" open><summary id="setsum">Your settings</summary>
 <div class="f">
 <label>Budget (gp)<input id="bank" inputmode="numeric" value="10m"></label>
@@ -164,7 +164,7 @@ details summary{cursor:pointer;font-weight:600;font-size:14px;min-height:32px;di
 <main class="w">
 <p class="warn" id="upd" hidden style="margin-top:16px"></p>
 <div class="tabs" role="tablist">
-<button role="tab" id="t-plan" aria-selected="true">Tonight's plan</button>
+<button role="tab" id="t-plan" aria-selected="true">Flip plan</button>
 <button role="tab" id="t-brett" aria-selected="false">Brett's Corner</button>
 <button role="tab" id="t-morn" aria-selected="false">Morning checklist</button>
 <button role="tab" id="t-gear" aria-selected="false">Gear planner</button>
@@ -240,7 +240,7 @@ details summary{cursor:pointer;font-weight:600;font-size:14px;min-height:32px;di
 <li>Open this page on the same phone or computer you used last night. Your locked plan is saved there.</li>
 <li>Tap Remove on anything you didn't buy, or Clear checklist to start over.</li>
 <li>Each card tells you what to do: <b>Raise</b> (price went up, sell higher), <b>Sell at target</b>, <b>Sell at live</b> (falling, take the smaller profit), <b>Hold</b> (below target but steady or rising), or <b>Review</b> (price dropped under what you paid). Tap Copy sell price and list it.</li>
-<li>Re-run tonight's plan in the evening with your new total.</li>
+<li>Re-run your flip plan with your new total.</li>
 </ol></span></span></h2>
 <div class="row" style="display:flex;gap:8px;flex-wrap:wrap;margin:12px 0"><button class="alt" id="clr">Clear checklist</button></div>
 <p id="clr-q" hidden class="warn">Remove every item from the Morning checklist? Profit history is kept. <button id="clr-y" style="margin-left:8px">Yes, clear it</button> <button class="alt" id="clr-n">Cancel</button></p>
@@ -270,7 +270,7 @@ th:first-child,td:first-child{text-align:left}td a{color:inherit;font-weight:600
 <label style="max-width:420px">Search all tradeable items<input id="lk" placeholder="e.g. spirit shield" autocomplete="off"></label>
 <div id="lk-r" class="chips" style="margin-top:8px"></div>
 <div id="lk-d"></div>
-<h2>Live flips right now<span class="qm" tabindex="0" role="button" aria-label="About Live flips right now">?<span class="tipbox">Every item with a margin, sized to your budget and settings above, with the same math as Tonight's plan. Tap a column to sort, tap a name for full details.</span></span></h2>
+<h2>Live flips right now<span class="qm" tabindex="0" role="button" aria-label="About Live flips right now">?<span class="tipbox">Every item with a margin, sized to your budget and settings above, with the same math as your flip plan. Tap a column to sort, tap a name for full details.</span></span></h2>
 <label style="max-width:320px">Filter this list<input id="q" placeholder="Item name"></label>
 <div class="scroll"><table class="bk"><thead><tr><th data-k="n">Item</th><th data-k="b">Buy offer</th><th data-k="s">Sell target</th><th data-k="m">Margin each</th><th data-k="q0">Qty</th><th data-k="tot">Total</th><th data-k="cn">Confidence</th><th data-k="xp">Likely profit</th></tr></thead><tbody id="tb"></tbody></table></div>
 </section>
@@ -402,7 +402,7 @@ function build(){
 const IMG=ic=>ic?'https://oldschool.runescape.wiki/images/'+encodeURIComponent(ic.replace(/ /g,'_')):'';
 const WIKI=n=>'https://oldschool.runescape.wiki/w/'+encodeURIComponent(n.replace(/ /g,'_'));
 const card=p=>{const placed=!!done[p.id];return '<div class="card'+(placed?' done':'')+'"><div class="hd"><img src="'+IMG(p.ic)+'" alt="" loading="lazy"><div><h3><a href="'+WIKI(p.n)+'" target="_blank" rel="noopener">'+esc(p.n)+'</a></h3><span class="tag '+p.c+'">'+{H:'High',M:'Medium',L:'Low'}[p.c]+' confidence</span>'+(BP().has(p.id)?' <span class="tag H" style="background:var(--gold);color:#1d1606">Brett\'s pick</span>':'')+'</div></div>'+
- '<p class="act">Buy <b>'+p.q.toLocaleString()+'</b> at <b>'+p.b.toLocaleString()+'</b> gp<br>Sell tomorrow at <b>'+p.s.toLocaleString()+'</b> gp</p>'+
+ '<p class="act">Buy <b>'+p.q.toLocaleString()+'</b> at <b>'+p.b.toLocaleString()+'</b> gp<br>'+(+$('hrs').value>=6?'Sell tomorrow at':'Then sell at')+' <b>'+p.s.toLocaleString()+'</b> gp</p>'+
  '<div class="kv"><span>Cost</span><span>'+fmt(p.cost)+'</span><span>Margin each (after tax)</span><span>'+p.m.toLocaleString()+' gp ('+(p.r*100).toFixed(1)+'%)</span><span>Total if all '+p.q.toLocaleString()+' sell</span><span>+'+fmt(p.pro)+'</span><span>Likely profit</span><span class="big">+'+fmt(p.exp)+'</span></div>'+
  '<div class="row"><button class="alt" data-cp="'+p.b+'">Copy buy price</button><button data-placed="'+p.id+'"'+(placed?'':' class="alt"')+'>'+(placed?'✓ Offer placed':'I placed this offer')+'</button></div>'+
  '<details data-st="'+esc(p.n)+'"><summary>Details, history &amp; stats</summary><p class="ex" style="font-style:normal;font-size:13px">'+esc(p.why)+'</p><p class="ex">'+esc(p.ex||'')+'</p>'+
@@ -419,7 +419,7 @@ function advise(p){const l=LAT[p.id],d=D24[p.id],h=H1[p.id];if(!l||!l.high)retur
   if(net(live)>buy)return{t:'Hold a few hours',c:'M',px:tgt,why:'Below target but trending '+(up>0?'up':'flat')+' over the last hour. Keep your sell offer at target and check again later.'};
   if(live<buy*.95)return{t:'Review: price dropped',c:'L',px:Math.ceil(buy/0.98)+1,why:'More than 5% under what you paid. Hold rather than sell at a loss, or list at break-even ('+(Math.ceil(buy/0.98)+1).toLocaleString()+') and wait.'};
   return{t:'Hold',c:'L',px:Math.ceil(buy/0.98)+1,why:'Selling now would not cover the tax. List at break-even or above and wait.'}}
-function morning(){const lp=S.get('lastPlan',null);if(!lp||!lp.p.length){$('morn').innerHTML='<p>Nothing here yet. Tonight, tap I placed this offer on each pick you buy.</p>';return}
+function morning(){const lp=S.get('lastPlan',null);if(!lp||!lp.p.length){$('morn').innerHTML='<p>Nothing here yet. In your flip plan, tap I placed this offer on each pick you buy.</p>';return}
   $('morn').innerHTML=lp.p.map((p,k)=>{const a=advise(p),pr=Math.round((a.px-tax(a.px)-p.fb)*p.fq);
    return '<div class="card"><div class="hd"><img src="'+IMG(p.ic)+'" alt=""><div><h3>'+esc(p.n)+'</h3><span class="tag '+a.c+'">'+a.t+'</span></div></div>'+
    '<p style="margin:0;font:600 18px Outfit,sans-serif">Sell '+p.fq.toLocaleString()+' at '+a.px.toLocaleString()+' gp each</p><div class="kv"><span>Bought at</span><span>'+p.fb.toLocaleString()+'</span><span>Quantity</span><span>'+p.fq.toLocaleString()+'</span><span>Planned target</span><span>'+p.s.toLocaleString()+'</span><span>Live sell price</span><span>'+(LAT[p.id]&&LAT[p.id].high?LAT[p.id].high.toLocaleString():'–')+'</span><span>Sell at</span><span class="big">'+a.px.toLocaleString()+'</span><span>Profit at that price</span><span class="'+(pr>=0?'up':'dn')+'">'+(pr>=0?'+':'')+fmt(pr)+'</span></div>'+
@@ -469,7 +469,7 @@ document.addEventListener('click',async e=>{const t=e.target;
   if(t.dataset.k){dir=t.dataset.k===sk?-dir:-1;sk=t.dataset.k;mkt()}});
 $('refresh').onclick=load;$('lock').onclick=()=>{lockPlan();build();$('lock').textContent='Added! See Morning checklist';setTimeout(()=>$('lock').textContent='Add all to Morning checklist',2500)};$('clearx').onclick=()=>{hidden.clear();S.set('hidden',[]);build()};
 ['bank','mem','hrs','risk','slots','strat'].forEach(id=>$(id).addEventListener('input',()=>{save();build()}));$('q').addEventListener('input',mkt);$('bq').addEventListener('input',build);
-const views=['plan','brett','morn','gear','day','mkt','watch','hist','help'];views.forEach(v=>$('t-'+v).onclick=()=>{views.forEach(x=>{$('v-'+x).hidden=x!==v;$('t-'+x).setAttribute('aria-selected',x===v)})});
+const views=['plan','brett','morn','gear','day','mkt','watch','hist','help'];views.forEach(v=>$('t-'+v).onclick=()=>{views.forEach(x=>{$('v-'+x).hidden=x!==v;$('t-'+x).setAttribute('aria-selected',x===v)});$('setbox').style.display=['plan','mkt','day'].includes(v)?'':'none'});
 let lastOk=Date.now();
 const HS={get:()=>S.get('hist',[]),set:h=>S.set('hist',h)};
 function hist(){const h=HS.get(),tot=h.reduce((a,x)=>a+x.p,0),w=h.filter(x=>x.p>0).length,b=h.reduce((m,x)=>x.p>(m?m.p:-Infinity)?x:m,null);
@@ -638,7 +638,7 @@ $('bp-add').onclick=async()=>{const name=$('bp-item').value.trim().toLowerCase()
   list.push({id:m.id,n:m.name,note:$('bp-note').value.trim().slice(0,140),by:G.me||'Someone',t:Date.now()});await bpSave(list.slice(-50));BPICKS=list.slice(-50);$('bp-item').value='';$('bp-note').value='';$('bp-msg').textContent='Posted!';bcRender();build()}catch(e){$('bp-msg').textContent='Could not post: '+e.message}};
 document.addEventListener('click',async e=>{const t=e.target;if(t.dataset.bprm===undefined)return;try{const j=await gFetch('/api/state/brett_picks');const list=Array.isArray(j.value)?j.value:[];const p=BPICKS[+t.dataset.bprm];const nl=list.filter(x=>!p||x.id!==p.id);await bpSave(nl);BPICKS=nl;bcRender();build()}catch(err){$('bp-msg').textContent='Could not remove: '+err.message}});
 // ---------- Theme: tab icons and section banners ----------
-const THEME={plan:['Coins','Tonight\'s offers','Set them before you log out. The Grand Exchange works the night shift.','Gold bar'],
+const THEME={plan:['Coins','Your flip plan','Place these offers, then check back when your trading style says.','Gold bar'],
  brett:['Brett\'s Corner','Brett\'s Corner','Because Brett asked. His picks, his flips, his results.','Blue partyhat'],
  morn:['Morning checklist','Morning at the GE','Collect, check the advice, and sell.','Cup of tea'],
  day:['Market today','Varrock market report','Yesterday on the Grand Exchange: risers, fallers and where the gold moved.','Ring of wealth'],
