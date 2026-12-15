@@ -367,14 +367,16 @@ function wire() {
   $('gp-unv').addEventListener('change', () => { ST.unv = $('gp-unv').checked; save(); run(); });
   $('gp-reset').addEventListener('click', () => { ST.ban.clear(); ST.off.clear(); controls(); save(); run(); });
 }
+let INITED = false;
 async function init() {
+  if (INITED) return; INITED = true;
   const sv = S.get('st', null); if (sv) Object.assign(ST, sv, { off: new Set(sv.off || []), ban: new Set(sv.ban || []), own: new Set(sv.own || []) });
   if (!ST.rsn) ST.rsn = A().defaultRsn() || '';
   $('gp-budget').value = ST.budget; $('gp-style').value = ST.style; $('gp-skill').value = ST.skill; $('gp-build').value = ST.build; $('gp-rsn').value = ST.rsn;
   $('gp-out').innerHTML = '<p>Loading gear data…</p>';
   [GEAR, MONS] = await Promise.all([fetch('data/gear.json').then(r => r.json()), fetch('data/monsters.json').then(r => r.json())]);
   const bosses = BOSSES.filter(b => MONS.some(m => m.n === b)); $('gp-boss').innerHTML = bosses.map(b => '<option' + (b === ST.boss ? ' selected' : '') + '>' + esc(b) + '</option>').join('');
-  refreshPrices(); ready = true; controls(); wire(); await loadProfile(); if (PENDING) { const p = PENDING; PENDING = null; setTarget(p); }
+  refreshPrices(); ready = true; controls(); wire(); await loadProfile(); if (PENDING) { const p = PENDING; PENDING = null; setTarget(p); } if (PENDING_MODE) { const m = PENDING_MODE; PENDING_MODE = null; setMode(m); }
 }
 const CHG = new Set();   // charged items priced from their tradeable uncharged form
 function refreshPrices() {
@@ -388,9 +390,26 @@ function refreshPrices() {
     if (alt) { PRICE[it.id] = PRICE[byName[alt]]; CHG.add(it.id); }
   }
 }
+// Rank many targets (bosses) by damage with the best gear for a budget. Runs in small steps so the page stays responsive.
+async function rankTargets(names, budget, onStep) {
+  if (!ready) await new Promise(r => { const t = setInterval(() => { if (ready) { clearInterval(t); r(); } }, 200); });
+  refreshPrices();
+  const lv = { ...ST.lv }, out = [], ancients = ST.done.has('Desert Treasure I');
+  for (let i = 0; i < names.length; i++) {
+    const tgt = mon(names[i]); if (!tgt) continue;
+    let best = null;
+    for (const st of ['melee', 'ranged', 'magic']) { const r = optimize(lv, ST.done, tgt, { budget, style: st, stance: 'aggressive', ancients }); if (r && r.dps > 0 && (!best || r.dps > best.r.dps)) best = { st, r }; }
+    if (best) out.push({ n: names[i], hp: tgt.hp, l: tgt.l, st: best.st, dps: best.r.dps, cost: best.r.cost, kill: tgt.hp / best.r.dps, gap: gapFor(names[i]), weapon: best.r.set.weapon && best.r.set.weapon.n });
+    if (onStep) onStep(i + 1, names.length);
+    await new Promise(r => setTimeout(r, 0));
+  }
+  return out;
+}
+function setMode(m) { if (!ready) { PENDING_MODE = m; return; } ST.mode = m; controls(); save(); run(); }
+let PENDING_MODE = null;
 let PENDING = null;
 function setTarget(name) { if (!ready) { PENDING = name; return; } if (!MONS.some(m => m.n === name && m.hp > 0)) { $('gp-out').insertAdjacentHTML('afterbegin', '<p class="warn">No combat stats on record for ' + esc(name) + '.</p>'); return; }
   const sel = $('gp-boss'); if (![...sel.options].some(o => o.value === name)) sel.insertAdjacentHTML('afterbegin', '<option>' + esc(name) + '</option>');
   ST.mode = 'boss'; ST.boss = name; sel.value = name; controls(); save(); run(); }
-window.GP = { init, setTarget, run: () => { if (ready) { refreshPrices(); run(); } }, _test: { evalSet, hitChance, tbow, poweredBase, bowMax, xbowMax, optimize, XP_TABLE, ST, setData: (g, m, p) => { GEAR = g; MONS = m; PRICE = p; ready = true; } } };
+window.GP = { init, setTarget, rankTargets, setMode, bosses: () => BOSSES.slice(), profile: () => ({ lv: ST.lv, done: ST.done }), run: () => { if (ready) { refreshPrices(); run(); } }, _test: { evalSet, hitChance, tbow, poweredBase, bowMax, xbowMax, optimize, XP_TABLE, ST, setData: (g, m, p) => { GEAR = g; MONS = m; PRICE = p; ready = true; } } };
 })();

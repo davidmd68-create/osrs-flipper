@@ -47,7 +47,10 @@ function combat() { const L = lvl; const base = .25 * (L('Defence') + L('Hitpoin
 const GROUPS = [
   ['home', 'Home', 'Home', 'Amulet of glory', [['home', 'Home']]],
   ['brett', "Brett's Corner", 'Brett', 'Blue partyhat', [['plan', 'Flip plan'], ['morn', 'My trades'], ['mkt', 'Market'], ['hist', 'Results'], ['edge', 'Your edge'], ['brett', "Brett's picks"]]],
-  ['planner', 'Planner', 'Planner', 'Rune scimitar', [['gear', 'Gear'], ['skills', 'Skills'], ['goals', 'Goals'], ['slayer', 'Slayer'], ['runs', 'Money makers']]],
+  ['combat', 'Combat', 'Combat', 'Rune scimitar', [['gear', 'Gear planner'], ['bosses', 'Bossing'], ['slayer', 'Slayer'], ['pk', 'PK']]],
+  ['skills', 'Skills', 'Skills', 'Prayer potion(4)', [['overview', 'All skills'], ['skills', 'Cheapest training']]],
+  ['quests', 'Quests', 'Quests', 'Holy symbol', [['goals', 'Goal planner'], ['quests', 'Quest list']]],
+  ['money', 'Money', 'Money', 'Gold ore', [['runs', 'Money makers'], ['alch', 'High alch']]],
   ['group', 'Group', 'Group', 'Ring of wealth', [['comp', 'Competition'], ['loot', 'Loot & drops'], ['feedback', 'Feedback']]]];
 const NEW = { home: ['Home', 'Your companion', 'Everything for your account today: progress, money, gear and your group.', 'Amulet of glory'],
   runs: ['Money makers', 'Money makers', 'Daily and weekly runs with timers, and every money maker you can do, ranked at today\'s prices.', 'Gold ore'],
@@ -57,6 +60,11 @@ const NEW = { home: ['Home', 'Your companion', 'Everything for your account toda
   slayer: ['Slayer', 'Slayer', 'Your task: where to go, what it\'s worth, and the gear to bring.', 'Slayer ring (8)'],
   comp: ['Competition', 'This week\'s competition', 'Friendly weekly leaderboards: flip profit, XP gained and loot. No wagering.', 'Ring of dueling(8)'],
   feedback: ['Feedback', 'Feedback inbox', 'Problems and ideas from the group, plus errors the site caught by itself. Fixed ones get marked done.', 'Papyrus'],
+  bosses: ['Bossing', 'Bossing', 'Every boss ranked for you: kill time and GP per hour with the best gear your budget buys.', 'Dragon warhammer'],
+  pk: ['PK', 'Player killing', 'Your PK record from Dink, plus gear and risk planning for your build.', 'Rune scimitar'],
+  overview: ['All skills', 'All skills', 'Every skill at a glance: XP to the next level and to 99, and the cheapest way there.', 'Prayer potion(4)'],
+  quests: ['Quest list', 'Quest list', 'Every quest: what you can start right now, what is blocked and why, and what is done.', 'Holy symbol'],
+  alch: ['High alch', 'High alch', 'Items that make money with High Level Alchemy at live prices, with buy limits.', 'Nature rune'],
   loot: ['Loot & drops', 'Loot & drops', 'Drops, kill counts, pets and deaths, recorded automatically by Dink.', 'Dragon chainbody'] };
 const viewGroup = v => (GROUPS.find(g => g[4].some(x => x[0] === v)) || GROUPS[0])[0];
 let CUR = 'home';
@@ -452,7 +460,7 @@ async function renderHome() {
       .sort((a, b) => b.ts - a.ts).slice(0, 10);
   }
   await fiveMin(); const mv = moves(), L = A().LAT();
-  const tools = [['plan', 'Blue partyhat', "Brett's Corner", 'The full flipping desk: plan, trades, market, results'], ['runs', 'Gold ore', 'Money makers', 'Runs and methods at live prices'], ['gear', 'Rune scimitar', 'Gear', 'Best gear for your budget: train, boss, PK'], ['skills', 'Prayer potion(4)', 'Skills', 'Cheapest and fastest training'], ['goals', 'Holy symbol', 'Goals', 'Every quest and level to your goal'], ['slayer', 'Slayer ring (8)', 'Slayer', 'Your task, its loot and your gear'], ['mkt', 'Bullseye lantern', 'Market', 'Lookups, dumps, news, membership'], ['loot', 'Dragon chainbody', 'Loot & drops', 'Drops, kill counts, pets'], ['comp', 'Ring of dueling(8)', 'Competition', 'This week with your group'], ['brett', 'Blue partyhat', "Brett's picks", 'Picks from the man himself']];
+  const tools = [['plan', 'Blue partyhat', "Brett's Corner", 'The flipping desk: plan, trades, market, results'], ['gear', 'Rune scimitar', 'Gear planner', 'Best gear for your budget: train, boss, PK'], ['bosses', 'Dragon warhammer', 'Bossing', 'Every boss ranked by GP/hour for you'], ['slayer', 'Slayer ring (8)', 'Slayer', 'Your task, its loot and your gear'], ['overview', 'Prayer potion(4)', 'All skills', 'XP to go and the cheapest way'], ['goals', 'Holy symbol', 'Goal planner', 'Every quest and level to your goal'], ['quests', 'Holy symbol', 'Quest list', 'What you can start right now'], ['runs', 'Gold ore', 'Money makers', 'Runs and methods at live prices'], ['alch', 'Nature rune', 'High alch', 'Profitable alchs right now'], ['loot', 'Dragon chainbody', 'Loot & drops', 'Drops, kill counts, pets'], ['comp', 'Ring of dueling(8)', 'Competition', 'This week with your group']];
   el.innerHTML = (setupNeeded() ? setupHtml() : '') + whatsNewHtml() +
     '<div class="sum" style="margin-top:12px"><div><span>Character</span><b>' + esc(PF.rsn || 'Not set') + '</b><span>' + PF.src + (PF.when ? ' · ' + ago(PF.when) : '') + '</span></div><div><span>Combat · total level</span><b>' + combat() + ' · ' + total.toLocaleString() + '</b></div><div><span>Quests done</span><b>' + PF.done.size + '</b>' + (gs && !gs.done ? '<span>goal: ' + esc(gs.goal) + '</span>' : '') + '</div><div><span>Bond</span><b>' + fmt(L[13190] ? L[13190].high : 0) + '</b><span>' + fmt((L[13190] ? L[13190].high : 0) / 14) + ' per member day</span></div></div>' +
     '<h2>Today for you</h2><div class="plan">' + todo.map(([ic, t, v]) => '<div class="card rowc"><img src="' + IMG(iconOf(ic)) + '" alt="" style="width:36px;height:36px;object-fit:contain;flex:none"><div style="flex:1">' + t + '</div><button class="alt" data-go="' + v + '" style="min-height:36px;padding:2px 12px">Open</button></div>').join('') + '</div>' +
@@ -460,6 +468,86 @@ async function renderHome() {
     (feed.length ? '<h2>Your group</h2><ul class="feed" style="padding:0">' + feed.map(f => '<li style="list-style:none;padding:7px 0;border-bottom:1px solid var(--line);font-size:15px">' + f.t + ' <small style="color:var(--mut)">' + ago(f.ts) + '</small></li>').join('') + '</ul>' : '') +
     '<h2>Tools</h2><div class="plan">' + tools.concat(setupNeeded() ? [] : [['home', 'Ring of wealth', 'Setup guide', 'Dink checklist and your character name']]).map(([v, ic, t, d]) => '<button class="card tool rowc" data-go="' + v + '" style="text-align:left;cursor:pointer;font:inherit;color:inherit"><img src="' + IMG(iconOf(ic)) + '" alt="" style="width:36px;height:36px;object-fit:contain;flex:none;pointer-events:none"><span style="pointer-events:none"><b style="display:block">' + esc(t) + '</b><small style="color:var(--mut)">' + esc(d) + '</small></span></button>').join('') + '</div>';
   wireSetup(); const w = $('wnX'); if (w) w.onclick = () => { S.set('seen_version', VERSION); w.closest('#wnew').remove(); };
+}
+
+// =====================================================================================
+// COMBAT: Bossing ranking and PK
+// =====================================================================================
+let BOSS_CACHE = null;
+async function renderBosses() {
+  const el = $('bosses-body'); if (!window.GP) { el.innerHTML = '<p>Loading…</p>'; return; }
+  const budget = S.get('boss_budget', '50m');
+  el.innerHTML = '<div class="f" style="max-width:640px;margin-top:10px"><label>Gear budget<input id="bbBudget" value="' + esc(budget) + '" inputmode="numeric"></label><label>&nbsp;<button id="bbGo">Rank bosses for me</button></label></div><p id="bbMsg" style="font-size:14px;color:var(--mut)">Uses your levels and quests, live gear prices and each boss\'s drop table. Takes about a minute the first time.</p><div id="bbOut"></div>';
+  $('bbGo').onclick = () => rankBosses();
+  if (BOSS_CACHE && BOSS_CACHE.budget === budget) drawBosses(BOSS_CACHE.rows);
+}
+async function rankBosses() {
+  const raw = $('bbBudget').value; S.set('boss_budget', raw);
+  const b = String(raw).toLowerCase().replace(/[, gp]/g, '').match(/^([\d.]+)([kmb]?)$/); const budget = b ? +b[1] * ({ k: 1e3, m: 1e6, b: 1e9 }[b[2]] || 1) : 0;
+  if (!budget) return A().toast('Enter a budget like 50m.');
+  if (!document.querySelector('#v-gear .gp-modes')) return;
+  GP.init();
+  const dr = await load('drops'), names = GP.bosses();
+  $('bbGo').disabled = true;
+  const res = await GP.rankTargets(names, budget, (i, n) => { $('bbMsg').textContent = 'Working… ' + i + ' of ' + n + ' bosses'; });
+  const rows = res.map(r => { const v = lootPerKill(dr, r.n), kph = 3600 / (r.kill + r.gap); return { ...r, v, kph, gph: v != null ? v * kph : null }; });
+  BOSS_CACHE = { budget: raw, rows }; $('bbGo').disabled = false; $('bbMsg').textContent = 'Ranked ' + rows.length + ' bosses for a ' + fmt(budget) + ' budget.';
+  drawBosses(rows);
+}
+function drawBosses(rows) {
+  const s = S.get('boss_sort', 'gph'); rows = rows.slice().sort((a, b) => s === 'kill' ? a.kill - b.kill : (b.gph || 0) - (a.gph || 0));
+  $('bbOut').innerHTML = '<div class="chips"><button data-bsort="gph"' + (s === 'gph' ? ' style="outline:3px solid var(--acc)"' : '') + '>Most GP/hour</button><button data-bsort="kill"' + (s === 'kill' ? ' style="outline:3px solid var(--acc)"' : '') + '>Fastest kills</button></div>' +
+    tbl(['Boss', 'Best style', 'Weapon', 'Kill time', 'Kills/hour', 'Loot per kill', 'GP/hour', ''], rows.map(r => '<tr><td><b>' + esc(r.n) + '</b></td><td>' + ({ melee: 'Melee', ranged: 'Ranged', magic: 'Magic' })[r.st] + '</td><td>' + lk(r.weapon || '') + '</td><td>' + Math.round(r.kill) + 's</td><td>' + Math.floor(r.kph) + '</td><td>' + (r.v != null ? fmt(r.v) : '—') + '</td><td class="up">' + (r.gph != null ? fmt(r.gph) : '—') + '</td><td><button class="alt" data-slgear="' + esc(r.n) + '" style="min-height:30px;padding:2px 10px;font-size:13px">Gear</button></td></tr>')) +
+    '<p class="ex" style="font-style:normal;font-size:13px">Theoretical: no prayers, potions or special attacks; one minute between kills; supplies not subtracted. Boss mechanics, unlock quests and safe-spotting are not modelled, so treat this as a shortlist and check the Wiki strategy page before going.</p>';
+}
+async function renderPk() {
+  const el = $('pk-body'), G = A().G();
+  const ev = G.on ? await events() : [], mine = e => e.person === me();
+  const kills = ev.filter(e => mine(e) && e.type === 'PLAYER_KILL'), deaths = ev.filter(e => mine(e) && e.type === 'DEATH' && e.data.isPvp);
+  const pkLoot = ev.filter(e => mine(e) && e.type === 'LOOT' && /player/i.test(e.data.category || '')).reduce((a, e) => a + lootValue(e), 0), lost = deaths.reduce((a, e) => a + (e.data.valueLost || 0), 0);
+  el.innerHTML = '<div class="row" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button data-pkplan="1">Plan a PK setup and see my risk</button></div>' +
+    (G.on ? '<div class="sum" style="margin-top:12px"><div><span>Player kills</span><b>' + kills.length + '</b></div><div><span>PvP deaths</span><b>' + deaths.length + '</b></div><div><span>PK loot</span><b class="up">' + fmt(pkLoot) + '</b></div><div><span>Net PK profit</span><b class="' + (pkLoot - lost >= 0 ? 'up' : 'dn') + '">' + sgn(pkLoot - lost) + '</b><span>loot minus gear lost</span></div></div>' +
+      '<h2>Recent fights</h2>' + tbl(['When', 'Result', 'Opponent', 'Details'], kills.map(e => ({ ts: e.ts, r: '<span class="up">Kill</span>', o: e.data.victimName, d: 'Level ' + (e.data.victimCombatLevel || '?') + ' · world ' + (e.data.world || '?') })).concat(deaths.map(e => ({ ts: e.ts, r: '<span class="dn">Death</span>', o: e.data.killerName, d: 'Lost ' + fmt(e.data.valueLost || 0) }))).sort((a, b) => b.ts - a.ts).slice(0, 30).map(x => '<tr><td>' + ago(x.ts) + '</td><td>' + x.r + '</td><td>' + esc(x.o || '') + '</td><td>' + esc(x.d) + '</td></tr>'))
+      : '<p class="warn" style="margin-top:12px">Join the group and turn on Dink\'s Player Kills, Death and Loot notifiers to track your PK record.</p>') +
+    '<p class="ex" style="font-style:normal;font-size:13px">Safety: only risk what you can afford to lose, and remember items kept on death depend on your skull and Protect Item.</p>';
+}
+
+// =====================================================================================
+// SKILLS overview, QUEST list, HIGH ALCH
+// =====================================================================================
+const COMBAT_SK = ['Attack', 'Strength', 'Defence', 'Ranged', 'Magic', 'Hitpoints'];
+async function renderOverview() {
+  const el = $('overview-body'); await profile();
+  const rows = SKILLS.filter(s => s !== 'Sailing' || PF.lv.Sailing).map(s => { const l = lvl(s), x = xpOf(s); return { s, l, x, next: l < 99 ? XP[l + 1] - x : 0, to99: Math.max(0, XP[99] - x) }; });
+  const total = rows.reduce((a, r) => a + r.l, 0), xp99 = rows.filter(r => r.l >= 99).length;
+  el.innerHTML = '<div class="sum" style="margin-top:12px"><div><span>Total level</span><b>' + total.toLocaleString() + '</b><span>' + PF.src + '</span></div><div><span>Combat level</span><b>' + combat() + '</b></div><div><span>Skills at 99</span><b>' + xp99 + '</b></div><div><span>Lowest skill</span><b>' + esc(rows.slice().sort((a, b) => a.l - b.l)[0].s) + '</b><span>level ' + rows.slice().sort((a, b) => a.l - b.l)[0].l + '</span></div></div>' +
+    tbl(['Skill', 'Level', 'XP', 'To next level', 'To 99', 'Progress to 99', ''], rows.sort((a, b) => a.l - b.l).map(r => '<tr><td><b>' + r.s + '</b></td><td>' + r.l + '</td><td>' + (PF.xp[r.s] ? fmt(r.x) : '≈ ' + fmt(r.x)) + '</td><td>' + (r.next ? fmt(r.next) : '—') + '</td><td>' + (r.to99 ? fmt(r.to99) : '99') + '</td><td><div style="width:120px;height:8px;border-radius:4px;background:var(--line);display:inline-block;vertical-align:middle"><div style="height:100%;border-radius:4px;background:var(--gold);width:' + Math.min(100, r.x / XP[99] * 100).toFixed(1) + '%"></div></div></td><td>' + (COMBAT_SK.includes(r.s) ? '<button class="alt" data-gptrain="' + r.s + '" style="min-height:30px;padding:2px 10px;font-size:13px">Train</button>' : '<button class="alt" data-skgo="' + r.s + '|' + Math.min(99, r.l + 1) + '" style="min-height:30px;padding:2px 10px;font-size:13px">Cheapest way</button>') + '</td></tr>')) +
+    '<p class="ex" style="font-style:normal;font-size:13px">' + (Object.keys(PF.xp).length ? 'Exact XP from your last RuneLite login.' : '≈ means XP is estimated from your level until Dink sends your login.') + '</p>';
+}
+async function renderQuests() {
+  const el = $('quests-body'); await profile(); const qs = await load('quests'); if (!qs) { el.innerHTML = '<p>Quest data is still building.</p>'; return; }
+  const f = S.get('q_filter', 'ready'), q = S.get('q_search', '').toLowerCase();
+  const rows = Object.entries(qs).filter(([n]) => !/ - /.test(n) || PF.done.has(n) || true).map(([n, r]) => {
+    const done = PF.done.has(n), preMiss = r.pre.filter(p => !PF.done.has(p)), lvMiss = Object.entries(r.sk).filter(([s, l]) => lvl(s) < l);
+    return { n, r, done, preMiss, lvMiss, ready: !done && !preMiss.length && !lvMiss.length };
+  });
+  const cnt = { ready: rows.filter(x => x.ready).length, blocked: rows.filter(x => !x.done && !x.ready).length, done: rows.filter(x => x.done).length };
+  const show = rows.filter(x => (f === 'all' || (f === 'ready' && x.ready) || (f === 'blocked' && !x.done && !x.ready) || (f === 'done' && x.done)) && (!q || x.n.toLowerCase().includes(q)))
+    .sort((a, b) => (a.preMiss.length + a.lvMiss.length) - (b.preMiss.length + b.lvMiss.length) || a.n.localeCompare(b.n));
+  const DIFF = { Novice: 1, Intermediate: 2, Experienced: 3, Master: 4, Grandmaster: 5, Special: 3 };
+  el.innerHTML = '<div class="chips" style="margin-top:10px">' + [['ready', 'Ready now (' + cnt.ready + ')'], ['blocked', 'Blocked (' + cnt.blocked + ')'], ['done', 'Done (' + cnt.done + ')'], ['all', 'All']].map(([k, l]) => '<button data-qf="' + k + '"' + (k === f ? ' style="outline:3px solid var(--acc)"' : '') + '>' + l + '</button>').join('') + '</div><label style="max-width:320px;margin-top:8px">Search quests<input id="qSearch" value="' + esc(q) + '" autocomplete="off"></label>' +
+    tbl(['Quest', 'Status', 'Difficulty', 'Length', ''], show.map(x => '<tr><td><a href="https://oldschool.runescape.wiki/w/' + encodeURIComponent(x.n.split(' - ')[0].replace(/ /g, '_')) + '" target="_blank" rel="noopener" style="color:inherit">' + esc(x.n) + '</a></td><td>' + (x.done ? '<span class="up">Done</span>' : x.ready ? '<b class="up">Ready now</b>' : '<span class="dn">' + esc([...x.lvMiss.map(([s, l]) => s + ' ' + l), ...x.preMiss.slice(0, 3)].join(', ') + (x.preMiss.length > 3 ? ' +' + (x.preMiss.length - 3) + ' quests' : '')) + '</span>') + '</td><td>' + esc(x.r.d) + '</td><td>' + esc(x.r.len) + '</td><td>' + (x.done ? '' : '<button class="alt" data-setgoal="' + esc(x.n) + '" style="min-height:30px;padding:2px 10px;font-size:13px">Set as goal</button>') + '</td></tr>')) +
+    '<p class="ex" style="font-style:normal;font-size:13px">"Ready now" means you meet every listed quest and level requirement (some items or boostable levels may still apply; check the Wiki page). Data: OSRS Wiki (CC BY-NC-SA 3.0).</p>';
+  const si = $('qSearch'); si.oninput = () => { S.set('q_search', si.value); clearTimeout(si._t); si._t = setTimeout(() => { renderQuests().then(() => { const n = $('qSearch'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }); }, 250); };
+}
+function renderAlch() {
+  const el = $('alch-body'), L = A().LAT(), D = A().D24(), nat = buyPx('Nature rune') || 0, mag = lvl('Magic');
+  const rows = A().map().filter(m => m.highalch && L[m.id] && L[m.id].high).map(m => { const p = L[m.id].high, pr = m.highalch - p - nat, d = D[m.id] || {}, vol = (d.highPriceVolume || 0) + (d.lowPriceVolume || 0); return { m, p, pr, vol, lim: m.limit || 0 }; })
+    .filter(x => x.pr > 0 && x.vol >= 100).sort((a, b) => b.pr * Math.min(b.lim || 1e9, 1200 * 4) - a.pr * Math.min(a.lim || 1e9, 1200 * 4)).slice(0, 60);
+  el.innerHTML = (mag < 55 ? '<p class="warn" style="margin-top:12px">High Level Alchemy needs 55 Magic. You have ' + mag + '.</p>' : '') +
+    '<div class="sum" style="margin-top:12px"><div><span>Nature rune</span><b>' + fmt(nat) + '</b><span>live buy price</span></div><div><span>Casts per hour</span><b>~1,200</b><span>at full speed</span></div><div><span>Magic XP per cast</span><b>65</b><span>~78K XP/hour</span></div></div>' +
+    tbl(['Item', 'Buy at', 'Alch value', 'Profit per cast', 'Buy limit (4h)', 'Profit per limit', 'Trades/day'], rows.map(x => '<tr><td><img src="' + IMG(x.m.icon) + '" alt="" style="width:22px;height:22px;vertical-align:middle;margin-right:6px">' + lk(x.m.name) + '</td><td>' + x.p.toLocaleString() + '</td><td>' + x.m.highalch.toLocaleString() + '</td><td class="up">+' + x.pr.toLocaleString() + '</td><td>' + (x.lim ? x.lim.toLocaleString() : '?') + '</td><td class="up">+' + fmt(x.pr * (x.lim || 0)) + '</td><td>' + fmt(x.vol) + '</td></tr>')) +
+    '<p class="ex" style="font-style:normal;font-size:13px">Profit = alch value − instant-buy price − one nature rune. Sorted by profit across one buy limit (or 4 hours of casting). Thin margins vanish fast: check the GE price before buying a full limit.</p>';
 }
 
 // =====================================================================================
@@ -534,9 +622,14 @@ document.addEventListener('click', async e => { const t = e.target.closest('[dat
 function whatsNewHtml() { if (S.get('seen_version', '') === VERSION) return ''; return '<div class="card" id="wnew" style="margin-top:14px"><h3 style="margin:0">What\'s new</h3><ul style="margin:6px 0 0;padding-left:20px;font-size:15px;line-height:1.6">' + WHATS_NEW.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul><div class="row" style="display:flex;gap:8px"><button class="alt" id="wnX">Got it</button></div></div>'; }
 
 // ---------- Renderers, events, startup ----------
-const RENDER = { feedback: renderFeedback, home: renderHome, edge: renderEdge, runs: renderRuns, skills: renderSkills, goals: renderGoals, slayer: renderSlayer, comp: renderComp, loot: renderLoot, mkt: renderMarketExtras, plan: () => setTimeout(annotateFills, 300), morn: () => setTimeout(annotateFills, 300) };
+const RENDER = { bosses: renderBosses, pk: renderPk, overview: renderOverview, quests: renderQuests, alch: renderAlch, feedback: renderFeedback, home: renderHome, edge: renderEdge, runs: renderRuns, skills: renderSkills, goals: renderGoals, slayer: renderSlayer, comp: renderComp, loot: renderLoot, mkt: renderMarketExtras, plan: () => setTimeout(annotateFills, 300), morn: () => setTimeout(annotateFills, 300) };
 document.addEventListener('click', async e => {
-  const t = e.target.closest('[data-go],[data-edgewho],[data-lootwho],[data-rundone],[data-skgo],[data-slgear]'); if (!t) return;
+  const t = e.target.closest('[data-go],[data-edgewho],[data-lootwho],[data-rundone],[data-skgo],[data-slgear],[data-bsort],[data-pkplan],[data-gptrain],[data-qf],[data-setgoal]'); if (!t) return;
+  if (t.dataset.bsort) { S.set('boss_sort', t.dataset.bsort); if (BOSS_CACHE) drawBosses(BOSS_CACHE.rows); }
+  if (t.dataset.pkplan) { go('gear'); if (window.GP) GP.setMode('pk'); }
+  if (t.dataset.gptrain) { go('gear'); if (window.GP) { GP.setMode('train'); const sel = $('gp-skill'); if (sel) { sel.value = t.dataset.gptrain; sel.dispatchEvent(new Event('change')); } } }
+  if (t.dataset.qf) { S.set('q_filter', t.dataset.qf); renderQuests(); }
+  if (t.dataset.setgoal) { S.set('goal', t.dataset.setgoal); go('goals'); }
   if (t.dataset.go) { e.preventDefault(); e.stopImmediatePropagation(); if (t.closest('.tool') && t.textContent.includes('Setup guide')) S.set('setup_done', 0); go(t.dataset.go); window.scrollTo({ top: 0, behavior: 'smooth' }); }
   if (t.dataset.edgewho) { S.set('edge_who', t.dataset.edgewho); renderEdge(); }
   if (t.dataset.lootwho) { S.set('loot_who', t.dataset.lootwho); renderLoot(); }
