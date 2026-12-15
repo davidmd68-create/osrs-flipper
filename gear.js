@@ -246,10 +246,10 @@ function run() {
     const it = r.set[s];
     if (ST.off.has(s)) return '<div class="gp-slot off"><span class="gp-sn">' + SLOT_NAME[s] + '</span><span class="gp-none">Slot turned off</span></div>';
     if (s === 'shield' && r.set.weapon && r.set.weapon.th) return '<div class="gp-slot off"><span class="gp-sn">Shield</span><span class="gp-none">Two-handed weapon</span></div>';
-    if (!it) return '<div class="gp-slot"><span class="gp-sn">' + SLOT_NAME[s] + '</span><span class="gp-none">Nothing worth buying</span></div>';
+    if (!it) return '<div class="gp-slot"><span class="gp-sn">' + SLOT_NAME[s] + '</span><span class="gp-none">Nothing here adds damage, skip it</span></div>';
     const m = A().byId(it.id) || {}, p = priceOf(it), ammo = s === 'ammo';
     return '<div class="gp-slot"><span class="gp-sn">' + SLOT_NAME[s] + '</span><img src="' + IMG(m.icon || '') + '" alt=""><div class="gp-it"><a href="#" data-lkgo="' + it.id + '">' + esc(it.n) + '</a><small>' +
-      (ST.own.has(it.id) ? 'You own this' : fmt(p * (ammo ? 500 : 1)) + (ammo ? ' for 500' : '')) + (it.ru ? ' · <span class="dn">check level requirement</span>' : '') + (it.q ? ' · needs ' + esc(it.q) : '') + '</small></div>' +
+      (ST.own.has(it.id) ? 'You own this' : fmt(p * (ammo ? 500 : 1)) + (ammo ? ' for 500' : '')) + (CHG.has(it.id) ? ' · plus charges' : '') + (it.ru ? ' · <span class="dn">check level requirement</span>' : '') + (it.q ? ' · needs ' + esc(it.q) : '') + '</small></div>' +
       '<div class="gp-btns"><button class="alt" data-gpown="' + it.id + '" title="I already own this (counts as free)">' + (ST.own.has(it.id) ? '✓ Owned' : 'Own it') + '</button><button class="alt" data-gpban="' + it.id + '" title="Suggest something else">Swap</button></div></div>';
   }).join('');
   const cost = SLOTS.reduce((a, s) => a + (r.set[s] ? priceOf(r.set[s]) * (s === 'ammo' ? 500 : 1) : 0), 0);
@@ -367,6 +367,17 @@ async function init() {
   const bosses = BOSSES.filter(b => MONS.some(m => m.n === b)); $('gp-boss').innerHTML = bosses.map(b => '<option' + (b === ST.boss ? ' selected' : '') + '>' + esc(b) + '</option>').join('');
   refreshPrices(); ready = true; controls(); wire(); await loadProfile();
 }
-function refreshPrices() { const L = A().LAT(); PRICE = {}; for (const id in L) { const v = L[id]; const p = v.high || v.low; if (p) PRICE[+id] = p; } }
+const CHG = new Set();   // charged items priced from their tradeable uncharged form
+function refreshPrices() {
+  const L = A().LAT(); PRICE = {}; CHG.clear(); const byName = {};
+  for (const id in L) { const v = L[id]; const p = v.high || v.low; if (!p) continue; PRICE[+id] = p; const m = A().byId(+id); if (m) byName[m.name.toLowerCase()] = +id; }
+  const special = { 'trident of the swamp': 'uncharged toxic trident', 'trident of the seas': 'uncharged trident', 'toxic staff of the dead': 'toxic staff (uncharged)' };
+  for (const it of GEAR || []) {
+    if (PRICE[it.id]) continue;
+    const n = it.n.toLowerCase().replace(/ \((full|e|charged|c)\)$/, '');
+    const alt = [n + ' (uncharged)', n + ' (u)', n + ' (empty)', 'uncharged ' + n, special[n]].find(a => a && byName[a]);
+    if (alt) { PRICE[it.id] = PRICE[byName[alt]]; CHG.add(it.id); }
+  }
+}
 window.GP = { init, run: () => { if (ready) { refreshPrices(); run(); } }, _test: { evalSet, hitChance, tbow, poweredBase, bowMax, xbowMax, optimize, XP_TABLE, ST, setData: (g, m, p) => { GEAR = g; MONS = m; PRICE = p; ready = true; } } };
 })();
