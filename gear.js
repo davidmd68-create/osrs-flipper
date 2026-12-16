@@ -321,7 +321,7 @@ function ammoAlts(set, tgt, ctx) {
   const fam = n => n.toLowerCase().replace(/\s*\((p\+*|kp|e)\)$/, '').split(' ').slice(1).join(' ');
   let ok;
   if (thrown) ok = x => x.s === 'weapon' && x.c === w.c && !/blowpipe/i.test(x.n) && fam(x.n) === fam(w.n);
-  else if (/blowpipe/i.test(w.n)) ok = x => x.s === 'ammo' && isDart(x.n);
+  else if (/blowpipe/i.test(w.n)) ok = x => isDart(x.n);   // blowpipe darts are listed as thrown weapons
   else if (w.c === 'Bow') ok = x => x.s === 'ammo' && isArrow(x.n) && ammoTier(x.n, ARROW_T) && ammoTier(x.n, ARROW_T) <= bowMax(w.n);
   else if (w.c === 'Crossbow') ok = x => x.s === 'ammo' && isBolt(x.n) && ammoTier(x.n, BOLT_T) && ammoTier(x.n, BOLT_T) <= xbowMax(w.n);
   else return [];
@@ -329,7 +329,8 @@ function ammoAlts(set, tgt, ctx) {
   for (const x of GEAR) { if (!ok(x) || !PRICE[x.id] || PRICE[x.id] >= u.price || ST.ban.has(x.id) || !meets(x, ST.lv, ST.done)) continue;
     const s2 = { ...set, [slot]: x }, d = evalSet(s2, ST.lv, tgt, ctx).dps, u2 = ammoUse(s2); if (!u2 || d < base * 0.8) continue;
     const k = x.n.replace(/\s*\((p\+*|kp)\)$/, ''), cur = seen.get(k); if (!cur || u2.cost < cur.cost) seen.set(k, { it: x, dps: d, pct: d / base - 1, cost: u2.cost }); }
-  return [...seen.values()].sort((a, c) => c.dps - a.dps).slice(0, 2);
+  const all = [...seen.values()];
+  return all.filter(a => !all.some(b => b !== a && b.dps >= a.dps && b.cost <= a.cost)).sort((a, c) => c.dps - a.dps).slice(0, 2);   // drop options that are both weaker and pricier
 }
 function ammoHtml(set, swapped, tgt, ctx) {
   const u = ammoUse(set); if (!u || !u.price) return '';
