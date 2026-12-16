@@ -9,3 +9,8 @@ ALLOWED_ORIGINS = "https://davidmd68-create.github.io"
 binding = "DB"
 database_name = "ge-flipper"
 database_id = "REPLACE_AFTER_CREATE"
+
+# Every 5 minutes: timers and clan plan reminders.
+# NOTE: deploying from the Cloudflare dashboard editor removes this trigger; re-add it under Settings > Trigger events afterwards.
+[triggers]
+crons = ["*/5 * * * *"]
