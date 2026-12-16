@@ -1348,15 +1348,17 @@ const MASTERS = [['Turael', 0, 0], ['Mazchna', 20, 0], ['Vannaka', 40, 0], ['Cha
 async function slayerAdvisorHtml(sl, dr) {
   const cb = combat(), sLv = lvl('Slayer'), avail = MASTERS.filter(([, c, s]) => cb >= c && sLv >= s), master = S.get('sl_master', (avail[avail.length - 1] || MASTERS[0])[0]);
   const cats = [...new Set(sl.filter(m => m.by.some(b => b.toLowerCase() === master.toLowerCase())).flatMap(m => m.cat))].filter(c => c !== 'Bosses');
-  const rows = cats.map(c => { const ms = sl.filter(m => m.cat.includes(c) && m.lv <= sLv && m.by.some(b => b.toLowerCase() === master.toLowerCase())); if (!ms.length) return { c, locked: true };
+  const cname = c => c.replace(/['"`]*UNIQ.*$/, '').trim();
+  const rows = cats.map(c => { const all = sl.filter(m => m.cat.includes(c) && m.lv <= sLv && m.by.some(b => b.toLowerCase() === master.toLowerCase())); if (!all.length) return { c, locked: true };
+    const nb = all.filter(m => !m.cat.includes('Bosses') && m.hp < 1000), ms = nb.length ? nb : all;   // regular task monsters first; bosses only if nothing else counts
     const best = ms.map(m => ({ m, gpx: (lootPerKill(dr, m.pg) || 0) / Math.max(1, m.hp) })).sort((a, b) => b.gpx - a.gpx)[0]; return { c, best, gpx: best.gpx }; });
   const open = rows.filter(r => !r.locked).sort((a, b) => b.gpx - a.gpx), locked = rows.filter(r => r.locked);
   const top = open.slice(0, 8), low = open.slice(-8).reverse();
   return '<h2>Block and skip advisor<span class="qm" tabindex="0" role="button">?<span class="tipbox">Ranks each task this master gives by loot per Slayer XP (average drop value at live prices ÷ monster Hitpoints, since Slayer XP equals HP for most monsters), using the best monster you can kill for that task. It doesn\'t know task weights or kill speed, so use it as a guide.</span></span></h2>' +
     '<div class="chips">' + MASTERS.map(([n, c, s]) => '<button data-slm="' + n + '"' + (n === master ? '' : ' class="alt"') + (cb >= c && sLv >= s ? '' : ' disabled title="Needs combat ' + c + (s ? ' and ' + s + ' Slayer' : '') + '"') + '>' + n + '</button>').join('') + '</div>' +
-    '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-top:8px"><div class="card"><b class="up">Worth doing</b>' + top.map(r => '<p style="margin:6px 0 0;font-size:14px">' + esc(r.c) + ' <small style="color:var(--mut)">' + esc(r.best.m.n) + ' · ' + r.gpx.toFixed(1) + ' gp per XP</small></p>').join('') + '</div>' +
-    '<div class="card"><b class="dn">Consider blocking or skipping</b>' + low.map(r => '<p style="margin:6px 0 0;font-size:14px">' + esc(r.c) + ' <small style="color:var(--mut)">' + esc(r.best.m.n) + ' · ' + r.gpx.toFixed(1) + ' gp per XP</small></p>').join('') + '</div></div>' +
-    (locked.length ? '<p style="font-size:14px;color:var(--mut);margin-top:8px">Not unlocked yet at ' + sLv + ' Slayer: ' + locked.map(r => esc(r.c)).join(', ') + '.</p>' : '');
+    '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-top:8px"><div class="card"><b class="up">Worth doing</b>' + top.map(r => '<p style="margin:6px 0 0;font-size:14px">' + esc(cname(r.c)) + ' <small style="color:var(--mut)">' + esc(r.best.m.n) + ' · ' + r.gpx.toFixed(1) + ' gp per XP</small></p>').join('') + '</div>' +
+    '<div class="card"><b class="dn">Consider blocking or skipping</b>' + low.map(r => '<p style="margin:6px 0 0;font-size:14px">' + esc(cname(r.c)) + ' <small style="color:var(--mut)">' + esc(r.best.m.n) + ' · ' + r.gpx.toFixed(1) + ' gp per XP</small></p>').join('') + '</div></div>' +
+    (locked.length ? '<p style="font-size:14px;color:var(--mut);margin-top:8px">Not unlocked yet at ' + sLv + ' Slayer: ' + locked.map(r => esc(cname(r.c))).join(', ') + '.</p>' : '');
 }
 
 // ---------- Renderers, events, startup ----------
