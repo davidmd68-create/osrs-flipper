@@ -1368,7 +1368,7 @@ async function slayerAdvisorHtml(sl, dr) {
   const cats = [...new Set(sl.filter(m => m.by.some(b => b.toLowerCase() === master.toLowerCase())).flatMap(m => m.cat))].filter(c => c !== 'Bosses');
   const cname = c => c.replace(/['"`]*UNIQ.*$/, '').trim();
   const rows = cats.map(c => { const all = sl.filter(m => m.cat.includes(c) && m.lv <= sLv && m.by.some(b => b.toLowerCase() === master.toLowerCase())); if (!all.length) return { c, locked: true };
-    const nb = all.filter(m => !m.cat.includes('Bosses') && m.hp < 1000), ms = nb.length ? nb : all;   // regular task monsters first; bosses only if nothing else counts
+    const BN = new Set((window.GP && GP.bosses ? GP.bosses() : []).map(s => s.toLowerCase()).concat(['skotizo', 'vanstrom klause'])), nb = all.filter(m => !m.cat.includes('Bosses') && !BN.has(m.n.toLowerCase()) && m.hp < 1000 && lootPerKill(dr, m.pg) > 0), ms = nb.length ? nb : all;   // regular task monsters first; bosses only if nothing else counts
     const best = ms.map(m => ({ m, gpx: (lootPerKill(dr, m.pg) || 0) / Math.max(1, m.hp) })).sort((a, b) => b.gpx - a.gpx)[0]; return { c, best, gpx: best.gpx }; });
   const open = rows.filter(r => !r.locked).sort((a, b) => b.gpx - a.gpx), locked = rows.filter(r => r.locked);
   const top = open.slice(0, 8), low = open.slice(-8).reverse();
