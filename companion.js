@@ -322,7 +322,23 @@ async function reqCheck(g) {
 }
 // A "charge" is a cost the Wiki names after a weapon (e.g. 200 x Scythe of vitur = 200 charges). If the item's GE price is
 // far above the Wiki's unit value, it's a charge: keep the Wiki's per-charge value instead of pricing a whole weapon.
-const isCharge = (n, v) => { if (!(v > 0)) return false; const p = buyPx(n, null); return p != null && p > v * 20; };
+let CI = null;
+function itemCI(n) {   // case-insensitive item lookup that also tries the uncharged/empty GE version
+  if (!CI) { CI = new Map(); for (const m of A().map()) CI.set(m.name.toLowerCase(), m); }
+  const k = String(n || '').toLowerCase().trim();
+  return CI.get(k) || CI.get(k + ' (uncharged)') || CI.get(k + ' (empty)') || CI.get(k.replace(/^the /, '')) || null;
+}
+const ciPrice = n => { const m = itemCI(n), l = m && A().LAT()[m.id]; return l ? (l.high || l.low || 0) : 0; };
+const isCharge = (n, v) => { if (!(v > 0)) return false; const p = ciPrice(n); return p > v * 20; };
+// Gear a method assumes: weapons it burns charges of, plus items named after "using"/"with" in its title.
+function gearOf(g) {
+  const names = new Set(g.in.filter(([n, , , v]) => isCharge(n, v)).map(([n]) => n));
+  const m = String(g.a || '').match(/\b(?:using|with)\s+(.+)$/i);
+  if (m) for (const part of m[1].split(/,|\band\b|\//)) { const p = part.replace(/\(.*?\)/g, '').replace(/^(a|an|the)\s+/i, '').trim(); if (p && itemCI(p)) names.add(itemCI(p).name); }
+  const list = [...names].map(n => ({ n: (itemCI(n) || { name: n }).name, p: ciPrice(n) })).filter(x => x.p > 0);
+  return { list, total: list.reduce((a, x) => a + x.p, 0) };
+}
+const BIG_GEAR = 50e6;
 function mmgProfit(g) {
   const side = (list, isOut) => { let live = 0, wiki = 0, miss = 0; for (const [n, q, , v] of list) { const p = isCharge(n, v) ? v : isOut ? sellPx(n, v) : buyPx(n, v); if (p == null) miss++; live += (p || 0) * q; wiki += (v || 0) * q; } return { live, wiki, miss }; };
   const o = side(g.out, true), i = side(g.in, false);
@@ -861,7 +877,8 @@ async function renderRuns() {
     const missSk = sk.filter(x => !x.ok), missQ = qq.filter(x => !x.ok && x.known);
     const miss = missSk.length + missQ.length, gap = missSk.reduce((a, x) => a + x.l - x.have, 0);
     const st = !miss ? 'ready' : miss <= 2 && missSk.every(x => x.l - x.have <= 10) ? 'almost' : 'locked';
-    return { g, pr, est, gp, sk, qq, miss, gap, st, type: g.rec ? 'Runs' : MM_TYPE(g.cat) };
+    const gear = gearOf(g);
+    return { g, pr, est, gp, sk, qq, miss, gap, st, gear, big: gear.total >= BIG_GEAR, type: g.rec ? 'Runs' : MM_TYPE(g.cat) };
   });
   MMC = rows;
   const runs = rows.filter(x => x.g.rec && !x.est).sort((a, b) => (a.st !== 'ready') - (b.st !== 'ready') || b.gp - a.gp);
@@ -869,17 +886,17 @@ async function renderRuns() {
   const runRow = x => { const ms = recurMs(x.g.rec), last = RT[x.g.pg], ready = !last || !ms || Date.now() - last >= ms;
     return '<tr><td><a href="' + wiki(x.g.pg) + '" target="_blank" rel="noopener" style="color:inherit">' + esc(x.g.a || x.g.pg) + '</a>' + (x.st === 'ready' ? '' : '<br><small class="dn">Needs ' + esc([...x.sk.filter(s => !s.ok).map(s => s.l + ' ' + s.s), ...x.qq.filter(q => !q.ok && q.known).map(q => q.q)].slice(0, 3).join(', ')) + '</small>') + '</td><td class="' + (x.gp >= 0 ? 'up' : 'dn') + '">' + sgn(x.gp) + '</td><td>' + (ms ? hrsTxt(ms / HOUR) : esc(x.g.rec)) + '</td><td>' + Math.round(x.g.time) + ' min</td><td>' + (ready ? '<b class="up">Ready</b>' : 'in ' + hrsTxt((last + ms - Date.now()) / HOUR)) + '</td><td><button class="alt" data-rundone="' + esc(x.g.pg) + '" style="min-height:32px;padding:2px 10px;font-size:13px">Did it</button></td></tr>'; };
   const readyRuns = runs.filter(x => x.st === 'ready');
-  const nReady = rows.filter(x => x.st === 'ready' && !x.g.rec).length, best = rows.filter(x => x.st === 'ready' && !x.g.rec && !x.est).sort((a, b) => b.gp - a.gp)[0];
-  const close = rows.filter(x => x.st === 'almost' && !x.g.rec && !x.est && best && x.gp > best.gp).sort((a, b) => a.gap - b.gap || b.gp - a.gp)[0];
+  const nReady = rows.filter(x => x.st === 'ready' && !x.g.rec).length, best = rows.filter(x => x.st === 'ready' && !x.g.rec && !x.est && !x.big).sort((a, b) => b.gp - a.gp)[0];
+  const close = rows.filter(x => x.st === 'almost' && !x.g.rec && !x.est && !x.big && best && x.gp > best.gp).sort((a, b) => a.gap - b.gap || b.gp - a.gp)[0];
   el.innerHTML = '<div class="sum" style="margin-top:12px"><div><span>You can do now</span><b>' + nReady + '</b><span>of ' + rows.filter(x => !x.g.rec).length + ' money makers</span></div>' +
-    (best ? '<div><span>Best for you right now</span><b class="up">' + sgn(best.gp) + '/hr</b><span>' + esc(best.g.a || best.g.pg) + '</span></div>' : '') +
+    (best ? '<div><span>Best for you right now<span class="qm" tabindex="0" role="button">?<span class="tipbox">Highest live profit you meet the requirements for, leaving out methods that assume 50M+ of gear (tick Show end-game gear methods below to see those in the list).</span></span></span><b class="up">' + sgn(best.gp) + '/hr</b><span>' + esc(best.g.a || best.g.pg) + '</span></div>' : '') +
     (close ? '<div><span>Best next unlock</span><b class="up">' + sgn(close.gp) + '/hr</b><span>' + esc(close.g.a || close.g.pg) + ': needs ' + esc([...close.sk.filter(s => !s.ok).map(s => s.l + ' ' + s.s), ...close.qq.filter(q => !q.ok && q.known).map(q => q.q)].join(', ')) + '</span></div>' : '') + '</div>' +
     '<h2>Your daily and weekly runs<span class="qm" tabindex="0" role="button">?<span class="tipbox">Profit per run at live GE prices (inputs at the instant-buy price, outputs at the instant-sell price after tax). Tap Did it when you finish a run; the timer says when it\'s ready again, and Home reminds you.</span></span></h2>' +
     tbl(['Run', 'Profit per run', 'Repeats every', 'Takes', 'Status', ''], (readyRuns.length ? readyRuns : runs).slice(0, 15).map(runRow)) +
     '<h2>Every way to make money<span class="qm" tabindex="0" role="button">?<span class="tipbox">All ' + rows.length + ' OSRS Wiki money-making guides. Tap one to see the skills, quests and items it needs (green = you have it), what goes in and what comes out. Profit is re-priced live when our maths matches the Wiki\'s; otherwise we show the Wiki\'s own figure with ≈.</span></span></h2>' +
     '<div class="chips" id="mm-st" style="margin-top:8px"></div><div class="f" style="margin-top:8px"><label>Type<select id="mm-type">' + ['All', 'Combat', 'Skilling', 'Processing', 'Collecting', 'Farming', 'Runs', 'Other'].map(t => '<option>' + t + '</option>').join('') + '</select></label>' +
     '<label>Sort<select id="mm-sort"><option value="gp">Most profit</option><option value="easy">Easiest to unlock</option><option value="short">Shortest</option><option value="az">A to Z</option></select></label><label>Search<input id="mm-q" placeholder="e.g. Vorkath, herb, ores" autocomplete="off"></label>' +
-    '<label style="flex-direction:row;align-items:center;gap:8px;font-weight:400;font-size:14px"><input type="checkbox" id="mmF2p" style="width:18px;height:18px;min-height:0"> Free-to-play only</label></div><div id="mm-list"></div>' +
+    '<label style="flex-direction:row;align-items:center;gap:8px;font-weight:400;font-size:14px"><input type="checkbox" id="mmF2p" style="width:18px;height:18px;min-height:0"> Free-to-play only</label><label style="flex-direction:row;align-items:center;gap:8px;font-weight:400;font-size:14px"><input type="checkbox" id="mmBig" style="width:18px;height:18px;min-height:0"> Show end-game gear methods (50M+)</label></div><div id="mm-list"></div>' +
     '<p class="ex" style="font-style:normal;font-size:13px">Data: OSRS Wiki money-making guides (CC BY-NC-SA 3.0), re-priced with live GE prices. ≈ = the Wiki\'s own estimate, not re-priced.</p>';
   const F = Object.assign({ st: 'ready', type: 'All', sort: 'gp', q: '', f2p: S.get('mm_f2p', 0), n: 30 }, S.get('mm_f', {}));
   $('mm-type').value = F.type; $('mm-sort').value = F.sort; $('mm-q').value = F.q; $('mmF2p').checked = !!F.f2p;
@@ -888,13 +905,14 @@ async function renderRuns() {
   $('mm-sort').onchange = e => { F.sort = e.target.value; save(); drawMM(F); };
   $('mm-q').oninput = e => { F.q = e.target.value; F.n = 30; save(); drawMM(F); };
   $('mmF2p').onchange = e => { F.f2p = e.target.checked; F.n = 30; save(); drawMM(F); };
+  $('mmBig').checked = !!S.get('mm_big', 0); F.big = !!S.get('mm_big', 0); $('mmBig').onchange = e => { F.big = e.target.checked; S.set('mm_big', F.big ? 1 : 0); F.n = 30; drawMM(F); };
   $('mm-st').onclick = e => { const b = e.target.closest('[data-mmst]'); if (!b) return; F.st = b.dataset.mmst; F.n = 30; save(); drawMM(F); };
   $('mm-list').onclick = e => { const b = e.target.closest('[data-mmmore]'); if (!b) return; F.n += 30; drawMM(F); };
   drawMM(F);
 }
 function drawMM(F) {
   const q = F.q.trim().toLowerCase();
-  const base = MMC.filter(x => (F.type === 'All' || x.type === F.type) && (!F.f2p || !x.g.mem) && (!q || (x.g.a + ' ' + x.g.pg + ' ' + x.g.out.map(o => o[0]).join(' ') + ' ' + x.g.in.map(o => o[0]).join(' ')).toLowerCase().includes(q)));
+  const base = MMC.filter(x => (F.type === 'All' || x.type === F.type) && (!F.f2p || !x.g.mem) && (F.big || !x.big) && (!q || (x.g.a + ' ' + x.g.pg + ' ' + x.g.out.map(o => o[0]).join(' ') + ' ' + x.g.in.map(o => o[0]).join(' ')).toLowerCase().includes(q)));
   const cnt = s => base.filter(x => s === 'all' || x.st === s).length;
   $('mm-st').innerHTML = [['ready', 'Ready now'], ['almost', 'Almost there'], ['locked', 'Locked'], ['all', 'Everything']].map(([k, l]) => '<button data-mmst="' + k + '"' + (F.st === k ? ' style="outline:3px solid var(--acc)"' : ' class="alt"') + '>' + l + ' (' + cnt(k) + ')</button>').join('');
   const list = base.filter(x => F.st === 'all' || x.st === F.st).sort((a, b) => F.sort === 'easy' ? a.miss - b.miss || a.gap - b.gap || b.gp - a.gp : F.sort === 'short' ? a.g.time - b.g.time || b.gp - a.gp : F.sort === 'az' ? (a.g.a || a.g.pg).localeCompare(b.g.a || b.g.pg) : b.gp - a.gp);
@@ -902,9 +920,9 @@ function drawMM(F) {
   const io = arr => arr.map(([n, qn, ph, v]) => { const m = byName(n); return '<div style="display:flex;gap:8px;align-items:center;margin:4px 0">' + (m ? '<img src="' + IMG(m.icon) + '" alt="" style="width:26px;height:26px;object-fit:contain">' : '') + '<span>' + (isCharge(n, v) ? lk(n) + ' charges' + (qn !== 1 ? ' (' + (+qn).toLocaleString(undefined, { maximumFractionDigits: 1 }) + ')' : '') : (qn !== 1 ? (+qn).toLocaleString(undefined, { maximumFractionDigits: 2 }) + ' × ' : '') + lk(n)) + '</span><small style="color:var(--mut);margin-left:auto">' + (v ? fmt(v * qn) : '') + '</small></div>'; }).join('') || '<p style="margin:4px 0;color:var(--mut)">Nothing</p>';
   const card = x => { const g = x.g, out0 = (g.out[0] || [])[0], badge = x.st === 'ready' ? '<span class="tag H">Ready</span>' : x.st === 'almost' ? '<span class="tag M">Almost: ' + x.miss + ' to go</span>' : '<span class="tag L">Needs ' + x.miss + '</span>';
     return '<details class="card" style="margin-top:8px"><summary style="cursor:pointer;list-style:none;display:flex;gap:10px;align-items:center">' + iconTag(out0 || 'Coins') +
-      '<div style="flex:1;min-width:0"><b>' + esc(g.a || g.pg) + '</b><br><small style="color:var(--mut)">' + esc(g.cat || x.type) + (g.mem ? ' · Members' : ' · F2P') + (g.rec ? ' · repeats ' + esc(g.rec) : '') + (g.int ? ' · ' + esc(g.int) + ' effort' : '') + '</small></div>' +
+      '<div style="flex:1;min-width:0"><b>' + esc(g.a || g.pg) + '</b><br><small style="color:var(--mut)">' + esc(g.cat || x.type) + (g.mem ? ' · Members' : ' · F2P') + (g.rec ? ' · repeats ' + esc(g.rec) : '') + (g.int ? ' · ' + esc(g.int) + ' effort' : '') + (x.big ? ' · <span class="tag M">' + fmt(x.gear.total) + ' of gear</span>' : '') + '</small></div>' +
       '<div style="text-align:right"><b class="' + (x.gp >= 0 ? 'up' : 'dn') + '" title="' + (x.est ? 'The Wiki\'s own estimate; we couldn\'t re-price it exactly' : 'Re-priced at live GE prices') + '">' + (x.est ? '≈' : '') + sgn(x.gp) + (g.rec ? '/run' : '/hr') + '</b><br>' + badge + '</div></summary>' +
-      '<div style="margin-top:10px"><b>What you need</b><div class="chips" style="margin-top:6px;gap:6px">' +
+      '<div style="margin-top:10px">' + (x.gear.list.length ? '<p style="margin:0 0 8px;font-size:14px"><b>Gear this assumes:</b> ' + x.gear.list.map(i => lk(i.n) + ' (' + fmt(i.p) + ')').join(', ') + (x.gear.list.length > 1 ? ' · about ' + fmt(x.gear.total) + ' in total' : '') + '</p>' : '') + '<b>What you need</b><div class="chips" style="margin-top:6px;gap:6px">' +
       (x.sk.map(s => chip(s.ok, s.l + ' ' + esc(s.s) + (s.ok ? '' : ' (you ' + s.have + ')'), s.ok ? '' : '<button class="alt" style="min-height:28px;padding:2px 8px;font-size:12px" data-skgo="' + esc(s.s) + '|' + s.l + '">Train it</button>')).join('') +
       x.qq.map(q => !q.known ? '<span class="tag">' + esc(q.q) + '</span>' : chip(q.ok, esc(q.q), q.ok ? '' : '<button class="alt" style="min-height:28px;padding:2px 8px;font-size:12px" data-setgoal="' + esc(q.q) + '">Plan quest</button>')).join('') || '<span class="tag H">No skill or quest requirements</span>') + '</div>' +
       (g.o ? '<p style="margin:8px 0 0;font-size:14px"><b>Also:</b> ' + esc(g.o) + '</p>' : '') + (g.it ? '<p style="margin:6px 0 0;font-size:14px"><b>Bring:</b> ' + esc(g.it) + '</p>' : '') + (g.loc ? '<p style="margin:6px 0 0;font-size:14px"><b>Where:</b> ' + esc(g.loc) + '</p>' : '') +
