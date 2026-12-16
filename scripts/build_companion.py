@@ -186,9 +186,14 @@ def slayer_and_drops():
     print("slayer monsters", len(slayer))
     pages = set(BOSSES) | {x["pg"] for x in slayer}
     rows = bucket("bucket('dropsline').select('page_name','item_name','drop_json')")
-    drops = {}
+    drops, clues = {}, {}
     for r in rows:
         pg = clean(r.get("page_name"))
+        it = clean(r.get("item_name"))
+        cm = re.match(r"^Clue scroll \((beginner|easy|medium|hard|elite|master)\)$", it, re.I)
+        if cm:   # where each clue tier drops, and how often
+            d = js(r.get("drop_json")); rate = parse_rate(d.get("Rarity")) if isinstance(d, dict) else None
+            if rate: clues.setdefault(cm.group(1).lower(), []).append([pg, rate])
         if pg not in pages:
             continue
         d = js(r.get("drop_json"))
@@ -201,6 +206,12 @@ def slayer_and_drops():
         src = clean(d.get("Dropped from"))
         drops.setdefault(pg, []).append([clean(r.get("item_name")), round((ql + qh) / 2, 3), rate, int(num(d.get("Rolls"), 1)) or 1, src])
     print("drop tables", len(drops), "lines", sum(len(v) for v in drops.values()))
+    for k in clues:
+        best = {}
+        for pg, rate in clues[k]: best[pg] = max(best.get(pg, 0), rate)
+        clues[k] = sorted(([p, round(r, 6)] for p, r in best.items()), key=lambda x: -x[1])[:60]
+    json.dump(clues, open("data/clues.json", "w"), separators=(",", ":"))
+    print("clue sources", {k: len(v) for k, v in clues.items()}, {k: v[:2] for k, v in clues.items()})
     return slayer, drops
 
 
@@ -225,6 +236,29 @@ def qty(lo, hi):
     return a, max(a, b)
 
 
+def combat_achievements():
+    rows = bucket("bucket('combat_achievement').select('id','name','monster','task','tier','type')")
+    out = []
+    for r in rows:
+        try: i = int(r.get("id"))
+        except (TypeError, ValueError): continue
+        out.append({"id": i, "n": clean(r.get("name")), "m": clean(r.get("monster")), "t": wiki_text(r.get("task"), 200), "tier": clean(r.get("tier")), "ty": clean(r.get("type"))})
+    print("combat achievements", len(out), out[:2])
+    return sorted(out, key=lambda x: x["id"])
+
+
+def collection_log():
+    rows = bucket("bucket('collection_log_source').select('item_id','item_name','sources','rates','kinds')")
+    out = []
+    for r in rows:
+        srcs = r.get("sources") or []; rates = r.get("rates") or []
+        if isinstance(srcs, str): srcs = [srcs]
+        if isinstance(rates, str): rates = [rates]
+        out.append({"id": int(r["item_id"]) if str(r.get("item_id") or "").isdigit() else None, "n": clean(r.get("item_name")), "s": [clean(s) for s in srcs][:6], "r": [clean(x) for x in rates][:6]})
+    print("collection log items", len(out), out[:2])
+    return out
+
+
 def main():
     rec = recipes(); json.dump(rec, open("data/recipes.json", "w"), separators=(",", ":"))
     mm = mmg(); json.dump(mm, open("data/mmg.json", "w"), separators=(",", ":"))
@@ -232,6 +266,8 @@ def main():
     sl, dr = slayer_and_drops()
     json.dump(sl, open("data/slayer.json", "w"), separators=(",", ":"))
     json.dump(dr, open("data/drops.json", "w"), separators=(",", ":"))
+    json.dump(combat_achievements(), open("data/cas.json", "w"), separators=(",", ":"))
+    json.dump(collection_log(), open("data/clog.json", "w"), separators=(",", ":"))
     mm2 = qs.get("Monkey Madness II")
     print("check MM2", json.dumps(mm2)[:400])
     print("check Vorkath drops", len(dr.get("Vorkath", [])), dr.get("Vorkath", [])[:3])
