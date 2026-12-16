@@ -225,6 +225,7 @@ table.bk tr:hover td{background:#d8b24a08}
 #fbBtn{background:linear-gradient(180deg,#f2d77e,#c99a2e)!important}
 .greet{font-family:Cinzel,Georgia,serif;font-size:19px;color:#f0e4c2;margin:16px 0 0}
 .greet small{display:block;font-family:Outfit,sans-serif;font-size:14px;color:var(--mut);margin-top:2px}
+@media(max-width:700px){.sum{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px}.sum b{font-size:19px}.sum div{padding:10px!important}#fbBtn{min-height:30px!important;padding:2px 10px!important;font-size:12px!important;opacity:.85}}
 </style>
 
 <main class="w">
@@ -372,7 +373,7 @@ th:first-child,td:first-child{text-align:left}td a{color:inherit;font-weight:600
 </main>
 
 <script src="gear.js?v=16" defer></script>
-<script src="companion.js?v=36" defer></script>
+<script src="companion.js?v=37" defer></script>
 <script>if('serviceWorker' in navigator)window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{});let re=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(re)return;re=true;location.reload()})});</script>
 <footer class="w"><b>Overnight GE flipper</b> · built because Brett asked · prices and game data from the OSRS Wiki (CC BY-NC-SA 3.0) · not affiliated with Jagex</footer>
 <div id="toast" role="status" aria-live="polite" style="position:fixed;left:12px;bottom:12px;max-width:380px;z-index:60;display:flex;flex-direction:column;gap:8px"></div>
