@@ -290,7 +290,7 @@ table.bk tr:hover td{background:#d8b24a08}
 <div class="f" style="max-width:1000px">
 <label>Budget (gp)<input id="gp-budget" inputmode="numeric" value="50m"></label>
 <label id="gp-skillw">Skill to train<select id="gp-skill"><option>Attack</option><option selected>Strength</option><option>Defence</option><option>Ranged</option><option>Magic</option></select></label>
-<label id="gp-bossw" hidden>Boss<select id="gp-boss"></select></label>
+<label id="gp-bossw" hidden><span id="gp-bossl">Boss or monster</span><input id="gp-boss" list="gp-mons" autocomplete="off" placeholder="Type to search, e.g. gemstone crab"><datalist id="gp-mons"></datalist></label>
 <label id="gp-buildw" hidden>Build<select id="gp-build"><option value="auto">My character (detected)</option><option value="pure">Plan as Pure (1 Defence)</option><option value="zerk">Plan as Zerker (45 Defence)</option><option value="med">Plan as Med (70 Defence)</option></select></label>
 <label id="gp-stylew" hidden>Combat style<select id="gp-style"><option value="auto">Best for me</option><option value="melee">Melee</option><option value="ranged">Ranged</option><option value="magic">Magic</option></select></label>
 <label style="display:none">Character name<input id="gp-rsn" placeholder="RuneScape name" autocomplete="off"></label>
@@ -371,7 +371,7 @@ th:first-child,td:first-child{text-align:left}td a{color:inherit;font-weight:600
 </section>
 </main>
 
-<script src="gear.js?v=15" defer></script>
+<script src="gear.js?v=16" defer></script>
 <script src="companion.js?v=34" defer></script>
 <script>if('serviceWorker' in navigator)window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{});let re=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(re)return;re=true;location.reload()})});</script>
 <footer class="w"><b>Overnight GE flipper</b> · built because Brett asked · prices and game data from the OSRS Wiki (CC BY-NC-SA 3.0) · not affiliated with Jagex</footer>

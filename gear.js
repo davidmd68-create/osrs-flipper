@@ -13,6 +13,7 @@ const XP_TABLE = (() => { const t = [0, 0]; let p = 0; for (let l = 1; l < 99; l
 
 // ---------- Training spots (curated, verified against the Wiki's monster data) ----------
 const SPOTS = [
+  { n: 'Gemstone Crab', m: 'Gemstone Crab', where: 'Tlati Rainforest, Varlamore (moves between three mines about every 10 minutes)', lv: [1, 99], afk: true, q: ['Children of the Sun'], xpm: 0.875, note: 'Max hit 1 and the centre tile is safe. 12.5% less XP per hit, but no downtime. Bring a pickaxe to mine its shell for gems.' },
   { n: 'Chickens', m: 'Chicken', where: 'Lumbridge, east of the river (farm)', lv: [1, 15], afk: false, q: [], note: 'Quick early levels; collect feathers.' },
   { n: 'Cows', m: 'Cow', where: 'Lumbridge cow field', lv: [1, 20], afk: false, q: [], note: 'Cowhides sell for a little profit.' },
   { n: 'Al Kharid warriors', m: 'Al Kharid warrior', where: 'Al Kharid palace', lv: [10, 30], afk: false, q: [], note: 'Multiple targets in one room.' },
@@ -77,14 +78,74 @@ function poweredBase(n, mag) {
   return null;
 }
 // returns {dps, max, acc, style, detail}
+// ---------- Potions and prayers (all numbers from the OSRS Wiki, December 2026) ----------
+// Prayers: [name, Prayer level, {a: accuracy mult, s: strength mult, md: magic damage %}, drain effect, {def: Defence needed, unl: unlock key}]
+const PRAYERS = {
+  melee: [['Piety', 70, { a: 1.20, s: 1.23 }, 24, { def: 70, unl: 'kw' }], ['Chivalry', 60, { a: 1.15, s: 1.18 }, 12, { def: 65, unl: 'kw' }],
+    ['Ultimate Strength + Incredible Reflexes', 34, { a: 1.15, s: 1.15 }, 24], ['Superhuman Strength + Improved Reflexes', 16, { a: 1.10, s: 1.10 }, 12], ['Burst of Strength + Clarity of Thought', 7, { a: 1.05, s: 1.05 }, 2]],
+  ranged: [['Rigour', 74, { a: 1.20, s: 1.23 }, 24, { def: 70, unl: 'rigour' }], ['Deadeye', 62, { a: 1.18, s: 1.18 }, 12, { unl: 'deadeye' }], ['Eagle Eye', 44, { a: 1.15, s: 1.15 }, 12], ['Hawk Eye', 26, { a: 1.10, s: 1.10 }, 6], ['Sharp Eye', 8, { a: 1.05, s: 1.05 }, 1]],
+  magic: [['Augury', 77, { a: 1.25, md: 4 }, 24, { def: 70, unl: 'augury' }], ['Mystic Vigour', 63, { a: 1.18, md: 3 }, 12, { unl: 'vigour' }], ['Mystic Might', 45, { a: 1.15, md: 2 }, 12], ['Mystic Lore', 27, { a: 1.10, md: 1 }, 6], ['Mystic Will', 9, { a: 1.05, md: 0 }, 1]] };
+const UNLOCKS = [['rigour', 'Rigour (dexterous scroll)'], ['deadeye', 'Deadeye (Royal Titans scroll)'], ['augury', 'Augury (arcane scroll)'], ['vigour', 'Mystic Vigour (Royal Titans scroll)'], ['kw', 'Piety and Chivalry (Knight Waves)'], ['heart', 'Imbued heart'], ['sheart', 'Saturated heart']];
+const unl = () => S.get('gp_unl', {});
+function bestPrayer(style, lv) {
+  const U = unl();
+  return (PRAYERS[style] || []).find(([, pl, , , req]) => lv.Prayer >= pl && (!req || ((!req.def || lv.Defence >= req.def) && (!req.unl || U[req.unl])))) || null;
+}
+function bestPotion(style, lv) {
+  const U = unl();
+  if (style === 'melee') return { n: 'Super combat potion(4)', add: { Attack: 5 + Math.floor(lv.Attack * .15), Strength: 5 + Math.floor(lv.Strength * .15) }, main: 'Strength' };
+  if (style === 'ranged') return { n: 'Ranging potion(4)', add: { Ranged: 4 + Math.floor(lv.Ranged * .1) }, main: 'Ranged' };
+  const opts = [{ n: 'Magic potion(4)', add: { Magic: 4 }, main: 'Magic' }];
+  if (U.heart) opts.push({ n: 'Imbued heart', add: { Magic: 1 + Math.floor(lv.Magic * .1) }, main: 'Magic', free: true });
+  if (U.sheart) opts.push({ n: 'Saturated heart', add: { Magic: 4 + Math.floor(lv.Magic * .1) }, main: 'Magic', free: true });
+  return opts.sort((a, b) => b.add.Magic - a.add.Magic)[0];
+}
+// The boost object evalSet uses. Off = identity.
+function boostFor(style, lv) {
+  const usePot = ST.pot !== false, usePray = ST.pray !== false;
+  const pot = usePot ? bestPotion(style, lv) : null, pr = usePray ? bestPrayer(style, lv) : null;
+  return { pot, pr, add: (pot && pot.add) || {}, a: pr ? pr[2].a : 1, s: pr ? (pr[2].s || 1) : 1, md: pr ? (pr[2].md || 0) : 0 };
+}
+const NOBOOST = { add: {}, a: 1, s: 1, md: 0 };
+function itemPrice(name) { const m = A().map().find(x => x.name === name), l = m && A().LAT()[m.id]; return l ? (l.high || l.low || 0) : 0; }
+function boostCostHtml(B, lv, set, style, plainDps, dps) {
+  if (!B.pot && !B.pr) return '<p style="font-size:14px;margin:6px 0 0">No potion or prayer. Tick them above to see the boosted numbers.</p>';
+  const lines = [];
+  if (B.pot) {
+    const k = B.pot.main, amt = B.pot.add[k];
+    if (B.pot.free) lines.push('<b>' + esc(B.pot.n) + '</b>: ' + k + ' ' + lv[k] + ' → ' + (lv[k] + amt) + ' (no cost; ' + (B.pot.n === 'Imbued heart' ? '7' : '5') + '-minute cooldown)');
+    else { const mins = Math.max(2, Math.ceil(amt / 2)), doses = 60 / mins, price = itemPrice(B.pot.n), div = B.pot.n.replace(/^(Super combat|Ranging|Magic) potion/, (m, a) => 'Divine ' + (a === 'Super combat' ? 'super combat' : a.toLowerCase()) + ' potion'), dprice = itemPrice(div);
+      lines.push('<b>' + esc(B.pot.n.replace('(4)', '')) + '</b>: ' + k + ' ' + lv[k] + ' → ' + (lv[k] + amt) + (B.pot.add.Attack && k === 'Strength' ? ', Attack ' + lv.Attack + ' → ' + (lv.Attack + B.pot.add.Attack) : '') +
+        '. Re-sip about every ' + mins + ' min as it wears off (1 level a minute): ~' + (doses / 4).toFixed(1) + ' potions/hour' + (price ? ' ≈ ' + fmt(price * doses / 4) + '/hour' : '') + '.' +
+        (dprice ? ' <span style="color:var(--mut)">Divine version: no wear-off for 5 minutes, 3 potions/hour ≈ ' + fmt(dprice * 3) + '/hour.</span>' : '')); }
+  }
+  if (B.pr) {
+    const bonus = SLOTS.reduce((a, s) => a + ((set[s] && set[s].b && set[s].b[3]) || 0), 0), res = 2 * bonus + 60, perHour = 6000 * B.pr[3] / res, restore = Math.floor(lv.Prayer / 4) + 7, pots = perHour / restore / 4, pp = itemPrice('Prayer potion(4)');
+    lines.push('<b>' + esc(B.pr[0]) + '</b>: drains about ' + Math.round(perHour) + ' Prayer points an hour with this gear (+' + bonus + ' prayer bonus) = ~' + pots.toFixed(1) + ' prayer potions/hour' + (pp ? ' ≈ ' + fmt(pp * pots) + '/hour' : '') + '.');
+  }
+  const gain = plainDps > 0 ? Math.round((dps / plainDps - 1) * 100) : 0;
+  return '<ul style="margin:6px 0 0;padding-left:20px;font-size:14px;line-height:1.6">' + lines.map(l => '<li>' + l + '</li>').join('') + '</ul><p style="font-size:14px;margin:6px 0 0">Without them: <b>' + plainDps.toFixed(2) + '</b> damage per second, so boosts add about <b class="up">' + gain + '%</b>.</p>';
+}
+function boostPanel(B, lv, set, style, plainDps, dps) {
+  const U = unl();
+  const locked = (PRAYERS[style] || []).filter(([, pl, , , req]) => req && req.unl && !U[req.unl] && lv.Prayer >= pl && (!req.def || lv.Defence >= req.def)).map(p => p[0]);
+  return '<div class="card" style="margin-top:12px"><div style="display:flex;gap:16px;flex-wrap:wrap;align-items:center"><b>Potions and prayer</b>' +
+    '<label style="flex-direction:row;align-items:center;gap:6px;font-weight:400"><input type="checkbox" data-gpboost="pot" style="width:18px;height:18px;min-height:0"' + (ST.pot !== false ? ' checked' : '') + '> Use a potion</label>' +
+    '<label style="flex-direction:row;align-items:center;gap:6px;font-weight:400"><input type="checkbox" data-gpboost="pray" style="width:18px;height:18px;min-height:0"' + (ST.pray !== false ? ' checked' : '') + '> Use a prayer</label></div>' +
+    boostCostHtml(B, lv, set, style, plainDps, dps) +
+    (locked.length ? '<p style="font-size:13px;color:var(--mut);margin:6px 0 0">Your levels also allow ' + locked.map(esc).join(' and ') + ' once unlocked. Tick it below if you have it.</p>' : '') +
+    '<details style="margin-top:6px"><summary style="cursor:pointer;font-size:14px">Prayers and items I\'ve unlocked</summary><div class="chips" style="margin-top:6px">' + UNLOCKS.map(([k, l]) => '<label style="flex-direction:row;align-items:center;gap:6px;font-weight:400;font-size:14px"><input type="checkbox" data-gpunl="' + k + '" style="width:18px;height:18px;min-height:0"' + (U[k] ? ' checked' : '') + '> ' + esc(l) + '</label>').join('') + '</div></details></div>';
+}
+
 function evalSet(items, lv, tgt, ctx) {
+  const B = ctx.boost || NOBOOST, add = B.add || {};
   const w = items.weapon; if (!w) return { dps: 0, max: 0, acc: 0 };
   const list = SLOTS.map(s => items[s]).filter(Boolean);
   const { o, b } = sumBonus(list);
   const isDrag = tgt.a && tgt.a.includes('dragon'), isDemon = tgt.a && tgt.a.includes('demon');
   if (MELEE.has(w.c) && ctx.style !== 'magic' || ctx.style === 'melee') {
     const st = ctx.stance || 'aggressive';
-    const effStr = lv.Strength + 8 + (st === 'aggressive' ? 3 : 0), effAtk = lv.Attack + 8 + (st === 'accurate' ? 3 : 0);
+    const effStr = Math.floor((lv.Strength + (add.Strength || 0)) * B.s) + 8 + (st === 'aggressive' ? 3 : 0), effAtk = Math.floor((lv.Attack + (add.Attack || 0)) * B.a) + 8 + (st === 'accurate' ? 3 : 0);
     let accM = 1, dmgM = 1;
     if (isDrag && /dragon hunter lance/i.test(w.n)) { accM = dmgM = 1.2; }
     if (isDemon && /^arclight/i.test(w.n)) { accM = dmgM = 1.7; }
@@ -99,7 +160,7 @@ function evalSet(items, lv, tgt, ctx) {
     return best;
   }
   if (RANGED.has(w.c)) {
-    const effR = lv.Ranged + 8, n = w.n.toLowerCase();
+    const rl = lv.Ranged + (add.Ranged || 0), effR = Math.floor(rl * B.s) + 8, effRA = Math.floor(rl * B.a) + 8, n = w.n.toLowerCase();
     let rs = b[1], kind = 4; // light
     if (w.c === 'Bow') { kind = 5; const a = items.ammo; if (bowMax(w.n) && !(a && isArrow(a.n))) return { dps: 0, max: 0, acc: 0, need: 'arrows' }; }
     if (w.c === 'Crossbow') { kind = 6; const a = items.ammo; if (!(a && isBolt(a.n))) return { dps: 0, max: 0, acc: 0, need: 'bolts' }; }
@@ -109,12 +170,13 @@ function evalSet(items, lv, tgt, ctx) {
     if (isDrag && /dragon hunter crossbow/.test(n)) { accM = 1.3; dmgM = 1.25; }
     if (ctx.wild && /^(craw's bow|webweaver bow)/.test(n)) { accM *= 1.5; dmgM *= 1.5; }   // revenant weapon, Wilderness only (Wiki)
     const max = Math.floor(Math.floor((effR * (rs + 64) + 320) / 640) * dmgM);
-    const ar = Math.floor(effR * (o[4] + 64) * accM), dr = (tgt.def + 9) * (tgt.d[kind] + 64), h = hitChance(ar, dr);
+    const ar = Math.floor(effRA * (o[4] + 64) * accM), dr = (tgt.def + 9) * (tgt.d[kind] + 64), h = hitChance(ar, dr);
     const sp = Math.max(1, (w.sp || 5) - 1); // rapid
     return { dps: h * (max / 2) / (sp * 0.6), max, acc: h, style: 'Ranged (rapid)' };
   }
   if (MAGIC.has(w.c)) {
-    let base = poweredBase(w.n, lv.Magic), spell = 'Powered staff', sp = w.sp || 4, magB = o[3], dmgPct = b[2] / 10;
+    const ml = lv.Magic + (add.Magic || 0);
+    let base = poweredBase(w.n, ml), spell = 'Powered staff', sp = w.sp || 4, magB = o[3], dmgPct = b[2] / 10 + (B.md || 0);
     if (/^tumeken's shadow/i.test(w.n)) { magB = o[3] * 3; dmgPct = Math.min(100, dmgPct * 3); }
     if (base == null) {
       if (w.c === 'Powered Staff') return { dps: 0, max: 0, acc: 0 };
@@ -123,7 +185,7 @@ function evalSet(items, lv, tgt, ctx) {
       if (!s) return { dps: 0, max: 0, acc: 0 }; base = s[1]; spell = s[2]; sp = 5;
     }
     const max = Math.floor(base * (1 + dmgPct / 100));
-    const ar = (lv.Magic + 9) * (magB + 64), dr = (tgt.mag + 9) * (tgt.d[3] + 64), h = hitChance(ar, dr);
+    const ar = (Math.floor(ml * B.a) + 9) * (magB + 64), dr = (tgt.mag + 9) * (tgt.d[3] + 64), h = hitChance(ar, dr);
     return { dps: h * (max / 2) / (sp * 0.6), max, acc: h, style: spell };
   }
   return { dps: 0, max: 0, acc: 0 };
@@ -244,11 +306,11 @@ function run() {
   let tgt, label;
   if (ST.mode === 'boss') { tgt = mon(ST.boss); label = ST.boss; }
   else if (ST.mode === 'pk') { tgt = PK_TARGET; label = 'a typical opponent'; }
-  else { tgt = mon('Sand Crab'); label = 'training monsters'; }
+  else { tgt = mon(ST.trainOn || 'Sand Crab'); label = ST.trainOn || 'Sand Crab'; }
   if (!tgt) { out.innerHTML = '<p>Monster data not found.</p>'; return; }
   const styles = styleFor() ? [styleFor()] : ['melee', 'ranged', 'magic'];
   const wild = ST.mode === 'pk' || (ST.mode === 'boss' && WILD.has(ST.boss));
-  const results = styles.map(st => ({ st, r: optimize(lv, ST.done, tgt, { budget, style: st, stance: stance(), ancients, defCap, wild }) })).filter(x => x.r && x.r.dps > 0).sort((a, c) => c.r.dps - a.r.dps);
+  const results = styles.map(st => ({ st, B: boostFor(st, lv), r: optimize(lv, ST.done, tgt, { budget, style: st, stance: stance(), ancients, defCap, wild, boost: boostFor(st, lv) }) })).filter(x => x.r && x.r.dps > 0).sort((a, c) => c.r.dps - a.r.dps);
   if (!results.length) { out.innerHTML = '<p>No gear fits this budget and these settings. Try a bigger budget or turn more slots back on.</p>'; return; }
   const top = results[0], r = top.r;
   const gearHtml = SLOTS.map(s => {
@@ -263,7 +325,8 @@ function run() {
   }).join('');
   const revW = r.set.weapon && /^(viggora's|ursine|craw's|webweaver|thammaron's|accursed)/i.test(r.set.weapon.n);
   const cost = SLOTS.reduce((a, s) => a + (r.set[s] ? priceOf(r.set[s]) * (s === 'ammo' ? 500 : 1) : 0), 0);
-  const res = r.res, kill = ST.mode === 'boss' ? tgt.hp / Math.max(res.dps, 1e-6) : null;
+  const res = r.res, kill = ST.mode === 'boss' && tgt.hp < 20000 ? tgt.hp / Math.max(res.dps, 1e-6) : null;
+  const plain = evalSet(r.set, lv, tgt, { style: top.st, stance: stance(), ancients, wild }), boostHtml = boostPanel(top.B, lv, r.set, top.st, plain.dps || 0, res.dps);
   let extra = '';
   if (ST.mode === 'train') extra = trainHtml(r.set, lv, top.st);
   if (ST.mode === 'boss') extra = bossHtml(tgt, results, kill);
@@ -273,23 +336,25 @@ function run() {
     '<div class="sum" style="margin-top:12px"><div><span>Gear cost</span><b>' + fmt(cost) + '</b><span>of ' + fmt(budget) + '</span></div>' +
     '<div><span>Style</span><b>' + ({ melee: 'Melee', ranged: 'Ranged', magic: 'Magic' })[top.st] + '</b><span>' + esc(res.style || '') + '</span></div>' +
     '<div><span>Max hit · accuracy</span><b>' + res.max + ' · ' + Math.round(res.acc * 100) + '%</b><span>vs ' + esc(label) + '</span></div>' +
-    '<div><span>Damage per second</span><b class="p">' + res.dps.toFixed(2) + '</b>' + (kill ? '<span>~' + Math.round(kill) + 's per kill</span>' : '<span>no boosts or prayers</span>') + '</div></div>' +
+    '<div><span>Damage per second</span><b class="p">' + res.dps.toFixed(2) + '</b>' + (kill ? '<span>~' + Math.round(kill) + 's per kill</span>' : '<span>' + (top.B.pot || top.B.pr ? 'with ' + [top.B.pot && top.B.pot.n.replace('(4)', ''), top.B.pr && top.B.pr[0]].filter(Boolean).map(esc).join(' + ') : 'no potion or prayer') + '</span>') + '</div></div>' + boostHtml +
     (revW ? '<p class="warn" style="margin-top:10px">' + esc(r.set.weapon.n) + ' is a Wilderness weapon: ' + (/sceptre/i.test(r.set.weapon.n) ? 'its built-in spell works anywhere but gets no Wilderness bonus' : '+50% accuracy and damage applies only in the Wilderness') + '. It needs revenant ether to attack (bought separately), and you risk it if you die there.</p>' : '') + '<div class="gp-grid">' + gearHtml + '</div>' + extra +
-    '<p class="ex" style="font-style:normal;font-size:13px;margin-top:12px">Prices are live GE prices (ammo priced for a stack of 500). Damage uses standard OSRS formulas with no potions or prayers; a few special effects are included (Twisted bow, dragon hunter weapons, Arclight). Untradeable items (fire cape, Barrows gloves, void) are not suggested; if you have them, they will beat some picks.</p>';
+    '<p class="ex" style="font-style:normal;font-size:13px;margin-top:12px">Prices are live GE prices (ammo priced for a stack of 500). Damage uses standard OSRS formulas with the potion and prayer shown above (untick them for base numbers); a few special effects are included (Twisted bow, dragon hunter weapons, Arclight). Untradeable items (fire cape, Barrows gloves, void) are not suggested; if you have them, they will beat some picks.</p>';
 }
 function trainHtml(set, lv, st) {
   const skill = ST.skill, cur = ST.lv[skill] || 1, xpNow = XP_TABLE[cur], xpNext = XP_TABLE[Math.min(cur + 1, 99)], xp99 = XP_TABLE[99];
   const per = st === 'magic' ? 2 : 4;
   const rows = SPOTS.map(sp => {
     const m = mon(sp.m); if (!m) return null;
-    const r = evalSet(set, levelsFor(), m, { style: st, stance: stance(), ancients: ST.done.has('Desert Treasure I') });
+    const r = evalSet(set, levelsFor(), m, { style: st, stance: stance(), ancients: ST.done.has('Desert Treasure I'), boost: boostFor(st, levelsFor()) });
     const locked = sp.q.filter(q => !ST.done.has(q)), fits = cur >= sp.lv[0] - 10 && cur <= sp.lv[1] + 10;
-    const xph = r.dps * 3600 * per * 0.7;
+    const xph = r.dps * 3600 * per * 0.7 * (sp.xpm || 1);
     return { sp, m, r, locked, fits, xph };
   }).filter(Boolean).filter(x => x.fits && (!x.sp.only || x.sp.only.includes(st))).sort((a, c) => (a.locked.length - c.locked.length) || c.xph - a.xph);
   const hrs = (a, b) => { const x = rows.find(r => !r.locked.length); return x && x.xph > 0 ? ((b - a) / x.xph) : null; };
   const toNext = cur < 99 ? hrs(xpNow, xpNext) : null, to99 = cur < 99 ? hrs(xpNow, xp99) : null;
-  return '<h2>Where to train ' + esc(skill) + '</h2><p class="ex" style="font-style:normal">You are level ' + cur + '. ' + (toNext ? 'About <b>' + toNext.toFixed(1) + ' hours</b> to level ' + (cur + 1) + (to99 ? ' and <b>' + Math.round(to99) + ' hours</b> to 99' : '') + ' at the best spot below.' : '') + '</p>' +
+  const on = mon(ST.trainOn || 'Sand Crab'), onR = on ? evalSet(set, levelsFor(), on, { style: st, stance: stance(), ancients: ST.done.has('Desert Treasure I'), boost: boostFor(st, levelsFor()) }) : null, onSp = SPOTS.find(s => s.m === (ST.trainOn || 'Sand Crab'));
+  const onXp = onR ? onR.dps * 3600 * per * 0.7 * ((onSp && onSp.xpm) || 1) : 0;
+  return (onR ? '<div class="card" style="margin-top:12px"><b>On ' + esc(ST.trainOn || 'Sand Crab') + ':</b> about <b>' + fmt(onXp) + ' ' + esc(skill) + ' XP/hour</b> with this setup' + (onXp > 0 && cur < 99 ? ', so roughly <b>' + ((XP_TABLE[Math.min(cur + 1, 99)] - XP_TABLE[cur]) / onXp).toFixed(1) + ' hours</b> to level ' + (cur + 1) : '') + '.' + (onSp ? '<br><small style="color:var(--mut)">' + esc(onSp.where) + '. ' + esc(onSp.note) + '</small>' : '') + '</div>' : '') + '<h2>Where to train ' + esc(skill) + '</h2><p class="ex" style="font-style:normal">You are level ' + cur + '. ' + (toNext ? 'About <b>' + toNext.toFixed(1) + ' hours</b> to level ' + (cur + 1) + (to99 ? ' and <b>' + Math.round(to99) + ' hours</b> to 99' : '') + ' at the best spot below.' : '') + '</p>' +
     '<div class="scroll"><table class="bk"><thead><tr><th>Spot</th><th>Where</th><th>Your max hit</th><th>~XP/hour</th><th>Type</th><th>Notes</th></tr></thead><tbody>' +
     rows.slice(0, 7).map(x => '<tr><td><b>' + esc(x.sp.n) + '</b></td><td>' + esc(x.sp.where) + '</td><td>' + x.r.max + '</td><td>' + (x.locked.length ? '—' : fmt(x.xph)) + '</td><td>' + (x.sp.afk ? 'AFK' : 'Active') + '</td><td>' + (x.locked.length ? '<span class="dn">Needs ' + esc(x.locked.join(', ')) + '</span>' : esc(x.sp.note)) + '</td></tr>').join('') +
     '</tbody></table></div><p class="ex" style="font-style:normal;font-size:13px">XP/hour is an estimate at about 70% of theoretical damage (walking, banking, respawns). Combat XP: ' + per + ' per damage plus Hitpoints XP.</p>';
@@ -352,13 +417,13 @@ function renderProfile() {
 // ---------- Controls ----------
 function controls() {
   const m = ST.mode;
-  const show = (id, on) => { $(id).style.display = on ? '' : 'none'; }; show('gp-skillw', m === 'train'); show('gp-bossw', m === 'boss'); show('gp-buildw', m === 'pk'); show('gp-stylew', m !== 'train');
+  const show = (id, on) => { $(id).style.display = on ? '' : 'none'; }; show('gp-skillw', m === 'train'); show('gp-bossw', m === 'boss' || m === 'train'); $('gp-bossl').textContent = m === 'train' ? 'Train on (type to search)' : 'Boss or monster (type to search)'; $('gp-boss').value = m === 'train' ? (ST.trainOn || 'Sand Crab') : ST.boss; show('gp-buildw', m === 'pk'); show('gp-stylew', m !== 'train');
   $('gp-unv').checked = ST.unv; $('gp-unv').parentElement.style.display = GEAR.some(g => g.ru) ? '' : 'none';
   document.querySelectorAll('[data-gpmode]').forEach(b => b.setAttribute('aria-pressed', b.dataset.gpmode === m));
   $('gp-slots').innerHTML = SLOTS.map(s => '<label style="flex-direction:row;align-items:center;gap:6px;font-weight:400"><input type="checkbox" data-gpslot="' + s + '" style="min-height:0;width:18px;height:18px"' + (ST.off.has(s) ? '' : ' checked') + '> ' + SLOT_NAME[s] + '</label>').join('');
   const bans = [...ST.ban]; $('gp-bans').innerHTML = bans.length ? 'Skipped: ' + bans.map(id => { const it = GEAR.find(g => g.id === id); return '<button class="alt" data-gpunban="' + id + '" style="min-height:30px;padding:2px 10px;font-size:13px">' + esc(it ? it.n : id) + ' ✕</button>'; }).join(' ') : '';
 }
-function save() { S.set('st', { unv: ST.unv, mode: ST.mode, budget: ST.budget, style: ST.style, skill: ST.skill, boss: ST.boss, build: ST.build, off: [...ST.off], ban: [...ST.ban], own: [...ST.own], rsn: ST.rsn }); }
+function save() { S.set('st', { unv: ST.unv, mode: ST.mode, budget: ST.budget, style: ST.style, skill: ST.skill, boss: ST.boss, build: ST.build, trainOn: ST.trainOn, pot: ST.pot, pray: ST.pray, off: [...ST.off], ban: [...ST.ban], own: [...ST.own], rsn: ST.rsn }); }
 function wire() {
   document.addEventListener('click', e => {
     const t = e.target;
@@ -376,7 +441,12 @@ function wire() {
   $('gp-budget').addEventListener('change', () => { ST.budget = $('gp-budget').value; save(); run(); });
   $('gp-style').addEventListener('change', () => { ST.style = $('gp-style').value; save(); run(); });
   $('gp-skill').addEventListener('change', () => { ST.skill = $('gp-skill').value; save(); run(); });
-  $('gp-boss').addEventListener('change', () => { ST.boss = $('gp-boss').value; save(); run(); });
+  $('gp-boss').addEventListener('change', () => { const v = $('gp-boss').value.trim().toLowerCase(), hit = MONS.find(m => m.n.toLowerCase() === v && m.hp > 0) || MONS.find(m => m.n.toLowerCase().startsWith(v) && m.hp > 0);
+    if (!hit) { $('gp-out').insertAdjacentHTML('afterbegin', '<p class="warn">No combat stats on record for "' + esc($('gp-boss').value) + '". Pick a name from the list.</p>'); return; }
+    $('gp-boss').value = hit.n; if (ST.mode === 'train') ST.trainOn = hit.n; else ST.boss = hit.n; save(); run(); });
+  document.addEventListener('change', e => { const t = e.target;
+    if (t.dataset.gpboost) { ST[t.dataset.gpboost] = t.checked; save(); run(); }
+    if (t.dataset.gpunl) { const U = unl(); U[t.dataset.gpunl] = t.checked; S.set('gp_unl', U); run(); } });
   $('gp-build').addEventListener('change', () => { ST.build = $('gp-build').value; save(); run(); });
   $('gp-rsn').addEventListener('change', () => { ST.rsn = $('gp-rsn').value.trim(); save(); loadProfile(); });
   $('gp-unv').addEventListener('change', () => { ST.unv = $('gp-unv').checked; save(); run(); });
@@ -392,7 +462,8 @@ async function init() {
   $('gp-budget').value = ST.budget; $('gp-style').value = ST.style; $('gp-skill').value = ST.skill; $('gp-build').value = ST.build; $('gp-rsn').value = ST.rsn;
   $('gp-out').innerHTML = '<p>Loading gear data…</p>';
   [GEAR, MONS] = await Promise.all([fetch('data/gear.json').then(r => r.json()), fetch('data/monsters.json').then(r => r.json())]);
-  const bosses = BOSSES.filter(b => MONS.some(m => m.n === b)); $('gp-boss').innerHTML = bosses.map(b => '<option' + (b === ST.boss ? ' selected' : '') + '>' + esc(b) + '</option>').join('');
+  const bosses = BOSSES.filter(b => MONS.some(m => m.n === b)), all = [...new Set(MONS.filter(m => m.hp > 0).map(m => m.n))].sort((a, b) => a.localeCompare(b));
+  $('gp-mons').innerHTML = [...bosses, ...all.filter(n => !bosses.includes(n))].map(n => '<option value="' + esc(n) + '">').join(''); $('gp-boss').value = ST.boss;
   refreshPrices(); ready = true; controls(); wire(); await loadProfile(); if (PENDING) { const p = PENDING; PENDING = null; setTarget(p); } if (PENDING_MODE) { const m = PENDING_MODE; PENDING_MODE = null; setMode(m); }
 }
 // Gear you can't buy on the GE but can buy once a quest is done (costs from the OSRS Wiki)
@@ -421,7 +492,7 @@ async function rankTargets(names, budget, onStep) {
   for (let i = 0; i < names.length; i++) {
     const tgt = mon(names[i]); if (!tgt) continue;
     let best = null;
-    for (const st of ['melee', 'ranged', 'magic']) { const r = optimize(lv, ST.done, tgt, { budget, style: st, stance: 'aggressive', ancients, wild: WILD.has(names[i]) }); if (r && r.dps > 0 && (!best || r.dps > best.r.dps)) best = { st, r }; }
+    for (const st of ['melee', 'ranged', 'magic']) { const r = optimize(lv, ST.done, tgt, { budget, style: st, stance: 'aggressive', ancients, wild: WILD.has(names[i]), boost: boostFor(st, lv) }); if (r && r.dps > 0 && (!best || r.dps > best.r.dps)) best = { st, r }; }
     if (best) out.push({ n: names[i], hp: tgt.hp, l: tgt.l, st: best.st, dps: best.r.dps, cost: best.r.cost, kill: tgt.hp / best.r.dps, gap: gapFor(names[i]), weapon: best.r.set.weapon && best.r.set.weapon.n });
     if (onStep) onStep(i + 1, names.length);
     await new Promise(r => setTimeout(r, 0));
@@ -432,7 +503,6 @@ function setMode(m) { if (!ready) { PENDING_MODE = m; return; } ST.mode = m; con
 let PENDING_MODE = null;
 let PENDING = null;
 function setTarget(name) { if (!ready) { PENDING = name; return; } if (!MONS.some(m => m.n === name && m.hp > 0)) { $('gp-out').insertAdjacentHTML('afterbegin', '<p class="warn">No combat stats on record for ' + esc(name) + '.</p>'); return; }
-  const sel = $('gp-boss'); if (![...sel.options].some(o => o.value === name)) sel.insertAdjacentHTML('afterbegin', '<option>' + esc(name) + '</option>');
-  ST.mode = 'boss'; ST.boss = name; sel.value = name; controls(); save(); run(); }
+  ST.mode = 'boss'; ST.boss = name; $('gp-boss').value = name; controls(); save(); run(); }
 window.GP = { init, setTarget, rankTargets, setMode, bosses: () => BOSSES.slice(), profile: () => ({ lv: ST.lv, done: ST.done }), run: () => { if (ready) { refreshPrices(); run(); } }, _test: { evalSet, hitChance, tbow, poweredBase, bowMax, xbowMax, optimize, XP_TABLE, ST, setData: (g, m, p) => { GEAR = g; MONS = m; PRICE = p; ready = true; } } };
 })();
