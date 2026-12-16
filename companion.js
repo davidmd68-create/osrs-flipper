@@ -539,6 +539,16 @@ async function renderBosses() {
   $('bbGo').onclick = () => rankBosses();
   if (BOSS_CACHE && BOSS_CACHE.budget === budget) drawBosses(BOSS_CACHE.rows);
 }
+// Supplies per hour for a boss: from the OSRS Wiki money-making guides for that boss (food, potions, ammo, charges),
+// priced live. Several guides (different setups) -> the middle value.
+async function suppliesFor(boss) {
+  const mm = await load('mmg'); if (!mm) return null;
+  const k = boss.toLowerCase().replace(/^the /, '');
+  const gs = mm.filter(g => !g.rec && /^Combat/.test(g.cat) && new RegExp('^killing (the )?' + k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'i').test(g.pg) && g.in.length);
+  if (!gs.length) return null;
+  const costs = gs.map(g => g.in.reduce((a, [n, q, , v]) => a + (isCharge(n, v) ? v : (buyPx(n, v) || 0)) * q, 0)).sort((a, b) => a - b);
+  return { cost: costs[Math.floor(costs.length / 2)], n: gs.length };
+}
 async function rankBosses() {
   const raw = $('bbBudget').value; S.set('boss_budget', raw);
   const b = String(raw).toLowerCase().replace(/[, gp]/g, '').match(/^([\d.]+)([kmb]?)$/); const budget = b ? +b[1] * ({ k: 1e3, m: 1e6, b: 1e9 }[b[2]] || 1) : 0;
@@ -548,15 +558,16 @@ async function rankBosses() {
   const dr = await load('drops'), names = GP.bosses();
   $('bbGo').disabled = true;
   const res = await GP.rankTargets(names, budget, (i, n) => { $('bbMsg').textContent = 'Working… ' + i + ' of ' + n + ' bosses'; });
-  await profile(); const rows = res.map(r => { const v = lootPerKill(dr, r.n), kph = 3600 / (r.kill + r.gap); return { ...r, v, kph, gph: v != null ? v * kph : null, lock: bossAccess(r.n), grp: GROUP_BOSS.has(r.n), wild: WILDY.has(r.n) }; });
+  await profile(); const sup = {}; for (const r of res) sup[r.n] = await suppliesFor(r.n);
+  const rows = res.map(r => { const v = lootPerKill(dr, r.n), kph = 3600 / (r.kill + r.gap), s = sup[r.n]; const gross = v != null ? v * kph : null; return { ...r, v, kph, sup: s ? s.cost : null, gross, gph: gross != null ? gross - (s ? s.cost : 0) : null, lock: bossAccess(r.n), grp: GROUP_BOSS.has(r.n), wild: WILDY.has(r.n) }; });
   BOSS_CACHE = { budget: raw, rows }; $('bbGo').disabled = false; $('bbMsg').textContent = 'Ranked ' + rows.length + ' bosses for a ' + fmt(budget) + ' budget.';
   drawBosses(rows);
 }
 function drawBosses(rows) {
   const s = S.get('boss_sort', 'gph'); rows = rows.slice().sort((a, b) => (!!a.lock - !!b.lock) || (a.grp - b.grp) || (s === 'kill' ? a.kill - b.kill : (b.gph || 0) - (a.gph || 0)));
   $('bbOut').innerHTML = '<div class="chips"><button data-bsort="gph"' + (s === 'gph' ? ' style="outline:3px solid var(--acc)"' : '') + '>Most GP/hour</button><button data-bsort="kill"' + (s === 'kill' ? ' style="outline:3px solid var(--acc)"' : '') + '>Fastest kills</button></div>' +
-    tbl(['Boss', 'Best style', 'Weapon', 'Kill time', 'Kills/hour', 'Loot per kill', 'GP/hour', ''], rows.map(r => '<tr' + (r.lock ? ' style="opacity:.5"' : '') + '><td><b>' + esc(r.n) + '</b>' + (r.lock ? '<br><small class="dn">🔒 ' + esc(r.lock) + '</small>' : '') + (r.grp ? '<br><small style="color:var(--mut)">Group boss: loot is shared</small>' : '') + (r.wild ? '<br><small class="dn">Wilderness: PKers can attack you</small>' : '') + '</td><td>' + ({ melee: 'Melee', ranged: 'Ranged', magic: 'Magic' })[r.st] + '</td><td>' + lk(r.weapon || '') + '</td><td>' + Math.round(r.kill) + 's</td><td>' + Math.floor(r.kph) + '</td><td>' + (r.v != null ? fmt(r.v) : '—') + '</td><td class="up">' + (r.gph != null ? fmt(r.gph) : '—') + '</td><td><button class="alt" data-slgear="' + esc(r.n) + '" style="min-height:30px;padding:2px 10px;font-size:13px">Gear</button></td></tr>')) +
-    '<p class="ex" style="font-style:normal;font-size:13px">Locked bosses and group bosses are listed last. Theoretical: no prayers, potions or special attacks; one minute between kills; supplies not subtracted. Group bosses show the full drop as if solo. Boss mechanics, unlock quests and safe-spotting are not modelled, so treat this as a shortlist and check the Wiki strategy page before going.</p>';
+    tbl(['Boss', 'Best style', 'Weapon', 'Kill time', 'Kills/hour', 'Loot per kill', 'Supplies/hour<span class="qm" tabindex="0" role="button">?<span class="tipbox">Food, potions, ammo and charges per hour from the OSRS Wiki money-making guides for that boss, at live prices. — means no guide lists supplies for it, so nothing is subtracted.</span></span>', 'GP/hour after supplies', ''], rows.map(r => '<tr' + (r.lock ? ' style="opacity:.5"' : '') + '><td><b>' + esc(r.n) + '</b>' + (r.lock ? '<br><small class="dn">🔒 ' + esc(r.lock) + '</small>' : '') + (r.grp ? '<br><small style="color:var(--mut)">Group boss: loot is shared</small>' : '') + (r.wild ? '<br><small class="dn">Wilderness: PKers can attack you</small>' : '') + '</td><td>' + ({ melee: 'Melee', ranged: 'Ranged', magic: 'Magic' })[r.st] + '</td><td>' + lk(r.weapon || '') + '</td><td>' + Math.round(r.kill) + 's</td><td>' + Math.floor(r.kph) + '</td><td>' + (r.v != null ? fmt(r.v) : '—') + '</td><td>' + (r.sup != null ? '<span class="dn">−' + fmt(r.sup) + '</span>' : '—') + '</td><td class="' + ((r.gph || 0) >= 0 ? 'up' : 'dn') + '">' + (r.gph != null ? (r.gph < 0 ? '−' : '') + fmt(Math.abs(r.gph)) : '—') + '</td><td><button class="alt" data-slgear="' + esc(r.n) + '" style="min-height:30px;padding:2px 10px;font-size:13px">Gear</button></td></tr>')) +
+    '<p class="ex" style="font-style:normal;font-size:13px">Locked bosses and group bosses are listed last. Theoretical: no prayers, potions or special attacks; one minute between kills; supplies are subtracted where a Wiki money-making guide lists them. Group bosses show the full drop as if solo. Boss mechanics, unlock quests and safe-spotting are not modelled, so treat this as a shortlist and check the Wiki strategy page before going.</p>';
 }
 async function renderPk() {
   const el = $('pk-body'), G = A().G();
@@ -1398,6 +1409,6 @@ async function init() {
   setInterval(() => { if (RENDER[CUR] && ['home', 'mkt'].includes(CUR)) RENDER[CUR](); }, 120e3);
   setInterval(async () => { if (S.get('dump_alerts', 0) && CUR !== 'mkt') { await fiveMin(); renderMarketExtras(); } }, 120e3);
 }
-window.CP = { cardTag, go, profile, lootPerKill: async (page, pref) => lootPerKill(await load('drops'), page, pref), _t: { fillCheck, moves, mmgProfit, edgeStats, questTree, XP } };
+window.CP = { cardTag, go, profile, supplies: suppliesFor, lootPerKill: async (page, pref) => lootPerKill(await load('drops'), page, pref), _t: { fillCheck, moves, mmgProfit, edgeStats, questTree, XP } };
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();
