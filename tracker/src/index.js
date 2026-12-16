@@ -14,7 +14,7 @@
 // Cron trigger: every 5 minutes (timers and clan plan reminders)
 //                                           PEOPLE      - JSON {"<personKey>": "Dave", "<personKey2>": "Brett"}
 
-const EVENT_TYPES = ["LOOT", "KILL_COUNT", "COLLECTION", "PET", "SLAYER", "DEATH", "PLAYER_KILL", "CLUE", "ACHIEVEMENT_DIARY", "COMBAT_ACHIEVEMENT"];
+const EVENT_TYPES = ["LOOT", "KILL_COUNT", "COLLECTION", "PET", "SLAYER", "DEATH", "PLAYER_KILL", "CLUE", "ACHIEVEMENT_DIARY", "COMBAT_ACHIEVEMENT", "TRADE"];
 let eventsReady = false;
 async function ensureEvents(env) {
   if (eventsReady) return;
@@ -226,6 +226,9 @@ export default {
         await profileFromEvent(env, person, body);
         return json({ ok: true, event: body.type });
       }
+      // Session markers for the session recap
+      if (body && body.type === "LOGOUT") { await addEvent(env, person, "LOGOUT", {}); return json({ ok: true, event: "LOGOUT" }); }
+      if (body && body.type === "LOGIN") await addEvent(env, person, "LOGIN", { world: body.extra && body.extra.world || null });
       // XP snapshot on login (for weekly group competitions)
       if (body && body.type === "LOGIN" && body.extra && body.extra.skills && body.extra.skills.experience) {
         await addEvent(env, person, "XP", { total: body.extra.skills.totalExperience || 0, xp: body.extra.skills.experience });
