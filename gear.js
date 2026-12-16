@@ -342,7 +342,8 @@ function ammoAlts(set, tgt, ctx) {
   else if (w.c === 'Crossbow') ok = x => x.s === 'ammo' && isBolt(x.n) && ammoTier(x.n, BOLT_T) && ammoTier(x.n, BOLT_T) <= xbowMax(w.n);
   else return [];
   const seen = new Map();
-  for (const x of GEAR) { if (!ok(x) || !PRICE[x.id] || PRICE[x.id] >= u.price || ST.ban.has(x.id) || !meets(x, ST.lv, ST.done)) continue;
+  const baseN = n => n.toLowerCase().replace(/\s*\((p\+*|kp)\)$/, '');
+  for (const x of GEAR) { if (!ok(x) || baseN(x.n) === baseN(u.unit.n) || !PRICE[x.id] || PRICE[x.id] >= u.price || ST.ban.has(x.id) || !meets(x, ST.lv, ST.done)) continue;
     const s2 = { ...set, [slot]: x }, d = evalSet(s2, ST.lv, tgt, ctx).dps, u2 = ammoUse(s2); if (!u2 || d < base * 0.8) continue;
     const k = x.n.replace(/\s*\((p\+*|kp)\)$/, ''), cur = seen.get(k); if (!cur || u2.cost < cur.cost) seen.set(k, { it: x, dps: d, pct: d / base - 1, cost: u2.cost }); }
   const all = [...seen.values()];
