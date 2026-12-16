@@ -70,6 +70,10 @@
 "k": "N",
 "c": "Clan",
 "w": "Trading",
+"go": [
+"ctrade",
+"Trade board"
+],
 "id": "t010"
 },
 {
@@ -810,7 +814,10 @@
 "t": "Group bosses usually drop one big item for the team. A split means whoever gets it sells it and pays everyone a share. Loot splits here does the math.",
 "k": "N",
 "c": "Clan",
-"w": "Splits",
+"go": [
+"csplit",
+"Loot splits"
+],
 "id": "t101"
 },
 {
@@ -818,6 +825,10 @@
 "k": "P",
 "c": "Clan",
 "w": "Flipping",
+"go": [
+"plan",
+"Flip plan"
+],
 "id": "t102"
 }
 ]

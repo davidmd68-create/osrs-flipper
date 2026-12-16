@@ -17,7 +17,7 @@ tip("Phials in Rimmington un-notes items for 5 coins each, which makes Rimmingto
 tip("Casting High Level Alchemy with a staff of fire equipped means you only need nature runes.", "N", "Money", "High_Level_Alchemy")
 tip("Bryophyta's staff has a 1 in 15 chance to save the nature rune on any spell that uses one. That's free alchs over time.", "P", "Money", "Bryophyta's_staff", mem=True)
 tip("A bond gives 14 days of membership and can be bought with gold on the GE, so you can pay for membership with in-game gold.", "N", "Money", "Old_school_bond")
-tip("Trading with clanmates skips the GE tax and buy limits. Use the Trade board here, and always trade in-game for gold only.", "N", "Clan", "Trading")
+tip("Trading with clanmates skips the GE tax and buy limits. Use the Trade board here, and always trade in-game for gold only.", "N", "Clan", "Trading", go=["ctrade", "Trade board"])
 
 # ---------------- Travel ----------------
 tip("A ring of dueling teleports to the PvP Arena, Castle Wars and Ferox Enclave. Ferox has a bank and a pool that restores you.", "N", "Travel", "Ring_of_dueling")
@@ -122,8 +122,8 @@ tip("The Quest Helper plugin in RuneLite highlights every step of a quest on scr
 
 # ---------------- Clan & group play ----------------
 tip("Raids like the Chambers of Xeric, Tombs of Amascut and Theatre of Blood have no entry requirements. You can learn them together.", "N", "Clan", "Raids", mem=True)
-tip("Group bosses usually drop one big item for the team. A split means whoever gets it sells it and pays everyone a share. Loot splits here does the math.", "N", "Clan", "Splits")
-tip("Two clanmates flipping the same item drive the buy price up for both. Claim your flips on the plan so the clan spreads out.", "P", "Clan", "Flipping")
+tip("Group bosses usually drop one big item for the team. A split means whoever gets it sells it and pays everyone a share. Loot splits here does the math.", "N", "Clan", "", go=["csplit", "Loot splits"])
+tip("Two clanmates flipping the same item drive the buy price up for both. Claim your flips on the plan so the clan spreads out.", "P", "Clan", "Flipping", go=["plan", "Flip plan"])
 
 out = []
 for i, t in enumerate(T):
