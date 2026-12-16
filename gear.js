@@ -271,6 +271,7 @@ function optimize(lv, done, tgt, ctx) {
     if (!best || cur > best.dps + 1e-9 || (Math.abs(cur - best.dps) < 1e-9 && cost < best.cost)) best = { set: { ...set }, dps: cur, cost };
   }
   if (!best) return null;
+  if (style === 'ranged' && !ST.off.has('cape')) best = preferSaver(best, lv, done, tgt, ctx);
   best.res = evalSet(best.set, lv, tgt, ctx);
   return best;
 }
@@ -283,6 +284,46 @@ function bestAmmo(w, ammo, left) {
   else return null;
   // ammo is priced per arrow/bolt; plan for a stack of 500
   return ammo.filter(a => ok(a) && priceOf(a) * 500 <= left).sort((a, c) => c.b[1] - a.b[1] || priceOf(a) - priceOf(c))[0] || null;
+}
+
+// ---------- Ammo use (OSRS Wiki: Ava's device, Toxic blowpipe) ----------
+// Share of fired ammo returned to you. 20% always breaks; the attractor also drops 20% and the accumulator 8% on the floor (counted as lost).
+const AMMO_SAVE = { 10498: 0.60, 10499: 0.72, 22109: 0.80 };
+const METAL_TORSO = /platebody|chainbody|brassard|^ahrim's robetop/i, TORSO_OK = /\((g|t|h[1-5])\)|^ancient|^armadyl|^bandos|^dragonstone|^obsidian|^gilded|^white/i;
+const metalBody = b => !!(b && METAL_TORSO.test(b.n) && !TORSO_OK.test(b.n));   // metal torsos stop Ava's devices working
+function ammoUse(set) {
+  const w = set.weapon; if (!w) return null;
+  const bp = /blowpipe/i.test(w.n), unit = bp || w.c === 'Bow' || w.c === 'Crossbow' ? set.ammo : (w.c === 'Thrown' ? w : null);
+  if (!unit) return null;                                            // crystal bows, bowfa and powered weapons use no ammo
+  const shots = 3600 / (Math.max(1, (w.sp || 5) - 1) * 0.6), dev = set.cape && AMMO_SAVE[set.cape.id] ? set.cape : null, blocked = !!dev && metalBody(set.body);
+  const save = dev && !blocked ? AMMO_SAVE[dev.id] : 0, price = PRICE[unit.id] || 0, used = shots * (1 - save);
+  const scales = bp ? shots * 2 / 3 : 0, scaleP = PRICE[12934] || 0;
+  return { shots, save, used, unit, price, cost: used * price + scales * scaleP, ammoCost: used * price, full: shots * price, scales, scaleCost: scales * scaleP, dev, blocked };
+}
+// Ava's devices you can use: owned, or bought from Ava after Animal Magnetism
+function savers(lv, done) { return GEAR.filter(it => AMMO_SAVE[it.id] && !ST.ban.has(it.id) && (owns(it.id) || qBuy(it) || PRICE[it.id]) && meets(it, lv, done)).sort((a, c) => AMMO_SAVE[c.id] - AMMO_SAVE[a.id]); }
+// Swap the cape for an Ava's device when it costs under 3% damage: the ammo it saves is worth far more than a point of ranged attack
+function preferSaver(best, lv, done, tgt, ctx) {
+  const u = ammoUse(best.set); if (!u || u.save > 0) return best;
+  for (const dev of savers(lv, done)) {
+    const old = best.set.cape, set = { ...best.set, cape: dev }, extra = priceOf(dev) - (old ? priceOf(old) : 0);
+    if (best.cost + extra > ctx.budget) continue;
+    const v = evalSet(set, lv, tgt, ctx).dps, u2 = ammoUse(set);
+    if (!u2 || !u2.save || v < best.dps * 0.97) continue;
+    return { set, dps: v, cost: best.cost + extra, swapped: { from: old, saved: u.cost - u2.cost } };
+  }
+  return best;
+}
+function ammoHtml(set, swapped) {
+  const u = ammoUse(set); if (!u || !u.price) return '';
+  const n = esc(u.unit.n), per = x => Math.round(x).toLocaleString();
+  let h = '<div class="card" style="margin-top:12px"><b>Ammo per hour:</b> about <b>' + per(u.used) + ' ' + n + 's ≈ ' + fmt(u.ammoCost) + '</b>';
+  if (u.scales) h += ' plus ~' + per(u.scales) + " Zulrah's scales ≈ " + fmt(u.scaleCost);
+  h += ' (' + per(u.shots) + ' shots an hour on rapid).';
+  if (u.save) h += '<br><small style="color:var(--mut)">' + esc(u.dev.n) + ' returns ' + Math.round(u.save * 100) + '% of your ' + n + 's, saving about <b>' + fmt(u.full - u.ammoCost) + '/hour</b> versus no Ava\'s device.' + (u.dev.id === 10499 ? ' Another 8% drop under the target; pick them up to save more.' : '') + (swapped && swapped.from ? ' Picked over ' + esc(swapped.from.n) + ', which hits about the same but saves no ammo.' : '') + '</small>';
+  else if (u.blocked) h += '<br><span class="warn">' + esc(u.dev.n) + ' does not work with a metal body (' + esc(set.body.n) + '). Swap the body to keep the ammo saving.</span>';
+  else { const sv = savers(levelsFor(), ST.done)[0]; h += '<br><span class="warn">No Ava\'s device: every ' + n.replace(/s$/, '') + ' fired is used up.' + (sv ? ' ' + esc(sv.n) + ' would save about ' + fmt(u.full * AMMO_SAVE[sv.id]) + '/hour.' : ' Complete Animal Magnetism for Ava\'s accumulator (saves 72%).') + '</span>'; }
+  return h + '</div>';
 }
 
 // ---------- Rendering ----------
@@ -337,7 +378,7 @@ function run() {
     '<div><span>Style</span><b>' + ({ melee: 'Melee', ranged: 'Ranged', magic: 'Magic' })[top.st] + '</b><span>' + esc(res.style || '') + '</span></div>' +
     '<div><span>Max hit · accuracy</span><b>' + res.max + ' · ' + Math.round(res.acc * 100) + '%</b><span>vs ' + esc(label) + '</span></div>' +
     '<div><span>Damage per second</span><b class="p">' + res.dps.toFixed(2) + '</b>' + (kill ? '<span>~' + Math.round(kill) + 's per kill</span>' : '<span>' + (top.B.pot || top.B.pr ? 'with ' + [top.B.pot && top.B.pot.n.replace('(4)', ''), top.B.pr && top.B.pr[0]].filter(Boolean).map(esc).join(' + ') : 'no potion or prayer') + '</span>') + '</div></div>' + boostHtml +
-    (revW ? '<p class="warn" style="margin-top:10px">' + esc(r.set.weapon.n) + ' is a Wilderness weapon: ' + (/sceptre/i.test(r.set.weapon.n) ? 'its built-in spell works anywhere but gets no Wilderness bonus' : '+50% accuracy and damage applies only in the Wilderness') + '. It needs revenant ether to attack (bought separately), and you risk it if you die there.</p>' : '') + '<div class="gp-grid">' + gearHtml + '</div>' + extra +
+    (revW ? '<p class="warn" style="margin-top:10px">' + esc(r.set.weapon.n) + ' is a Wilderness weapon: ' + (/sceptre/i.test(r.set.weapon.n) ? 'its built-in spell works anywhere but gets no Wilderness bonus' : '+50% accuracy and damage applies only in the Wilderness') + '. It needs revenant ether to attack (bought separately), and you risk it if you die there.</p>' : '') + '<div class="gp-grid">' + gearHtml + '</div>' + ammoHtml(r.set, r.swapped) + extra +
     '<p class="ex" style="font-style:normal;font-size:13px;margin-top:12px">Prices are live GE prices (ammo priced for a stack of 500). Damage uses standard OSRS formulas with the potion and prayer shown above (untick them for base numbers); a few special effects are included (Twisted bow, dragon hunter weapons, Arclight). Untradeable items (fire cape, Barrows gloves, void) are not suggested; if you have them, they will beat some picks.</p>';
 }
 function trainHtml(set, lv, st) {
