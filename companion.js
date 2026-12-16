@@ -45,7 +45,7 @@ function combat() { const L = lvl; const base = .25 * (L('Defence') + L('Hitpoin
 
 // ---------- Navigation: Home | Money | Planner | Group | Brett's Corner ----------
 const GROUPS = [
-  ['home', 'Home', 'Home', 'Amulet of glory', [['home', 'Home']]],
+  ['home', 'Home', 'Home', 'Amulet of glory', [['home', 'Home'], ['tips', 'Did you know']]],
   ['brett', "Brett's Corner", 'Brett', 'Blue partyhat', [['plan', 'Flip plan'], ['morn', 'My trades'], ['mkt', 'Market'], ['hist', 'Results'], ['edge', 'Your edge'], ['brett', "Brett's picks"]]],
   ['combat', 'Combat', 'Combat', 'Rune scimitar', [['gear', 'Gear planner'], ['bosses', 'Bossing'], ['slayer', 'Slayer'], ['pk', 'PK']]],
   ['skills', 'Skills', 'Skills', 'Prayer potion(4)', [['overview', 'All skills'], ['skills', 'Cheapest training']]],
@@ -55,6 +55,7 @@ const GROUPS = [
 const NEW = { home: ['Home', 'Your companion', 'Everything for your account today: progress, money, gear and your group.', 'Amulet of glory'],
   runs: ['Money makers', 'Money guide', 'Every way to make money in the game: what it pays at today\'s prices, and the skills, quests and items you need.', 'Gold ore'],
   cnews: ['Newsboard', 'Clan newsboard', 'What\'s on in the game, what the clan has planned, and what we can all do together right now.', 'Ring of wealth'],
+  tips: ['Did you know', 'Did you know?', 'Tips that apply to your account, for new players and veterans alike. Tap any tip for the full story.', 'Book of knowledge'],
   ctrade: ['Trade board', 'Clan trade board', 'Buy and sell with clanmates: no GE tax, no buy limits, fair middle prices. In-game gold only.', 'Coins'],
   csplit: ['Loot splits', 'Loot splits', 'Split group drops fairly at today\'s prices and track who has been paid.', 'Zaryte vambraces'],
   cgoals: ['Clan goals', 'Clan goals', 'Goals the whole clan works on together, with progress filled in automatically.', 'Lamp'],
@@ -601,8 +602,9 @@ function renderAlch() {
 // =====================================================================================
 // TESTING TOOLS: setup guide, feedback, automatic error reports, what's new
 // =====================================================================================
-const VERSION = '2026-12-16b';
-const WHATS_NEW = ['New look: Gilded Obsidian', 'Clan trade board: buy and sell with clanmates with no GE tax or buy limits', 'Loot splits for group drops, and flip claims so clanmates don\'t bid against each other',
+const VERSION = '2026-12-16c';
+const WHATS_NEW = ['Did you know? A tip banner across the top, one tip a minute. Tap a tip for the full story',
+  'New look: Gilded Obsidian', 'Clan trade board: buy and sell with clanmates with no GE tax or buy limits', 'Loot splits for group drops, and flip claims so clanmates don\'t bid against each other',
   'Clan: a newsboard with game news, clan plans you can RSVP to, and what you can all do together', 'Clan goals: start a goal, others join, and progress fills in by itself', 'Money guide: every money maker in the game with the skills, quests and items you need', 'Gear planner: Wilderness revenant weapons and quest-unlocked gear',
   'Home dashboard: what to do today, market pulse and your group\'s activity',
   'Planner: Skills (cost per XP), Goals (quest tree to Monkey Madness II and more), Slayer, Gear with boss GP/hour',
@@ -1033,8 +1035,133 @@ function greetHtml() {
   return '<p class="greet">' + esc(a) + '<small>' + esc(b) + '</small></p>';
 }
 
+// =====================================================================================
+// DID YOU KNOW: a banner under the header, one tip at a time (60 s each), plus a page that explains each tip in detail.
+// Curated tips live in data/tips.json (each checked on the OSRS Wiki). Live tips are built from today's prices, news and your account.
+// =====================================================================================
+const DYK_MS = 60e3, DYK_TAG = { N: ['New player', 'M'], P: ['Pro tip', 'H'], L: ['Live', 'M'], Y: ['For you', 'H'] };
+const TOOL_FOR = { Money: ['runs', 'Money guide'], Combat: ['gear', 'Gear planner'], Slayer: ['slayer', 'Slayer'], Skilling: ['skills', 'Cheapest training'], Questing: ['goals', 'Goal planner'], Clan: ['cnews', 'Clan newsboard'] };
+let DYK = { list: [], i: -1, timer: null, start: 0, paused: false, left: DYK_MS };
+const dykApplies = t => {
+  if (t.q && !PF.done.has(t.q)) return false;
+  if (t.nq && PF.done.has(t.nq)) return false;
+  for (const [s, l] of Object.entries(t.min || {})) if (lvl(s) < l) return false;
+  for (const [s, l] of Object.entries(t.max || {})) if (lvl(s) > l) return false;
+  return true;
+};
+async function liveTips() {
+  const out = [], L = A().LAT(), G = A().G();
+  try {   // best high alch right now
+    const nat = buyPx('Nature rune') || 0, D = A().D24();
+    const best = A().map().filter(m => m.highalch && L[m.id] && L[m.id].high && ((D[m.id] || {}).highPriceVolume || 0) + ((D[m.id] || {}).lowPriceVolume || 0) >= 100)
+      .map(m => ({ m, pr: m.highalch - L[m.id].high - nat })).filter(x => x.pr > 0).sort((a, b) => b.pr * Math.min(b.m.limit || 1e4, 4800) - a.pr * Math.min(a.m.limit || 1e4, 4800))[0];
+    if (best) out.push({ id: 'live-alch', k: 'L', c: 'Money', t: 'Right now, high-alching ' + best.m.name + ' makes about ' + fmt(best.pr) + ' per cast after the nature rune' + (best.m.limit ? ' (buy limit ' + best.m.limit.toLocaleString() + ' every 4 hours)' : '') + '.', w: 'High_Level_Alchemy', go: ['alch', 'High alch'] });
+  } catch { }
+  const bond = L[13190] && L[13190].high; if (bond) out.push({ id: 'live-bond', k: 'L', c: 'Money', t: 'A bond costs ' + fmt(bond) + ' today. That\'s about ' + fmt(bond / 14) + ' of gold per day of membership.', w: 'Old_school_bond', go: ['mkt', 'Market'] });
+  try {   // best money maker the player can do now (without end-game gear)
+    const mm = await load('mmg'), qs = await load('quests'), QN = new Set(Object.keys(qs || {}));
+    if (mm) { let best = null; for (const g of mm) { if (g.rec) continue; if (Object.entries(g.sk || {}).some(([s, l]) => lvl(s) < l)) continue; if ((g.q || []).some(q => QN.has(q) && !PF.done.has(q))) continue; const pr = mmgProfit(g); if (!pr.consistent) continue; if (gearOf(g).total >= BIG_GEAR) continue; if (!best || pr.live > best.v) best = { g, v: pr.live }; }
+      if (best) out.push({ id: 'live-mm', k: 'Y', c: 'Money', t: 'With your levels and quests, ' + (best.g.a || best.g.pg) + ' makes about ' + fmt(best.v) + ' an hour at today\'s prices.', w: 'Money_making_guide/' + best.g.pg.replace(/ /g, '_'), go: ['runs', 'Money guide'] }); }
+  } catch { }
+  try { const gs = await goalSummary(); if (gs && !gs.done && gs.todo) out.push({ id: 'live-goal', k: 'Y', c: 'Questing', t: 'You\'re ' + gs.todo + ' quest' + (gs.todo === 1 ? '' : 's') + (gs.short.length ? ' and ' + gs.short.length + ' level goal' + (gs.short.length === 1 ? '' : 's') : '') + ' away from ' + gs.goal + '.', w: gs.goal.replace(/ /g, '_'), go: ['goals', 'Goal planner'] }); } catch { }
+  try { const n = await load('news'); const x = n && n.items && n.items[0]; if (x && Date.now() - Date.parse(x.d) < 10 * DAY) out.push({ id: 'live-news-' + Date.parse(x.d), k: 'L', c: 'News', t: 'New from Jagex: ' + x.t + '.', url: x.u, go: ['cnews', 'Clan newsboard'] }); } catch { }
+  if (G.on) { try { const [tr, pl] = await Promise.all([stateGet('clan_trades'), stateGet('clan_plans')]); const ot = (tr || []).filter(t => !t.done && t.who !== me()).length, op = (pl || []).filter(p => p.when > Date.now()).length;
+    if (ot) out.push({ id: 'live-trades', k: 'Y', c: 'Clan', t: ot + ' clanmate trade' + (ot > 1 ? 's are' : ' is') + ' open on the trade board. No GE tax, no buy limit.', go: ['ctrade', 'Trade board'] });
+    if (op) out.push({ id: 'live-plans', k: 'Y', c: 'Clan', t: 'Your clan has ' + op + ' plan' + (op > 1 ? 's' : '') + ' coming up. Tap to RSVP.', go: ['cnews', 'Clan newsboard'] }); } catch { } }
+  return out;
+}
+async function dykBuild() {
+  await profile(); const data = await load('tips'), seen = S.get('dyk_seen', {});
+  const base = (data && data.tips || []).filter(dykApplies), live = await liveTips();
+  const fresh = base.filter(t => !seen[t.id]).sort(() => Math.random() - .5), old = base.filter(t => seen[t.id]).sort((a, b) => seen[a.id] - seen[b.id]);
+  const list = []; const pool = [...fresh, ...old]; let li = 0;
+  for (let i = 0; i < pool.length; i++) { if (i % 5 === 2 && li < live.length) list.push(live[li++]); list.push(pool[i]); }
+  while (li < live.length) list.push(live[li++]);
+  DYK.list = list; DYK.all = [...live, ...base]; DYK.total = (data && data.tips || []).length;
+}
+function dykBanner() {
+  if ($('dyk')) return;
+  const bar = document.createElement('div'); bar.id = 'dyk'; bar.setAttribute('role', 'region'); bar.setAttribute('aria-label', 'Did you know');
+  bar.innerHTML = '<div class="dyk-in w"><span class="dyk-h">Did you know?</span><span class="dyk-tag tag"></span><a href="#" class="dyk-t" title="Tap for the full story"></a><span class="dyk-nav"><button class="alt" data-dyk="-1" aria-label="Previous tip">‹</button><button class="alt" data-dyk="1" aria-label="Next tip">›</button><button class="alt" data-dyk="all" title="See every tip">All</button></span></div><div class="dyk-bar"><i></i></div>';
+  const hdr = document.querySelector('header'); (hdr || document.body.firstChild).after(bar);
+  const st = document.createElement('style'); st.textContent = '#dyk{background:linear-gradient(90deg,#17130b,#100f12 40%,#17130b);border-bottom:1px solid #3a311f;position:relative}' +
+    '.dyk-in{display:flex;align-items:center;gap:10px;padding:9px 16px;min-height:52px}.dyk-h{font:700 14px Cinzel,Georgia,serif;color:var(--gold2);white-space:nowrap;flex:none}' +
+    '.dyk-tag{flex:none;font-size:11px}.dyk-t{flex:1;color:#efe6d0;text-decoration:none;font-size:15px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;transition:opacity .4s}' +
+    '.dyk-t:hover{color:#fff;text-decoration:underline;text-decoration-color:#d8b24a88}.dyk-t.fade{opacity:0}.dyk-nav{display:flex;gap:4px;flex:none}.dyk-nav button{min-height:30px!important;padding:0 10px!important;font-size:15px}' +
+    '.dyk-bar{height:2px;background:#ffffff08}.dyk-bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#c99a2e,#f2d77e)}' +
+    '@media(max-width:700px){.dyk-h{display:none}.dyk-in{padding:8px 10px}.dyk-t{font-size:14px}.dyk-nav button[data-dyk="all"]{display:none}}' +
+    '@media(prefers-reduced-motion:reduce){.dyk-t{transition:none}}';
+  document.head.append(st);
+  bar.addEventListener('mouseenter', () => dykPause(true)); bar.addEventListener('mouseleave', () => dykPause(false));
+  bar.addEventListener('focusin', () => dykPause(true)); bar.addEventListener('focusout', () => dykPause(false));
+  document.addEventListener('visibilitychange', () => dykPause(document.hidden));
+  bar.addEventListener('click', e => { const b = e.target.closest('[data-dyk]'); if (b) { e.preventDefault(); if (b.dataset.dyk === 'all') { S.set('dyk_open', ''); go('tips'); } else dykShow(DYK.i + +b.dataset.dyk); return; }
+    const t = e.target.closest('.dyk-t'); if (t) { e.preventDefault(); const tip = DYK.list[DYK.i]; if (tip) { S.set('dyk_open', tip.id); DYK.openTip = tip; go('tips'); window.scrollTo({ top: 0, behavior: 'smooth' }); } } });
+}
+function dykShow(i) {
+  if (!DYK.list.length) return; DYK.i = (i + DYK.list.length) % DYK.list.length; const t = DYK.list[DYK.i], el = document.querySelector('#dyk .dyk-t'), tg = document.querySelector('#dyk .dyk-tag');
+  el.classList.add('fade');
+  setTimeout(() => { el.textContent = t.t; const [l, c] = DYK_TAG[t.k] || DYK_TAG.N; tg.textContent = l; tg.className = 'dyk-tag tag ' + c; el.classList.remove('fade'); }, 250);
+  const seen = S.get('dyk_seen', {}); seen[t.id] = Date.now(); S.set('dyk_seen', seen);
+  DYK.left = DYK_MS; DYK.start = Date.now(); dykTick();
+}
+function dykTick() {
+  clearTimeout(DYK.timer); const bar = document.querySelector('#dyk .dyk-bar i'); if (!bar) return;
+  bar.style.transition = 'none'; bar.style.width = (100 * (1 - DYK.left / DYK_MS)) + '%';
+  if (DYK.paused) return;
+  requestAnimationFrame(() => { bar.style.transition = 'width ' + DYK.left + 'ms linear'; bar.style.width = '100%'; });
+  DYK.start = Date.now(); DYK.timer = setTimeout(() => dykShow(DYK.i + 1), DYK.left);
+}
+function dykPause(on) { if (on === DYK.paused) return; if (on) { DYK.left = Math.max(1000, DYK.left - (Date.now() - DYK.start)); DYK.paused = true; clearTimeout(DYK.timer); dykTick(); } else { DYK.paused = false; dykTick(); } }
+async function dykInit() { dykBanner(); await dykBuild(); dykShow(0); setInterval(async () => { const cur = DYK.list[DYK.i]; await dykBuild(); const j = cur ? DYK.list.findIndex(t => t.id === cur.id) : -1; DYK.i = j >= 0 ? j : DYK.i; }, 30 * 60e3); }
+// ----- The detail page -----
+const WIKI_CACHE = {};
+async function wikiSummary(page) {
+  if (!page) return null; if (WIKI_CACHE[page]) return WIKI_CACHE[page];
+  const u = 'https://oldschool.runescape.wiki/api.php?action=query&format=json&origin=*&redirects=1&prop=extracts%7Cpageimages&exintro=1&explaintext=1&exsentences=6&piprop=thumbnail&pithumbsize=160&titles=' + encodeURIComponent(decodeURIComponent(page).replace(/_/g, ' '));
+  try { const j = await fetch(u).then(r => r.json()); const p = Object.values(j.query.pages || {})[0]; if (!p || p.missing !== undefined) return (WIKI_CACHE[page] = null);
+    return (WIKI_CACHE[page] = { title: p.title, text: p.extract || '', img: p.thumbnail && p.thumbnail.source, url: 'https://oldschool.runescape.wiki/w/' + encodeURIComponent(p.title.replace(/ /g, '_')) }); } catch { return null; }
+}
+function tipTool(t) {
+  if (t.go) return t.go;
+  if (t.c === 'Questing' && (t.nq || t.q)) return ['goals', 'Plan ' + (t.nq || t.q), t.nq || t.q];
+  return TOOL_FOR[t.c] || null;
+}
+async function renderTips() {
+  const el = $('tips-body'); if (!DYK.all) await dykBuild();
+  const all = DYK.all || [], openId = S.get('dyk_open', ''), open = (DYK.openTip && DYK.openTip.id === openId ? DYK.openTip : null) || all.find(t => t.id === openId);
+  const f = S.get('dyk_f', 'All'), q = (S.get('dyk_q', '') || '').toLowerCase();
+  const cats = ['All', 'For you', 'New player', 'Pro tip', ...[...new Set(all.map(t => t.c))].sort()];
+  const shown = all.filter(t => (f === 'All' || (f === 'For you' && (t.k === 'Y' || t.k === 'L')) || (f === 'New player' && t.k === 'N') || (f === 'Pro tip' && t.k === 'P') || t.c === f) && (!q || t.t.toLowerCase().includes(q)));
+  el.innerHTML = '<div id="tip-detail"></div><h2>Every tip that applies to you<span class="qm" tabindex="0" role="button">?<span class="tipbox">Tips are checked against your levels and quests, so you only see ones that apply (' + all.length + ' right now, out of ' + (DYK.total || 0) + ' in the list plus live ones). Tap any tip for the full story.</span></span></h2>' +
+    '<div class="chips" style="margin-top:8px">' + cats.map(c => '<button data-dykf="' + esc(c) + '"' + (c === f ? '' : ' class="alt"') + '>' + esc(c) + '</button>').join('') + '</div>' +
+    '<div class="f" style="margin-top:8px"><label>Search tips<input id="dyk-q" value="' + esc(q) + '" placeholder="e.g. alch, teleport, slayer" autocomplete="off"></label></div>' +
+    shown.map(t => { const [l, c] = DYK_TAG[t.k] || DYK_TAG.N; return '<a href="#" class="card rowc" data-dykopen="' + t.id + '" style="margin-top:8px;text-decoration:none;color:inherit;display:flex;gap:10px;align-items:center"><span class="tag ' + c + '" style="flex:none">' + l + '</span><span style="flex:1">' + esc(t.t) + '</span><small style="color:var(--mut);flex:none">' + esc(t.c) + '</small></a>'; }).join('') +
+    '<p class="ex" style="font-style:normal;font-size:13px">Tips and summaries: OSRS Wiki (CC BY-NC-SA 3.0). Live tips use today\'s GE prices.</p>';
+  const qi = $('dyk-q'); qi.oninput = () => { S.set('dyk_q', qi.value); clearTimeout(qi._t); qi._t = setTimeout(() => { renderTips().then(() => { const n = $('dyk-q'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }); }, 250); };
+  if (open) await tipDetail(open);
+}
+async function tipDetail(t) {
+  const box = $('tip-detail'); if (!box) return; const [l, c] = DYK_TAG[t.k] || DYK_TAG.N, tool = tipTool(t);
+  box.innerHTML = '<div class="card" style="margin-top:12px;border-color:#5a4a26!important"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="tag ' + c + '">' + l + '</span><small style="color:var(--mut)">' + esc(t.c) + '</small></div>' +
+    '<p style="font:600 20px/1.4 Outfit,sans-serif;margin:10px 0 0;color:#f3e9cf">' + esc(t.t) + '</p><div id="tip-wiki" style="margin-top:12px;color:var(--mut)">' + (t.w ? 'Loading the details from the Wiki…' : '') + '</div>' +
+    '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">' + (tool ? '<button data-' + (tool[2] ? 'setgoal="' + esc(tool[2]) + '"' : 'go="' + tool[0] + '"') + '>' + esc(tool[1]) + '</button>' : '') +
+    (t.url ? '<a href="' + esc(t.url) + '" target="_blank" rel="noopener" style="align-self:center">Read the full news post</a>' : '') + '<button class="alt" data-dykclose="1">Close</button></div></div>';
+  if (!t.w) return;
+  const s = await wikiSummary(t.w), wb = $('tip-wiki'); if (!wb) return;
+  wb.innerHTML = s ? '<div style="display:flex;gap:14px;align-items:flex-start">' + (s.img ? '<img src="' + esc(s.img) + '" alt="" style="width:96px;height:96px;object-fit:contain;flex:none;background:radial-gradient(circle at 50% 40%,#5a4b36,#2c2419 75%);border:1px solid #6b5a3f;border-radius:12px;padding:6px">' : '') +
+    '<div style="flex:1"><b style="color:var(--ink);font-size:16px">' + esc(s.title) + '</b>' + s.text.split(/\n+/).filter(Boolean).slice(0, 3).map(p => '<p style="margin:6px 0 0;font-size:15px;line-height:1.55;color:#d9d0bb">' + esc(p) + '</p>').join('') +
+    '<p style="margin:10px 0 0"><a href="' + esc(s.url) + '" target="_blank" rel="noopener">Read the full guide on the OSRS Wiki</a> <small style="color:var(--mut)">· text from the OSRS Wiki, CC BY-NC-SA 3.0</small></p></div></div>'
+    : '<a href="https://oldschool.runescape.wiki/w/' + esc(t.w) + '" target="_blank" rel="noopener">Read about it on the OSRS Wiki</a>';
+}
+document.addEventListener('click', e => {
+  const o = e.target.closest('[data-dykopen]'); if (o) { e.preventDefault(); S.set('dyk_open', o.dataset.dykopen); const t = (DYK.all || []).find(x => x.id === o.dataset.dykopen); if (t) { tipDetail(t); $('tip-detail').scrollIntoView({ behavior: 'smooth', block: 'start' }); } return; }
+  const f = e.target.closest('[data-dykf]'); if (f) { e.preventDefault(); S.set('dyk_f', f.dataset.dykf); renderTips(); return; }
+  const c = e.target.closest('[data-dykclose]'); if (c) { e.preventDefault(); S.set('dyk_open', ''); $('tip-detail').innerHTML = ''; }
+});
+
 // ---------- Renderers, events, startup ----------
-const RENDER = { bosses: renderBosses, pk: renderPk, overview: renderOverview, quests: renderQuests, alch: renderAlch, feedback: renderFeedback, home: renderHome, edge: renderEdge, runs: renderRuns, cnews: renderClanNews, cgoals: renderClanGoals, ctrade: renderClanTrade, csplit: renderClanSplit, skills: renderSkills, goals: renderGoals, slayer: renderSlayer, comp: renderComp, loot: renderLoot, mkt: renderMarketExtras, plan: () => { setTimeout(annotateFills, 300); setTimeout(() => annotateClaims(), 900); }, morn: () => setTimeout(annotateFills, 300) };
+const RENDER = { bosses: renderBosses, pk: renderPk, overview: renderOverview, quests: renderQuests, alch: renderAlch, feedback: renderFeedback, home: renderHome, edge: renderEdge, runs: renderRuns, tips: renderTips, cnews: renderClanNews, cgoals: renderClanGoals, ctrade: renderClanTrade, csplit: renderClanSplit, skills: renderSkills, goals: renderGoals, slayer: renderSlayer, comp: renderComp, loot: renderLoot, mkt: renderMarketExtras, plan: () => { setTimeout(annotateFills, 300); setTimeout(() => annotateClaims(), 900); }, morn: () => setTimeout(annotateFills, 300) };
 document.addEventListener('click', async e => {
   const t = e.target.closest('[data-go],[data-edgewho],[data-lootwho],[data-rundone],[data-skgo],[data-slgear],[data-bsort],[data-pkplan],[data-gptrain],[data-qf],[data-setgoal]'); if (!t) return;
   if (t.dataset.bsort) { S.set('boss_sort', t.dataset.bsort); if (BOSS_CACHE) drawBosses(BOSS_CACHE.rows); }
@@ -1065,6 +1192,7 @@ async function init() {
   for (let i = 0; i < 100 && !(A() && A().map().length); i++) await new Promise(r => setTimeout(r, 200));   // wait for item data
   buildNav(); observe(); feedbackButton(); await loadRsnMap();
   const want = location.hash.replace('#', ''); go(want && $('t-' + want) ? want : 'home');
+  dykInit();
   load('news').then(n => { if (n) newsHtml(n); });   // fills the "In the news" tags
   setInterval(() => { if (RENDER[CUR] && ['home', 'mkt'].includes(CUR)) RENDER[CUR](); }, 120e3);
   setInterval(async () => { if (S.get('dump_alerts', 0) && CUR !== 'mkt') { await fiveMin(); renderMarketExtras(); } }, 120e3);

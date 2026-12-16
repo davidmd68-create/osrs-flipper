@@ -1,0 +1,824 @@
+{
+"updated": "2026-12-16",
+"tips": [
+{
+"t": "The GE takes a 2% tax when you sell items worth 50 gp or more, capped at 5M per item. Old school bonds are tax-free.",
+"k": "N",
+"c": "Money",
+"w": "Grand_Exchange",
+"id": "t001"
+},
+{
+"t": "Part of the GE tax is used to buy items off the market and delete them. It's an item sink that helps fight inflation.",
+"k": "P",
+"c": "Money",
+"w": "Grand_Exchange",
+"id": "t002"
+},
+{
+"t": "GE buy limits reset 4 hours after your first purchase of that item, and they're per account. Spread a big order over several windows.",
+"k": "N",
+"c": "Money",
+"w": "Grand_Exchange",
+"id": "t003"
+},
+{
+"t": "Margin check: buy one item at a high price (it fills instantly at the lowest ask), then sell one at a low price (fills at the highest bid). The two prices are the live margin.",
+"k": "N",
+"c": "Money",
+"w": "Flipping",
+"id": "t004"
+},
+{
+"t": "Shops accept noted items. You don't have to un-note before selling to a general store.",
+"k": "P",
+"c": "Money",
+"w": "Banknote",
+"id": "t005"
+},
+{
+"t": "Phials in Rimmington un-notes items for 5 coins each, which makes Rimmington a handy spot for player-owned house building.",
+"k": "P",
+"c": "Money",
+"w": "Phials",
+"id": "t006"
+},
+{
+"t": "Casting High Level Alchemy with a staff of fire equipped means you only need nature runes.",
+"k": "N",
+"c": "Money",
+"w": "High_Level_Alchemy",
+"id": "t007"
+},
+{
+"t": "Bryophyta's staff has a 1 in 15 chance to save the nature rune on any spell that uses one. That's free alchs over time.",
+"k": "P",
+"c": "Money",
+"w": "Bryophyta's_staff",
+"mem": true,
+"id": "t008"
+},
+{
+"t": "A bond gives 14 days of membership and can be bought with gold on the GE, so you can pay for membership with in-game gold.",
+"k": "N",
+"c": "Money",
+"w": "Old_school_bond",
+"id": "t009"
+},
+{
+"t": "Trading with clanmates skips the GE tax and buy limits. Use the Trade board here, and always trade in-game for gold only.",
+"k": "N",
+"c": "Clan",
+"w": "Trading",
+"id": "t010"
+},
+{
+"t": "A ring of dueling teleports to the PvP Arena, Castle Wars and Ferox Enclave. Ferox has a bank and a pool that restores you.",
+"k": "N",
+"c": "Travel",
+"w": "Ring_of_dueling",
+"id": "t011"
+},
+{
+"t": "A games necklace teleports to Burthorpe, Barbarian Outpost, Corporeal Beast, Tears of Guthix and Wintertodt Camp.",
+"k": "N",
+"c": "Travel",
+"w": "Games_necklace",
+"id": "t012"
+},
+{
+"t": "An amulet of glory teleports to Edgeville, Karamja, Draynor Village and Al Kharid. Edgeville has a bank right next to the spot.",
+"k": "N",
+"c": "Travel",
+"w": "Amulet_of_glory",
+"id": "t013"
+},
+{
+"t": "A skills necklace teleports to the Fishing, Mining, Crafting, Cooking, Woodcutting and Farming Guilds.",
+"k": "N",
+"c": "Travel",
+"w": "Skills_necklace",
+"mem": true,
+"id": "t014"
+},
+{
+"t": "Most teleports stop working above level 20 Wilderness. Jewellery like glories and dueling rings still works up to level 30.",
+"k": "N",
+"c": "Travel",
+"w": "Wilderness",
+"id": "t015"
+},
+{
+"t": "Finishing the Lumbridge & Draynor Elite Diary lets you use fairy rings without a dramen or lunar staff.",
+"k": "P",
+"c": "Travel",
+"w": "Fairy_ring",
+"mem": true,
+"id": "t016"
+},
+{
+"t": "The ectophial (from Ghosts Ahoy) is an unlimited teleport to the Ectofuntus in Morytania.",
+"k": "N",
+"c": "Travel",
+"w": "Ectophial",
+"nq": "Ghosts Ahoy",
+"mem": true,
+"id": "t017"
+},
+{
+"t": "The Ardougne cloak 1 (easy Ardougne Diary) gives unlimited teleports to the Ardougne Monastery, where an altar restores your Prayer.",
+"k": "P",
+"c": "Travel",
+"w": "Ardougne_cloak_1",
+"mem": true,
+"id": "t018"
+},
+{
+"t": "After the Kandarin Hard Diary, the Camelot teleport can drop you at the Seers' Village bank instead.",
+"k": "P",
+"c": "Travel",
+"w": "Camelot_Teleport",
+"mem": true,
+"id": "t019"
+},
+{
+"t": "Spirit trees (from Tree Gnome Village) let you hop between several spots across the map for free.",
+"k": "N",
+"c": "Travel",
+"w": "Spirit_tree",
+"nq": "Tree Gnome Village",
+"mem": true,
+"id": "t020"
+},
+{
+"t": "With 95 Construction you can build a spirit tree and fairy ring combined in your house garden: two networks from one spot.",
+"k": "P",
+"c": "Travel",
+"w": "Spirit_tree_%26_fairy_ring",
+"mem": true,
+"id": "t021"
+},
+{
+"t": "If you die, you keep your 3 most valuable items, or 4 with the Protect Item prayer. If you're skulled, you keep none (1 with Protect Item).",
+"k": "N",
+"c": "Safety",
+"w": "Death",
+"id": "t022"
+},
+{
+"t": "Outside the Wilderness, your items go to a gravestone for 15 minutes when you die. After that, reclaim them from Death's Office for a fee.",
+"k": "N",
+"c": "Safety",
+"w": "Gravestone",
+"id": "t023"
+},
+{
+"t": "Attacking another player first in the Wilderness skulls you for 20 minutes. Skulled players lose everything on death.",
+"k": "N",
+"c": "Safety",
+"w": "Skull_(status)",
+"id": "t024"
+},
+{
+"t": "The Zamorak mage's teleport into the Abyss skulls you, so take only what you can afford to lose.",
+"k": "P",
+"c": "Safety",
+"w": "Abyss",
+"mem": true,
+"id": "t025"
+},
+{
+"t": "Never accept a 'trust trade' or lend items. Jagex can't return items you hand over in a scam.",
+"k": "N",
+"c": "Safety",
+"w": "Scams",
+"id": "t026"
+},
+{
+"t": "Random events can be dismissed with no penalty. The genie's lamp gives 10 times your current level in XP for the skill you pick.",
+"k": "N",
+"c": "Safety",
+"w": "Random_events",
+"id": "t027"
+},
+{
+"t": "Protection prayers block 100% of damage from most monsters, but only 40% from other players.",
+"k": "N",
+"c": "Combat",
+"w": "Protection_prayers",
+"id": "t028"
+},
+{
+"t": "Special attack energy refills 10% every 30 seconds. A lightbearer ring doubles that speed.",
+"k": "P",
+"c": "Combat",
+"w": "Special_attacks",
+"id": "t029"
+},
+{
+"t": "Cooked karambwans can be eaten in the same game tick as other food, so you can heal a lot at once in an emergency.",
+"k": "P",
+"c": "Combat",
+"w": "Cooked_karambwan",
+"mem": true,
+"id": "t030"
+},
+{
+"t": "Saradomin brews heal and raise Defence, but they lower your other combat stats. Sip a super restore to bring them back.",
+"k": "N",
+"c": "Combat",
+"w": "Saradomin_brew",
+"mem": true,
+"id": "t031"
+},
+{
+"t": "A super antifire potion on its own fully blocks dragonfire. A normal antifire needs an anti-dragon shield as well.",
+"k": "P",
+"c": "Combat",
+"w": "Dragonfire",
+"mem": true,
+"id": "t032"
+},
+{
+"t": "Turning a prayer on and off every game tick ('flicking') can make it use almost no Prayer points.",
+"k": "P",
+"c": "Combat",
+"w": "Prayer_flicking",
+"id": "t033"
+},
+{
+"t": "The salve amulet (ei) boosts damage against the undead, but it doesn't stack with a slayer helmet. Only the salve counts.",
+"k": "P",
+"c": "Combat",
+"w": "Salve_amulet(ei)",
+"mem": true,
+"id": "t034"
+},
+{
+"t": "Arclight gives +70% accuracy and damage against demons. It's a great cheap pick for demon tasks.",
+"k": "P",
+"c": "Combat",
+"w": "Arclight",
+"mem": true,
+"id": "t035"
+},
+{
+"t": "The dragon hunter crossbow gives +30% accuracy and +25% damage against dragons.",
+"k": "P",
+"c": "Combat",
+"w": "Dragon_hunter_crossbow",
+"mem": true,
+"id": "t036"
+},
+{
+"t": "The Twisted bow hits harder the higher the target's Magic level, which is why it's the best weapon at raids and big bosses.",
+"k": "P",
+"c": "Combat",
+"w": "Twisted_bow",
+"mem": true,
+"id": "t037"
+},
+{
+"t": "Revenant weapons (Craw's/Webweaver bow, Viggora's/Ursine chainmace) get +50% accuracy and damage, but only in the Wilderness.",
+"k": "P",
+"c": "Combat",
+"w": "Craw's_bow",
+"mem": true,
+"id": "t038"
+},
+{
+"t": "A smoke battlestaff counts as both an air staff and a fire staff, so it covers both runes for standard spells.",
+"k": "P",
+"c": "Combat",
+"w": "Smoke_battlestaff",
+"mem": true,
+"id": "t039"
+},
+{
+"t": "Ice Barrage and the rest of the Ancient Magicks come from Desert Treasure I. Barrage needs 94 Magic.",
+"k": "N",
+"c": "Combat",
+"w": "Ancient_Magicks",
+"nq": "Desert Treasure I",
+"mem": true,
+"id": "t040"
+},
+{
+"t": "Vengeance needs 94 Magic and Lunar Diplomacy. It reflects 75% of the next hit you take back at your attacker.",
+"k": "P",
+"c": "Combat",
+"w": "Vengeance",
+"mem": true,
+"min": {
+"Magic": 80
+},
+"id": "t041"
+},
+{
+"t": "The fighter torso from Barbarian Assault gives +4 Strength for free. It's a popular body before Bandos.",
+"k": "N",
+"c": "Combat",
+"w": "Fighter_torso",
+"mem": true,
+"id": "t042"
+},
+{
+"t": "Get a dragon defender at the Warriors' Guild. To enter you need Attack plus Strength of 130, or 99 in either one.",
+"k": "N",
+"c": "Combat",
+"w": "Dragon_defender",
+"mem": true,
+"id": "t043"
+},
+{
+"t": "Void Knight equipment from Pest Control needs 42 in every combat skill and 22 Prayer.",
+"k": "N",
+"c": "Combat",
+"w": "Void_Knight_equipment",
+"mem": true,
+"id": "t044"
+},
+{
+"t": "Barrows gloves are best in slot for many players. Buy them for 130K from the Culinaromancer's chest after Recipe for Disaster.",
+"k": "N",
+"c": "Combat",
+"w": "Barrows_gloves",
+"nq": "Recipe for Disaster",
+"mem": true,
+"id": "t045"
+},
+{
+"t": "You can claim Barrows gloves from the Culinaromancer's chest in the Lumbridge Castle basement for 130K (104K with the Elite Lumbridge Diary).",
+"k": "P",
+"c": "Combat",
+"w": "Barrows_gloves",
+"q": "Recipe for Disaster",
+"mem": true,
+"id": "t046"
+},
+{
+"t": "Ava's accumulator picks up most of your arrows automatically. Get it from Ava after Animal Magnetism for 999 coins and 75 steel arrows.",
+"k": "N",
+"c": "Combat",
+"w": "Ava's_accumulator",
+"nq": "Animal Magnetism",
+"mem": true,
+"id": "t047"
+},
+{
+"t": "The dragon scimitar is locked behind Monkey Madness I. It's one of the best mid-level training weapons.",
+"k": "N",
+"c": "Combat",
+"w": "Dragon_scimitar",
+"nq": "Monkey Madness I",
+"mem": true,
+"id": "t048"
+},
+{
+"t": "Waterfall Quest takes a new account from level 1 to 30 in both Attack and Strength.",
+"k": "N",
+"c": "Questing",
+"w": "Waterfall_Quest",
+"nq": "Waterfall Quest",
+"mem": true,
+"max": {
+"Attack": 29
+},
+"id": "t049"
+},
+{
+"t": "Getting a task from Turael cancels your current task for free, but it resets your task streak.",
+"k": "P",
+"c": "Slayer",
+"w": "Turael",
+"id": "t050"
+},
+{
+"t": "The slayer helmet unlock costs 400 Slayer points and needs 55 Crafting to make. It combines a black mask, earmuffs and more into one slot.",
+"k": "N",
+"c": "Slayer",
+"w": "Slayer_helmet",
+"mem": true,
+"id": "t051"
+},
+{
+"t": "A bracelet of slaughter has a 25% chance for a kill not to count against your task. An expeditious bracelet has a 25% chance to count an extra kill.",
+"k": "P",
+"c": "Slayer",
+"w": "Bracelet_of_slaughter",
+"mem": true,
+"id": "t052"
+},
+{
+"t": "Konar's tasks drop brimstone keys, which open a chest with good loot.",
+"k": "P",
+"c": "Slayer",
+"w": "Brimstone_key",
+"mem": true,
+"id": "t053"
+},
+{
+"t": "Krystilia gives Wilderness tasks, and Wilderness slayer monsters can drop Larran's keys.",
+"k": "P",
+"c": "Slayer",
+"w": "Larran's_key",
+"mem": true,
+"id": "t054"
+},
+{
+"t": "A dwarf multicannon (from the Dwarf Cannon quest) is a huge speed-up for Slayer in multi-combat areas.",
+"k": "N",
+"c": "Slayer",
+"w": "Dwarf_multicannon",
+"mem": true,
+"id": "t055"
+},
+{
+"t": "Bones give 4x XP at the Ectofuntus and 3.5x at a gilded altar with two lit burners. The Wilderness chaos altar gives 3.5x with a 50% chance to save the bone.",
+"k": "P",
+"c": "Skilling",
+"w": "Prayer_training",
+"mem": true,
+"id": "t056"
+},
+{
+"t": "Full rogue equipment doubles your pickpocket loot.",
+"k": "P",
+"c": "Skilling",
+"w": "Rogue_equipment",
+"mem": true,
+"id": "t057"
+},
+{
+"t": "A dodgy necklace has a 25% chance to stop you being caught when pickpocketing.",
+"k": "N",
+"c": "Skilling",
+"w": "Dodgy_necklace",
+"mem": true,
+"id": "t058"
+},
+{
+"t": "Blackjacking in Pollnivneach is one of the fastest ways to train Thieving. It needs The Feud.",
+"k": "P",
+"c": "Skilling",
+"w": "Blackjacking",
+"mem": true,
+"min": {
+"Thieving": 45
+},
+"id": "t059"
+},
+{
+"t": "Each full skilling outfit (lumberjack, angler, prospector, pyromancer, carpenter's, farmer's) gives +2.5% XP in its skill.",
+"k": "N",
+"c": "Skilling",
+"w": "Skilling_outfits",
+"mem": true,
+"id": "t060"
+},
+{
+"t": "The full graceful outfit costs 260 marks of grace. It makes you lighter and restores run energy 30% faster.",
+"k": "N",
+"c": "Skilling",
+"w": "Graceful_outfit",
+"mem": true,
+"id": "t061"
+},
+{
+"t": "A stamina potion cuts run energy drain by 70% for 2 minutes.",
+"k": "N",
+"c": "Skilling",
+"w": "Stamina_potion",
+"mem": true,
+"id": "t062"
+},
+{
+"t": "Barbarian fishing trains Strength and Agility as well as Fishing.",
+"k": "P",
+"c": "Skilling",
+"w": "Barbarian_Fishing",
+"mem": true,
+"id": "t063"
+},
+{
+"t": "Below 60 Smithing, the Blast Furnace costs 2,500 coins per 10 minutes. At 60 it's free.",
+"k": "N",
+"c": "Skilling",
+"w": "Blast_Furnace",
+"mem": true,
+"id": "t064"
+},
+{
+"t": "Goldsmith gauntlets (from Family Crest) raise gold bar XP from 22.5 to about 56.2 each at the Blast Furnace.",
+"k": "P",
+"c": "Skilling",
+"w": "Goldsmith_gauntlets",
+"mem": true,
+"id": "t065"
+},
+{
+"t": "Ice gloves let you take bars straight off the Blast Furnace without cooling them first.",
+"k": "N",
+"c": "Skilling",
+"w": "Ice_gloves",
+"mem": true,
+"id": "t066"
+},
+{
+"t": "A coal bag holds 27 coal, which effectively doubles your ore per trip.",
+"k": "N",
+"c": "Skilling",
+"w": "Coal_bag",
+"mem": true,
+"id": "t067"
+},
+{
+"t": "The Hosidius kitchen range gives you a 5% better chance not to burn food after the easy Kourend & Kebos Diary, and 10% after the elite one.",
+"k": "P",
+"c": "Skilling",
+"w": "Hosidius_Kitchen",
+"mem": true,
+"id": "t068"
+},
+{
+"t": "Cooking gauntlets (from Family Crest) lower the burn chance for lobsters, swordfish, monkfish, sharks and anglerfish.",
+"k": "P",
+"c": "Skilling",
+"w": "Cooking_gauntlets",
+"mem": true,
+"id": "t069"
+},
+{
+"t": "An amulet of chemistry gives a 5% chance to make a 4-dose potion instead of 3.",
+"k": "P",
+"c": "Skilling",
+"w": "Amulet_of_chemistry",
+"mem": true,
+"id": "t070"
+},
+{
+"t": "Herbs take 80 minutes to grow. Run all your herb patches every 80 minutes for steady profit.",
+"k": "N",
+"c": "Skilling",
+"w": "Herb_patch",
+"mem": true,
+"id": "t071"
+},
+{
+"t": "The Troll Stronghold and Weiss herb patches never get diseased.",
+"k": "P",
+"c": "Skilling",
+"w": "Herb_patch",
+"mem": true,
+"id": "t072"
+},
+{
+"t": "Pay the farmer near a tree patch and it's protected from disease.",
+"k": "N",
+"c": "Skilling",
+"w": "Farming",
+"mem": true,
+"id": "t073"
+},
+{
+"t": "Birdhouses on Fossil Island fill up in about 50 minutes and give Hunter XP and bird nests while you're away.",
+"k": "P",
+"c": "Skilling",
+"w": "Birdhouse_trapping",
+"mem": true,
+"id": "t074"
+},
+{
+"t": "Tears of Guthix gives free XP once a week to your lowest-XP skill.",
+"k": "N",
+"c": "Skilling",
+"w": "Tears_of_Guthix_(minigame)",
+"q": "Tears of Guthix",
+"mem": true,
+"id": "t075"
+},
+{
+"t": "Tears of Guthix unlocks a free XP minigame you can play once a week.",
+"k": "N",
+"c": "Skilling",
+"w": "Tears_of_Guthix",
+"nq": "Tears of Guthix",
+"mem": true,
+"id": "t076"
+},
+{
+"t": "Managing Miscellania gathers resources for you every day. Keep the kingdom's approval up to get the most.",
+"k": "P",
+"c": "Skilling",
+"w": "Managing_Miscellania",
+"q": "Throne of Miscellania",
+"mem": true,
+"id": "t077"
+},
+{
+"t": "Red chinchompas need 63 Hunter and are a popular, profitable way to train.",
+"k": "N",
+"c": "Skilling",
+"w": "Carnivorous_chinchompa",
+"mem": true,
+"min": {
+"Hunter": 50
+},
+"id": "t078"
+},
+{
+"t": "Runecrafting through the Abyss needs the Enter the Abyss miniquest, and it's much faster than walking to most altars.",
+"k": "P",
+"c": "Skilling",
+"w": "Abyss",
+"mem": true,
+"id": "t079"
+},
+{
+"t": "Most members' runes need pure essence. Rune essence only works for the basic elemental, mind and body runes.",
+"k": "N",
+"c": "Skilling",
+"w": "Pure_essence",
+"mem": true,
+"id": "t080"
+},
+{
+"t": "A rune pouch holds 3 kinds of runes and saves inventory space. The divine rune pouch holds 4.",
+"k": "N",
+"c": "Skilling",
+"w": "Rune_pouch",
+"mem": true,
+"id": "t081"
+},
+{
+"t": "A demon butler in your house can fetch and un-note planks from your bank, which makes Construction much faster.",
+"k": "P",
+"c": "Skilling",
+"w": "Demon_butler",
+"mem": true,
+"id": "t082"
+},
+{
+"t": "An ornate rejuvenation pool in your house restores Hitpoints, Prayer, run energy and special attack in one step.",
+"k": "P",
+"c": "Skilling",
+"w": "Ornate_rejuvenation_pool",
+"mem": true,
+"id": "t083"
+},
+{
+"t": "Every skill cape gives a +1 boost to its skill, and many have a useful perk or teleport too.",
+"k": "N",
+"c": "Skilling",
+"w": "Cape_of_Accomplishment",
+"id": "t084"
+},
+{
+"t": "Varrock armour gives a chance to mine an extra ore and smith an extra bar.",
+"k": "P",
+"c": "Skilling",
+"w": "Varrock_armour",
+"mem": true,
+"id": "t085"
+},
+{
+"t": "Zaff in Varrock sells discounted battlestaves every day once you've done the Varrock Diary.",
+"k": "P",
+"c": "Money",
+"w": "Zaff",
+"mem": true,
+"id": "t086"
+},
+{
+"t": "The Elder Chaos druids near the Wilderness chaos altar un-note bones for 50 coins each.",
+"k": "P",
+"c": "Skilling",
+"w": "Elder_Chaos_druid",
+"mem": true,
+"id": "t087"
+},
+{
+"t": "Lost City unlocks the dragon dagger and dragon longsword, and gives you access to Zanaris.",
+"k": "N",
+"c": "Questing",
+"w": "Lost_City",
+"nq": "Lost City",
+"mem": true,
+"id": "t088"
+},
+{
+"t": "Dragon Slayer I lets you wear a rune platebody and green dragonhide bodies.",
+"k": "N",
+"c": "Questing",
+"w": "Dragon_Slayer_I",
+"nq": "Dragon Slayer I",
+"id": "t089"
+},
+{
+"t": "Priest in Peril opens up Morytania: Barrows, Slayer Tower and more.",
+"k": "N",
+"c": "Questing",
+"w": "Priest_in_Peril",
+"nq": "Priest in Peril",
+"mem": true,
+"id": "t090"
+},
+{
+"t": "Bone Voyage gets you to Fossil Island: birdhouses, Volcanic Mine and wyverns.",
+"k": "N",
+"c": "Questing",
+"w": "Bone_Voyage",
+"nq": "Bone Voyage",
+"mem": true,
+"id": "t091"
+},
+{
+"t": "The Fremennik Isles unlocks the Helm of Neitiznot, a great helmet for its price.",
+"k": "N",
+"c": "Questing",
+"w": "The_Fremennik_Isles",
+"nq": "The Fremennik Isles",
+"mem": true,
+"id": "t092"
+},
+{
+"t": "Song of the Elves opens Prifddinas and the Gauntlet.",
+"k": "P",
+"c": "Questing",
+"w": "Song_of_the_Elves",
+"nq": "Song of the Elves",
+"mem": true,
+"id": "t093"
+},
+{
+"t": "Dragon Slayer II unlocks Vorkath, one of the most popular money-makers in the game.",
+"k": "P",
+"c": "Questing",
+"w": "Dragon_Slayer_II",
+"nq": "Dragon Slayer II",
+"mem": true,
+"id": "t094"
+},
+{
+"t": "Children of the Sun opens Varlamore: the Fortis Colosseum, the Hueycoatl and more.",
+"k": "N",
+"c": "Questing",
+"w": "Children_of_the_Sun",
+"nq": "Children of the Sun",
+"mem": true,
+"id": "t095"
+},
+{
+"t": "Recipe for Disaster unlocks Barrows gloves and the Culinaromancer's chest, a shop full of food and gear.",
+"k": "N",
+"c": "Questing",
+"w": "Recipe_for_Disaster",
+"nq": "Recipe for Disaster",
+"mem": true,
+"id": "t096"
+},
+{
+"t": "Kourend favour was removed in January 2024. Old guides that tell you to grind favour are out of date.",
+"k": "P",
+"c": "Questing",
+"w": "Kourend_Favour",
+"id": "t097"
+},
+{
+"t": "Many quests let you choose which skill gets the XP. Pick carefully if you're building a pure.",
+"k": "P",
+"c": "Questing",
+"w": "Quest_experience_rewards",
+"id": "t098"
+},
+{
+"t": "The Quest Helper plugin in RuneLite highlights every step of a quest on screen.",
+"k": "N",
+"c": "Questing",
+"w": "RuneLite",
+"id": "t099"
+},
+{
+"t": "Raids like the Chambers of Xeric, Tombs of Amascut and Theatre of Blood have no entry requirements. You can learn them together.",
+"k": "N",
+"c": "Clan",
+"w": "Raids",
+"mem": true,
+"id": "t100"
+},
+{
+"t": "Group bosses usually drop one big item for the team. A split means whoever gets it sells it and pays everyone a share. Loot splits here does the math.",
+"k": "N",
+"c": "Clan",
+"w": "Splits",
+"id": "t101"
+},
+{
+"t": "Two clanmates flipping the same item drive the buy price up for both. Claim your flips on the plan so the clan spreads out.",
+"k": "P",
+"c": "Clan",
+"w": "Flipping",
+"id": "t102"
+}
+]
+}
