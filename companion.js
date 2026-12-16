@@ -497,12 +497,13 @@ async function bankCard() {
       (b.top && b.top[0] ? '<div><span>Most valuable item</span><b>' + esc((A().byId(b.top[0].id) || {}).name || 'Item') + '</b><span>' + fmt(b.top[0].v) + '</span></div>' : '') + '</div>'; } catch { return ''; }
 }
 async function renderHome() {
-  const el = $('home-body'); await profile(); const G = A().G(), mm = await load('mmg'), gs = await goalSummary();
+  const el = $('home-body'); await profile(); const G = A().G(), mm = await load('mmg'), gs = await goalSummary(); try { await dinkStatus(); } catch { }
   const total = SKILLS.reduce((a, s) => a + (PF.lv[s] || (s === 'Hitpoints' ? 10 : 1)), 0);
   const todo = [];
   const lp = A().lastPlan(); const placed = lp ? lp.p.filter(p => !p.sold).length : 0;
   if (placed) todo.push(['Gold bar', '<b>' + placed + ' offer' + (placed > 1 ? 's' : '') + ' on the GE.</b> Check the sell advice.', 'morn']);
   const tmReady = Object.entries(A().TM()).filter(([, t]) => t + 4 * HOUR <= Date.now()).length; if (tmReady) todo.push(['Gold bar', '<b>' + tmReady + ' buy limit' + (tmReady > 1 ? 's' : '') + ' reset.</b> You can buy again.', 'morn']);
+  if (DINK && DINK.onlyGe) todo.unshift(['Ring of wealth', '<b>Dink is only sending GE trades.</b> Login, levels, quests and loot aren\'t arriving. <a href="#" data-showsetup="1">See which switches to turn on</a>', 'home']);
   try { for (const l of await clanHomeLines()) todo.push(l); } catch { }
   try { const rt = await readyTimers(); if (rt.length) todo.push([rt[0].icon || 'Ranarr seed', '<b>' + (rt.length === 1 ? esc(rt[0].name) + ' is ready.' : rt.length + ' timers are ready: ' + rt.slice(0, 3).map(x => esc(x.name)).join(', ') + '.') + '</b>', 'timers']); } catch { }
   for (const r of runsReady(mm).slice(0, 3)) { const pr = mmgProfit(r.g); todo.push(['Ranarr seed', '<b>' + esc(r.g.a || r.g.pg) + ' is ready.</b> ' + (pr.consistent ? sgn(pr.live) + ' at today\'s prices.' : ''), 'runs']); }
@@ -643,6 +644,25 @@ async function stateGet(n) { try { const j = await A().gFetch('/api/state/' + n)
 async function statePut(n, v) { return A().gFetch('/api/state/' + n, { method: 'PUT', body: JSON.stringify(v) }); }
 async function stateAppend(n, item, cap) { const cur = (await stateGet(n)) || []; cur.push(item); await statePut(n, cur.slice(-cap)); }
 async function loadRsnMap() { const G = A().G(); if (!G.on) return; const m = await stateGet('rsn_map'); if (m) window.RSN_LIVE = m; }
+// What each Dink notifier has actually sent us, so people can see which switches are on.
+const DINK_TYPES = [['Grand Exchange', 'GE'], ['Login', 'LOGIN'], ['Levels', 'LEVEL'], ['Quests', 'QUEST'], ['Loot', 'LOOT'], ['Kill Count', 'KILL_COUNT'], ['Collection Log', 'COLLECTION'], ['Pet', 'PET'], ['Slayer', 'SLAYER'], ['Death', 'DEATH'], ['Player Kills', 'PLAYER_KILL'], ['Clue', 'CLUE'], ['Achievement Diary', 'ACHIEVEMENT_DIARY'], ['Combat Achievements', 'COMBAT_ACHIEVEMENT']];
+const DINK_OFTEN = new Set(['LOGIN', 'LOOT', 'KILL_COUNT']);   // these fire on almost every play session
+let DINK = null;
+async function dinkStatus() {
+  const G = A().G(), mine = me(); if (!G.on || !mine) return (DINK = null);
+  const ev = await events(), prof = await stateGet('profile_' + mine.toLowerCase().replace(/[^a-z0-9_-]/g, '')).catch(() => null);
+  const last = t => t === 'GE' ? Math.max(0, ...(G.trades || []).filter(x => x.person === mine).map(x => x.ts || 0))
+    : t === 'LOGIN' ? Math.max((prof && prof.login) || 0, ...ev.filter(e => e.person === mine && e.type === 'XP').map(e => e.ts))
+    : Math.max(0, ...ev.filter(e => e.person === mine && e.type === t).map(e => e.ts));
+  const rows = DINK_TYPES.map(([n, t]) => ({ n, t, ts: last(t) }));
+  const any = rows.some(r => r.ts > Date.now() - 7 * DAY), ge = rows[0].ts, login = rows[1].ts;
+  return (DINK = { rows, any, onlyGe: ge > Date.now() - 2 * DAY && login < Date.now() - DAY && !rows.slice(2).some(r => r.ts > Date.now() - DAY), player: prof && prof.player });
+}
+function dinkHtml() {
+  if (!DINK) return '';
+  return '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:4px 12px;margin:8px 0;font-size:14px">' + DINK.rows.map(r => '<span>' + (r.ts ? '<b class="up">✓</b> ' : '<b style="color:var(--mut)">–</b> ') + esc(r.n) + ' <small style="color:var(--mut)">' + (r.ts ? ago(r.ts) : DINK_OFTEN.has(r.t) ? 'nothing yet: check it\'s on' : 'nothing yet') + '</small></span>').join('') + '</div>' +
+    (DINK.onlyGe ? '<p class="warn" style="font-size:14px;margin:6px 0">Dink is only sending <b>Grand Exchange</b> trades. In Dink\'s settings, open each section below and tick its <b>Enable</b> box (Login, Levels, Quests, Loot, Kill Count and the rest).</p>' : '');
+}
 function setupNeeded() { const G = A().G(); return !S.get('setup_done', 0) || !G.on || !G.me; }
 function setupHtml() {
   const G = A().G(), connected = G.on && G.code, ps = (G.people || []).map(p => p.name), rsn = A().defaultRsn();
@@ -650,7 +670,7 @@ function setupHtml() {
   return '<div class="card" id="setup" style="margin-top:14px;border-color:var(--gold)"><h3 style="margin:0">Get set up (about 3 minutes)</h3>' +
     step(1, connected, 'Join the group', connected ? '<p style="margin:4px 0 0;font-size:14px">Connected.</p>' : '<div class="f" style="margin-top:6px"><label>Group code (Dave sends it)<input id="su-code" autocomplete="off"></label><label>&nbsp;<button id="su-join">Join</button></label></div><p id="su-msg" style="font-size:14px;margin:4px 0 0"></p>') +
     step(2, connected && G.me, 'Who are you?', connected ? '<div class="f" style="margin-top:6px"><label>Your name<select id="su-me"><option value="">Choose…</option>' + ps.map(p => '<option' + (p === G.me ? ' selected' : '') + '>' + esc(p) + '</option>').join('') + '</select></label><label>Character name<input id="su-rsn" value="' + esc(rsn) + '" placeholder="In-game name"></label><label>&nbsp;<button id="su-save">Save</button></label></div><p style="font-size:13px;color:var(--mut);margin:4px 0 0">Not on the list? Ask Dave for your personal link first.</p>' : '<p style="margin:4px 0 0;font-size:14px;color:var(--mut)">After step 1.</p>') +
-    step(3, false, 'Connect RuneLite with Dink (records everything automatically)', '<ol style="margin:6px 0 0;padding-left:20px;font-size:14px;line-height:1.6"><li>In RuneLite, open the <b>Plugin Hub</b>, search <b>Dink</b>, install it.</li><li>Open Dink\'s settings. Paste the <b>personal link Dave sent you</b> into <b>Primary Webhook URLs</b>. Keep it private: anyone with it can post as you.</li><li>Turn on these notifiers: <b>Grand Exchange</b> (set minimum value to 0), <b>Login</b>, <b>Levels</b>, <b>Quests</b>, <b>Loot</b>, <b>Kill Count</b>, <b>Collection Log</b>, <b>Pet</b>, <b>Slayer</b>, <b>Death</b>, <b>Player Kills</b>, <b>Clue</b>, <b>Achievement Diary</b>, <b>Combat Achievements</b>.</li><li>Log out and back in once so your levels arrive.</li></ol><p style="font-size:13px;color:var(--mut);margin:4px 0 0">Dink only reads what the game shows you and sends it to us. It never plays for you, and it\'s on RuneLite\'s approved Plugin Hub.</p>') +
+    step(3, !!(DINK && DINK.any && !DINK.onlyGe), 'Connect RuneLite with Dink (records everything automatically)', dinkHtml() + '<ol style="margin:6px 0 0;padding-left:20px;font-size:14px;line-height:1.6"><li>In RuneLite, open the <b>Plugin Hub</b>, search <b>Dink</b>, install it.</li><li>Open Dink\'s settings. Paste the <b>personal link Dave sent you</b> into <b>Primary Webhook URLs</b>. Keep it private: anyone with it can post as you.</li><li>Each notifier has its own <b>Enable</b> box in Dink\'s settings. Turn on: <b>Grand Exchange</b> (set minimum value to 0), <b>Login</b>, <b>Levels</b>, <b>Quests</b>, <b>Loot</b>, <b>Kill Count</b>, <b>Collection Log</b>, <b>Pet</b>, <b>Slayer</b>, <b>Death</b>, <b>Player Kills</b>, <b>Clue</b>, <b>Achievement Diary</b>, <b>Combat Achievements</b>.</li><li>Log out and back in once so your levels arrive.</li></ol><p style="font-size:13px;color:var(--mut);margin:4px 0 0">Dink only reads what the game shows you and sends it to us. It never plays for you, and it\'s on RuneLite\'s approved Plugin Hub.</p>') +
     step(4, false, 'Optional: your quest list', '<p style="margin:4px 0 0;font-size:14px">Install the <b>WikiSync</b> plugin from the Plugin Hub and log in once, then tell Dave. That loads quests you finished before today. New quests come in automatically through Dink.</p>') +
     '<div class="row" style="display:flex;gap:8px;margin-top:10px"><button id="su-done">I\'m set up, hide this</button></div></div>';
 }
@@ -1308,7 +1328,7 @@ async function renderXp() {
   if (!G.on) { el.innerHTML = '<p class="warn" style="margin-top:12px">Turn on Clan sync and Dink\'s Login notifier. Each login saves your XP, and this page tracks your gains.</p>'; return; }
   const ps = people(), who = S.get('xp_who', me() || ps[0]), ev = (await events()).filter(e => e.person === who && e.type === 'XP' && e.data && e.data.xp).sort((a, b) => a.ts - b.ts);
   const picker = '<div class="chips" style="margin-top:10px">' + ps.map(p => '<button data-xpwho="' + esc(p) + '"' + (p === who ? '' : ' class="alt"') + '>' + esc(p) + '</button>').join('') + '</div>';
-  if (ev.length < 2) { el.innerHTML = picker + '<p style="margin-top:12px">' + esc(who) + ' needs at least two logins with Dink\'s Login notifier on before gains show up. ' + (ev.length ? 'One saved so far.' : '') + '</p>'; wireXp(); return; }
+  if (ev.length < 2) { el.innerHTML = picker + '<p style="margin-top:12px">' + esc(who) + ' needs at least two logins with Dink\'s Login notifier on before gains show up. ' + (DINK && DINK.rows[1].ts === 0 ? 'Dink hasn\'t sent a login yet, so that notifier looks switched off. ' : '') + (ev.length ? 'One saved so far.' : '') + '</p>'; wireXp(); return; }
   const last = ev[ev.length - 1], now = Date.now();
   const since = ms => { const b = ev.filter(e => e.ts <= now - ms).pop() || ev[0]; return { b, gains: Object.fromEntries(Object.keys(last.data.xp).map(s => [s, (last.data.xp[s] || 0) - (b.data.xp[s] || 0)])) }; };
   const W = { Today: DAY, 'This week': 7 * DAY, 'This month': 30 * DAY }, per = Object.fromEntries(Object.entries(W).map(([k, ms]) => [k, since(ms)]));
@@ -1381,6 +1401,7 @@ async function slayerAdvisorHtml(sl, dr) {
 
 // ---------- Renderers, events, startup ----------
 const RENDER = { bosses: renderBosses, pk: renderPk, overview: renderOverview, quests: renderQuests, alch: renderAlch, feedback: renderFeedback, home: renderHome, edge: renderEdge, runs: renderRuns, tips: renderTips, timers: renderTimers, diaries: renderDiaries, ca: renderCombatTasks, xp: renderXp, clues: renderClues, clog: renderClog, cnews: renderClanNews, cgoals: renderClanGoals, ctrade: renderClanTrade, csplit: renderClanSplit, skills: renderSkills, goals: renderGoals, slayer: renderSlayer, comp: renderComp, loot: renderLoot, mkt: renderMarketExtras, plan: () => { setTimeout(annotateFills, 300); setTimeout(() => annotateClaims(), 900); }, morn: () => setTimeout(annotateFills, 300) };
+document.addEventListener('click', e => { const s = e.target.closest('[data-showsetup]'); if (!s) return; e.preventDefault(); S.set('setup_done', 0); renderHome().then(() => { const x = $('setup'); if (x) x.scrollIntoView({ behavior: 'smooth', block: 'start' }); }); }, true);
 document.addEventListener('click', async e => {
   const t = e.target.closest('[data-go],[data-edgewho],[data-lootwho],[data-rundone],[data-skgo],[data-slgear],[data-bsort],[data-pkplan],[data-gptrain],[data-qf],[data-setgoal]'); if (!t) return;
   if (t.dataset.bsort) { S.set('boss_sort', t.dataset.bsort); if (BOSS_CACHE) drawBosses(BOSS_CACHE.rows); }
