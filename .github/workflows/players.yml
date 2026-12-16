@@ -37,6 +37,6 @@ jobs:
         run: |
           git config user.name "history-bot"
           git config user.email "history-bot@users.noreply.github.com"
-          git add data/reqs.json data/gear.json data/monsters.json data/recipes.json data/mmg.json data/quests.json data/drops.json data/slayer.json
+          git add data/reqs.json data/gear.json data/monsters.json data/recipes.json data/mmg.json data/quests.json data/drops.json data/slayer.json data/cas.json data/clog.json data/clues.json
           git diff --cached --quiet || git commit -m "Gear data refresh"
           git pull --rebase -q && git push
