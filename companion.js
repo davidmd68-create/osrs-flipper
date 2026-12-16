@@ -1457,7 +1457,7 @@ async function liveStrip(kind) {
 // REAL RESULTS FROM DINK: my kills (GP/hr, kill times, PBs, dry streaks), deaths & PK log, trade log, session recap
 // =====================================================================================
 const isoSecs = s => { const m = String(s || '').match(/^PT(?:(\d+)H)?(?:(\d+)M)?(?:([\d.]+)S)?$/); return m ? (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0) : null; };
-const mmss = s => s == null ? '—' : Math.floor(s / 60) + ':' + String(Math.round(s % 60)).padStart(2, '0');
+const mmss = s => { if (s == null) return '—'; const t = Math.round(s); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
 const normN = s => String(s || '').toLowerCase().replace(/^the /, '').replace(/[^a-z0-9]/g, '');
 async function renderMyKills() {
   const el = $('mykills-body'), G = A().G();
