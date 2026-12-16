@@ -23,6 +23,10 @@ QUEST_LOCKS = {
     "Dragon sq shield": "Legends' Quest",
     "Rune platebody": "Dragon Slayer I", "Green d'hide body": "Dragon Slayer I", "Blue d'hide body": "Dragon Slayer I",
     "Red d'hide body": "Dragon Slayer I", "Black d'hide body": "Dragon Slayer I",
+    "Archer helm": "The Fremennik Trials", "Berserker helm": "The Fremennik Trials", "Farseer helm": "The Fremennik Trials", "Warrior helm": "The Fremennik Trials",
+    "Helm of neitiznot": "The Fremennik Isles",
+    "Proselyte sallet": "The Slug Menace", "Proselyte hauberk": "The Slug Menace", "Proselyte cuisse": "The Slug Menace", "Proselyte tasset": "The Slug Menace",
+    "Dragon halberd": "Regicide*",   # * = started is enough (partial completion)
 }
 
 

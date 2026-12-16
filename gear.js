@@ -26,6 +26,7 @@ const SPOTS = [
   { n: 'Gemstone Crab', m: 'Gemstone Crab', where: 'Varlamore (Tlati Rainforest)', lv: [70, 99], afk: true, q: ['Children of the Sun'], note: 'Huge HP; very AFK; mines gems after it burrows.' },
 ];
 // ---------- Bosses offered in the dropdown ----------
+const WILD = new Set(['Callisto', 'Artio', "Vet'ion", "Calvar'ion", 'Venenatis', 'Spindel', 'Chaos Elemental', 'Crazy archaeologist', 'Chaos Fanatic', 'Scorpia', 'Revenant knight', 'Revenant dragon']);
 const BOSSES = ['Obor', 'Bryophyta', 'Scurrius', 'Giant Mole', 'Deranged archaeologist', 'Sarachnis', 'King Black Dragon', 'Kalphite Queen', 'Dagannoth Rex', 'Dagannoth Prime', 'Dagannoth Supreme', 'Chaos Elemental', 'Crazy archaeologist', 'Chaos Fanatic', 'Scorpia', 'Kraken', 'Thermonuclear smoke devil', 'Abyssal Sire', 'Cerberus', 'Alchemical Hydra', 'Vorkath', 'Zulrah', 'General Graardor', "K'ril Tsutsaroth", 'Commander Zilyana', "Kree'arra", 'Corporeal Beast', 'Phantom Muspah', 'Duke Sucellus', 'The Leviathan', 'Vardorvis', 'The Whisperer', 'Tormented Demon', 'Araxxor', 'Amoxliatl', 'The Hueycoatl', 'Callisto', 'Artio', "Vet'ion", "Calvar'ion", 'Venenatis', 'Spindel', 'Skotizo', 'Hespori', 'Nex', 'The Nightmare'];
 // ---------- PK builds ----------
 const BUILDS = { auto: { n: 'My character', def: null }, pure: { n: 'Pure (1 Defence)', def: 1 }, zerk: { n: 'Zerker (45 Defence)', def: 45 }, med: { n: 'Med level (70 Defence)', def: 70 }, main: { n: 'Main (my own Defence)', def: null } };
@@ -54,7 +55,7 @@ const isBolt = n => / bolts( \(e\))?$/i.test(n) && !/broad|kebbit|bone|grapple|m
 const isDart = n => / dart$/i.test(n);
 
 // ---------- State ----------
-const ST = { unv: false, mode: 'train', budget: '50m', style: 'auto', skill: 'Strength', boss: 'Vorkath', build: 'auto', off: new Set(), ban: new Set(), own: new Set(), rsn: '', lv: null, done: new Set(), src: '' };
+const ST = { started: new Set(), unv: false, mode: 'train', budget: '50m', style: 'auto', skill: 'Strength', boss: 'Vorkath', build: 'auto', off: new Set(), ban: new Set(), own: new Set(), rsn: '', lv: null, done: new Set(), src: '' };
 let GEAR = null, MONS = null, PRICE = {}, ready = false;
 const S = { get(k, d) { try { const v = localStorage.getItem('gp_' + k); return v == null ? d : JSON.parse(v); } catch { return d; } }, set(k, v) { try { localStorage.setItem('gp_' + k, JSON.stringify(v)); } catch { } } };
 const parseGp = s => { s = String(s).toLowerCase().replace(/[, gp]/g, ''); const m = s.match(/^([\d.]+)([kmb]?)$/); return m ? +m[1] * ({ k: 1e3, m: 1e6, b: 1e9 }[m[2]] || 1) : 0; };
@@ -71,6 +72,8 @@ function poweredBase(n, mag) {
   if (n.startsWith('sanguinesti staff')) return t - 1;
   if (n.startsWith('trident of the swamp')) return t - 2;
   if (n.startsWith('trident of the seas')) return t - 5;
+  if (n.startsWith("thammaron's sceptre")) return t - 8;   // Wiki: floor(Magic/3) - 8
+  if (n.startsWith('accursed sceptre')) return t - 6;       // Wiki: floor(Magic/3) - 6
   return null;
 }
 // returns {dps, max, acc, style, detail}
@@ -85,6 +88,7 @@ function evalSet(items, lv, tgt, ctx) {
     let accM = 1, dmgM = 1;
     if (isDrag && /dragon hunter lance/i.test(w.n)) { accM = dmgM = 1.2; }
     if (isDemon && /^arclight/i.test(w.n)) { accM = dmgM = 1.7; }
+    if (ctx.wild && /^(viggora's chainmace|ursine chainmace)/i.test(w.n)) { accM *= 1.5; dmgM *= 1.5; }   // revenant weapon, Wilderness only
     const max = Math.floor(Math.floor((effStr * (b[0] + 64) + 320) / 640) * dmgM);
     let best = { dps: 0 };
     for (let t = 0; t < 3; t++) {
@@ -103,6 +107,7 @@ function evalSet(items, lv, tgt, ctx) {
     let accM = 1, dmgM = 1;
     if (/^twisted bow/.test(n)) { [accM, dmgM] = tbow(Math.max(tgt.mag || 0, tgt.mo || 0)); }
     if (isDrag && /dragon hunter crossbow/.test(n)) { accM = 1.3; dmgM = 1.25; }
+    if (ctx.wild && /^(craw's bow|webweaver bow)/.test(n)) { accM *= 1.5; dmgM *= 1.5; }   // revenant weapon, Wilderness only (Wiki)
     const max = Math.floor(Math.floor((effR * (rs + 64) + 320) / 640) * dmgM);
     const ar = Math.floor(effR * (o[4] + 64) * accM), dr = (tgt.def + 9) * (tgt.d[kind] + 64), h = hitChance(ar, dr);
     const sp = Math.max(1, (w.sp || 5) - 1); // rapid
@@ -126,18 +131,20 @@ function evalSet(items, lv, tgt, ctx) {
 
 // ---------- Candidate items ----------
 function meets(it, lv, done) {
-  if (it.q && !done.has(it.q)) return false;
+  if (it.q) { const star = it.q.endsWith('*'), q = it.q.replace('*', ''); if (!done.has(q) && !(star && ST.started.has(q))) return false; }
   if (it.r) for (const [k, v] of Object.entries(it.r)) { const key = k[0].toUpperCase() + k.slice(1); if (lv[key] != null && lv[key] < v) return false; }
   return true;
 }
-function priceOf(it) { if (ST.own.has(it.id)) return 0; return PRICE[it.id] || 0; }
+function priceOf(it) { if (ST.own.has(it.id)) return 0; const b = qBuy(it); if (b) return b.cost(); return PRICE[it.id] || 0; }
 function buildCands(lv, done, style, defCap) {
   const by = {}; for (const s of SLOTS) by[s] = [];
   for (const it of GEAR) {
-    if (!PRICE[it.id] && !ST.own.has(it.id)) continue;         // must be on the GE (or owned)
+    if (!PRICE[it.id] && !ST.own.has(it.id) && !qBuy(it)) continue;   // on the GE, owned, or unlocked by a quest you've done
+    if (it.v === 'Broken' || it.v === 'Locked') continue;
     if (ST.ban.has(it.id)) continue;
-    if (!meets(it, lv, done)) continue;
-    if (it.ru && !ST.unv && !ST.own.has(it.id)) continue;            // requirements unknown: only when the user allows it
+    if (!meets(qBuy(it) && qBuy(it).r ? { ...it, r: qBuy(it).r } : it, lv, done)) continue;
+    if (it.ru && !ST.unv && !ST.own.has(it.id)) continue;
+    if (it.v === 'Uncharged') continue;                                   // uncharged weapons can't attack            // requirements unknown: only when the user allows it
     if (defCap != null && it.r && it.r.defence > defCap) continue;
     const sum = it.o.reduce((a, c) => a + Math.abs(c), 0) + it.b.reduce((a, c) => a + Math.abs(c), 0) + it.d.reduce((a, c) => a + Math.abs(c), 0);
     if (!sum && it.s !== 'weapon') continue;
@@ -239,7 +246,8 @@ function run() {
   else { tgt = mon('Sand Crab'); label = 'training monsters'; }
   if (!tgt) { out.innerHTML = '<p>Monster data not found.</p>'; return; }
   const styles = styleFor() ? [styleFor()] : ['melee', 'ranged', 'magic'];
-  const results = styles.map(st => ({ st, r: optimize(lv, ST.done, tgt, { budget, style: st, stance: stance(), ancients, defCap }) })).filter(x => x.r && x.r.dps > 0).sort((a, c) => c.r.dps - a.r.dps);
+  const wild = ST.mode === 'pk' || (ST.mode === 'boss' && WILD.has(ST.boss));
+  const results = styles.map(st => ({ st, r: optimize(lv, ST.done, tgt, { budget, style: st, stance: stance(), ancients, defCap, wild }) })).filter(x => x.r && x.r.dps > 0).sort((a, c) => c.r.dps - a.r.dps);
   if (!results.length) { out.innerHTML = '<p>No gear fits this budget and these settings. Try a bigger budget or turn more slots back on.</p>'; return; }
   const top = results[0], r = top.r;
   const gearHtml = SLOTS.map(s => {
@@ -249,9 +257,10 @@ function run() {
     if (!it) return '<div class="gp-slot"><span class="gp-sn">' + SLOT_NAME[s] + '</span><span class="gp-none">Nothing here adds damage, skip it</span></div>';
     const m = A().byId(it.id) || {}, p = priceOf(it), ammo = s === 'ammo';
     return '<div class="gp-slot"><span class="gp-sn">' + SLOT_NAME[s] + '</span>' + (A().IMGD ? A().IMGD(it.n, m.icon || '') : '<img src="' + IMG(m.icon || '') + '" alt="">') + '<div class="gp-it"><a href="#" data-lkgo="' + it.id + '">' + esc(it.n) + '</a><small>' +
-      (ST.own.has(it.id) ? 'You own this' : fmt(p * (ammo ? 500 : 1)) + (ammo ? ' for 500' : '')) + (CHG.has(it.id) ? ' · plus charges' : '') + (it.ru ? ' · <span class="dn">check level requirement</span>' : '') + (it.q ? ' · needs ' + esc(it.q) : '') + '</small></div>' +
+      (ST.own.has(it.id) ? 'You own this' : fmt(p * (ammo ? 500 : 1)) + (ammo ? ' for 500' : '')) + (CHG.has(it.id) ? ' · plus charges' : '') + (qBuy(it) ? ' · unlocked by ' + esc(qBuy(it).q) + ', buy from ' + esc(qBuy(it).where) : '') + (it.ru ? ' · <span class="dn">check level requirement</span>' : '') + (it.q ? ' · needs ' + esc(it.q) : '') + '</small></div>' +
       '<div class="gp-btns"><button class="alt" data-gpown="' + it.id + '" title="I already own this (counts as free)">' + (ST.own.has(it.id) ? '✓ Owned' : 'Own it') + '</button><button class="alt" data-gpban="' + it.id + '" title="Suggest something else">Swap</button></div></div>';
   }).join('');
+  const revW = r.set.weapon && /^(viggora's|ursine|craw's|webweaver|thammaron's|accursed)/i.test(r.set.weapon.n);
   const cost = SLOTS.reduce((a, s) => a + (r.set[s] ? priceOf(r.set[s]) * (s === 'ammo' ? 500 : 1) : 0), 0);
   const res = r.res, kill = ST.mode === 'boss' ? tgt.hp / Math.max(res.dps, 1e-6) : null;
   let extra = '';
@@ -264,7 +273,7 @@ function run() {
     '<div><span>Style</span><b>' + ({ melee: 'Melee', ranged: 'Ranged', magic: 'Magic' })[top.st] + '</b><span>' + esc(res.style || '') + '</span></div>' +
     '<div><span>Max hit · accuracy</span><b>' + res.max + ' · ' + Math.round(res.acc * 100) + '%</b><span>vs ' + esc(label) + '</span></div>' +
     '<div><span>Damage per second</span><b class="p">' + res.dps.toFixed(2) + '</b>' + (kill ? '<span>~' + Math.round(kill) + 's per kill</span>' : '<span>no boosts or prayers</span>') + '</div></div>' +
-    '<div class="gp-grid">' + gearHtml + '</div>' + extra +
+    (revW ? '<p class="warn" style="margin-top:10px">' + esc(r.set.weapon.n) + ' is a Wilderness weapon: ' + (/sceptre/i.test(r.set.weapon.n) ? 'its built-in spell works anywhere but gets no Wilderness bonus' : '+50% accuracy and damage applies only in the Wilderness') + '. It needs revenant ether to attack (bought separately), and you risk it if you die there.</p>' : '') + '<div class="gp-grid">' + gearHtml + '</div>' + extra +
     '<p class="ex" style="font-style:normal;font-size:13px;margin-top:12px">Prices are live GE prices (ammo priced for a stack of 500). Damage uses standard OSRS formulas with no potions or prayers; a few special effects are included (Twisted bow, dragon hunter weapons, Arclight). Untradeable items (fire cape, Barrows gloves, void) are not suggested; if you have them, they will beat some picks.</p>';
 }
 function trainHtml(set, lv, st) {
@@ -319,6 +328,7 @@ async function loadProfile() {
   const saved = S.get('lv_' + rsn, null);
   const liveLv = live && live.levels && Object.keys(live.levels).length ? live.levels : null;
   ST.lv = Object.assign({ Attack: 60, Strength: 60, Defence: 60, Ranged: 60, Magic: 60, Hitpoints: 60, Prayer: 43 }, p ? p.levels : {}, liveLv || {}, saved || {});
+  ST.started = new Set(p && p.started || []);
   ST.done = new Set([...(p ? p.done : []), ...(live && live.quests || []), ...S.get('q_' + rsn, [])]);
   const parts = [];
   if (liveLv) parts.push('Levels live from RuneLite (' + (live.login ? 'last login ' + new Date(live.login).toLocaleString() : 'updated ' + new Date(live.updated).toLocaleString()) + ')');
@@ -382,6 +392,12 @@ async function init() {
   const bosses = BOSSES.filter(b => MONS.some(m => m.n === b)); $('gp-boss').innerHTML = bosses.map(b => '<option' + (b === ST.boss ? ' selected' : '') + '>' + esc(b) + '</option>').join('');
   refreshPrices(); ready = true; controls(); wire(); await loadProfile(); if (PENDING) { const p = PENDING; PENDING = null; setTarget(p); } if (PENDING_MODE) { const m = PENDING_MODE; PENDING_MODE = null; setMode(m); }
 }
+// Gear you can't buy on the GE but can buy once a quest is done (costs from the OSRS Wiki)
+const QUEST_BUYS = {
+  7462: { q: 'Recipe for Disaster', cost: () => 130000, where: "the Culinaromancer's chest (Lumbridge Castle basement)", r: {} },
+  10499: { q: 'Animal Magnetism', cost: () => 999 + 75 * (PRICE[886] || PRICE[887] || 30), where: 'Ava in Draynor Manor (999 coins + 75 steel arrows)' },
+};
+const qBuy = it => { const b = QUEST_BUYS[it.id]; return b && ST.done.has(b.q) ? b : null; };
 const CHG = new Set();   // charged items priced from their tradeable uncharged form
 function refreshPrices() {
   const L = A().LAT(); PRICE = {}; CHG.clear(); const byName = {};
@@ -402,7 +418,7 @@ async function rankTargets(names, budget, onStep) {
   for (let i = 0; i < names.length; i++) {
     const tgt = mon(names[i]); if (!tgt) continue;
     let best = null;
-    for (const st of ['melee', 'ranged', 'magic']) { const r = optimize(lv, ST.done, tgt, { budget, style: st, stance: 'aggressive', ancients }); if (r && r.dps > 0 && (!best || r.dps > best.r.dps)) best = { st, r }; }
+    for (const st of ['melee', 'ranged', 'magic']) { const r = optimize(lv, ST.done, tgt, { budget, style: st, stance: 'aggressive', ancients, wild: WILD.has(names[i]) }); if (r && r.dps > 0 && (!best || r.dps > best.r.dps)) best = { st, r }; }
     if (best) out.push({ n: names[i], hp: tgt.hp, l: tgt.l, st: best.st, dps: best.r.dps, cost: best.r.cost, kill: tgt.hp / best.r.dps, gap: gapFor(names[i]), weapon: best.r.set.weapon && best.r.set.weapon.n });
     if (onStep) onStep(i + 1, names.length);
     await new Promise(r => setTimeout(r, 0));
