@@ -167,6 +167,8 @@ details summary{cursor:pointer;font-weight:600;font-size:14px;min-height:32px;di
 .subnav button[aria-pressed=true]{background:var(--gold);color:#1d1606;border-color:var(--gold)}
 .card.tool:hover{border-color:var(--gold)}
 .card.rowc{flex-direction:row;align-items:center;gap:12px}
+.editbtn{display:inline-flex!important;align-items:center;gap:6px;border:1px solid var(--gold);color:var(--gold2);border-radius:10px;padding:6px 12px;width:max-content;list-style:none}
+.editbtn::-webkit-details-marker{display:none}
 @media (max-width:700px){
  .tabs{position:fixed;left:0;right:0;bottom:0;top:auto;z-index:60;display:grid;grid-template-columns:repeat(7,minmax(58px,1fr));overflow-x:auto;gap:0;margin:0;padding:4px 2px calc(4px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--line);box-shadow:0 -4px 16px #0006}
  .tabs button{flex-direction:column;gap:2px;padding:4px 0;font-size:11px;min-height:52px;border-radius:10px;justify-content:center}
@@ -365,7 +367,7 @@ th:first-child,td:first-child{text-align:left}td a{color:inherit;font-weight:600
 
 <script src="gear.js?v=11" defer></script>
 <script src="companion.js?v=12" defer></script>
-<script>if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
+<script>if('serviceWorker' in navigator)window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{});let re=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(re)return;re=true;location.reload()})});</script>
 <footer class="w"><b>Overnight GE flipper</b> · built because Brett asked · prices and game data from the OSRS Wiki (CC BY-NC-SA 3.0) · not affiliated with Jagex</footer>
 <div id="toast" role="status" aria-live="polite" style="position:fixed;left:12px;bottom:12px;max-width:380px;z-index:60;display:flex;flex-direction:column;gap:8px"></div>
 <div id="tv" hidden role="dialog" aria-label="Tour"><h3 id="tv-h"></h3><p id="tv-p"></p><div class="row"><span id="tv-n" style="font-size:13px;color:var(--mut)"></span><span style="display:flex;gap:6px"><button class="alt" id="tv-b">Back</button><button id="tv-x" class="alt">Close</button><button id="tv-f">Next</button></span></div></div>
@@ -485,7 +487,7 @@ function morning(){const lp=S.get('lastPlan',null);if(!lp||!lp.p.length){$('morn
   $('morn').innerHTML=lp.p.map((p,k)=>{const a=advise(p),pr=Math.round((a.px-tax(a.px)-p.fb)*p.fq);
    return '<div class="card"><div class="hd"><img src="'+IMG(p.ic)+'" alt=""><div><h3>'+esc(p.n)+'</h3><span class="tag '+a.c+'">'+a.t+'</span></div></div>'+
    '<p style="margin:0;font:600 18px Outfit,sans-serif">Sell '+p.fq.toLocaleString()+' at '+a.px.toLocaleString()+' gp each</p><div class="kv"><span>Bought at</span><span>'+p.fb.toLocaleString()+'</span><span>Quantity</span><span>'+p.fq.toLocaleString()+'</span><span>Planned target</span><span>'+p.s.toLocaleString()+'</span><span>Live sell price</span><span>'+(LAT[p.id]&&LAT[p.id].high?LAT[p.id].high.toLocaleString():'–')+'</span><span>Sell at</span><span class="big">'+a.px.toLocaleString()+'</span><span>Profit at that price</span><span class="'+(pr>=0?'up':'dn')+'">'+(pr>=0?'+':'')+fmt(pr)+'</span></div>'+
-   '<p class="ex" style="font-style:normal">'+esc(a.why)+'</p><details><summary>Edit quantity or price paid</summary><div class="f" style="margin-top:6px"><label>Quantity bought<input data-mq="'+k+'" value="'+p.fq+'" inputmode="numeric" autocomplete="off"></label><label>Price paid each<input data-mb="'+k+'" value="'+p.fb+'" inputmode="numeric" autocomplete="off"></label></div><p style="font-size:13px;color:var(--mut);margin:4px 0 0">Changed your offer in game? Update it here. Profit and advice recalculate right away.</p></details><div class="row"><button class="alt" data-cp="'+a.px+'">Copy sell price</button><button data-sold="'+k+'">'+(p.sold?'Sold ✓':'Mark as sold')+'</button><button class="alt" data-rm="'+k+'">Remove</button></div></div>'}).join('')+
+   '<p class="ex" style="font-style:normal">'+esc(a.why)+'</p><details class="edit"><summary class="editbtn">✎ Edit quantity or price</summary><div class="f" style="margin-top:6px"><label>Quantity bought<input data-mq="'+k+'" value="'+p.fq+'" inputmode="numeric" autocomplete="off"></label><label>Price paid each<input data-mb="'+k+'" value="'+p.fb+'" inputmode="numeric" autocomplete="off"></label></div><p style="font-size:13px;color:var(--mut);margin:4px 0 0">Changed your offer in game? Update it here. Profit and advice recalculate right away.</p></details><div class="row"><button class="alt" data-cp="'+a.px+'">Copy sell price</button><button data-sold="'+k+'">'+(p.sold?'Sold ✓':'Mark as sold')+'</button><button class="alt" data-rm="'+k+'">Remove</button></div></div>'}).join('')+
    '<p style="grid-column:1/-1;color:var(--mut);font-size:13px">Last updated '+new Date(lp.t).toLocaleString()+'. Advice updates every 2 minutes with live prices.</p>'}
 document.addEventListener('change',e=>{const t=e.target,k=t.dataset.mb??t.dataset.mq;if(k===undefined)return;const lp=S.get('lastPlan',null);if(!lp)return;const v=parse(t.value);if(!v&&v!==0)return;if(t.dataset.mb!==undefined)lp.p[k].fb=v;else lp.p[k].fq=v;S.set('lastPlan',lp);morning()});
 let lf='A';
