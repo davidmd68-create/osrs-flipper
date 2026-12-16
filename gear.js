@@ -314,7 +314,24 @@ function preferSaver(best, lv, done, tgt, ctx) {
   }
   return best;
 }
-function ammoHtml(set, swapped) {
+// Cheaper ammo that still hits nearly as hard (running cost matters more than a point of damage on small budgets)
+function ammoAlts(set, tgt, ctx) {
+  const u = ammoUse(set); if (!u || !u.price) return [];
+  const w = set.weapon, thrown = u.unit === w, slot = thrown ? 'weapon' : 'ammo', base = evalSet(set, ST.lv, tgt, ctx).dps;
+  const fam = n => n.toLowerCase().replace(/\s*\((p\+*|kp|e)\)$/, '').split(' ').slice(1).join(' ');
+  let ok;
+  if (thrown) ok = x => x.s === 'weapon' && x.c === w.c && !/blowpipe/i.test(x.n) && fam(x.n) === fam(w.n);
+  else if (/blowpipe/i.test(w.n)) ok = x => x.s === 'ammo' && isDart(x.n);
+  else if (w.c === 'Bow') ok = x => x.s === 'ammo' && isArrow(x.n) && ammoTier(x.n, ARROW_T) && ammoTier(x.n, ARROW_T) <= bowMax(w.n);
+  else if (w.c === 'Crossbow') ok = x => x.s === 'ammo' && isBolt(x.n) && ammoTier(x.n, BOLT_T) && ammoTier(x.n, BOLT_T) <= xbowMax(w.n);
+  else return [];
+  const seen = new Map();
+  for (const x of GEAR) { if (!ok(x) || !PRICE[x.id] || PRICE[x.id] >= u.price || ST.ban.has(x.id) || !meets(x, ST.lv, ST.done)) continue;
+    const s2 = { ...set, [slot]: x }, d = evalSet(s2, ST.lv, tgt, ctx).dps, u2 = ammoUse(s2); if (!u2 || d < base * 0.8) continue;
+    const k = x.n.replace(/\s*\((p\+*|kp)\)$/, ''), cur = seen.get(k); if (!cur || u2.cost < cur.cost) seen.set(k, { it: x, dps: d, pct: d / base - 1, cost: u2.cost }); }
+  return [...seen.values()].sort((a, c) => c.dps - a.dps).slice(0, 2);
+}
+function ammoHtml(set, swapped, tgt, ctx) {
   const u = ammoUse(set); if (!u || !u.price) return '';
   const n = esc(u.unit.n), per = x => Math.round(x).toLocaleString();
   let h = '<div class="card" style="margin-top:12px"><b>Ammo per hour:</b> about <b>' + per(u.used) + ' ' + n + 's ≈ ' + fmt(u.ammoCost) + '</b>';
@@ -323,6 +340,8 @@ function ammoHtml(set, swapped) {
   if (u.save) h += '<br><small style="color:var(--mut)">' + esc(u.dev.n) + ' returns ' + Math.round(u.save * 100) + '% of your ' + n + 's, saving about <b>' + fmt(u.full - u.ammoCost) + '/hour</b> versus no Ava\'s device.' + (u.dev.id === 10499 && !u.scales ? ' Another 8% drop under the target; pick them up to save more.' : '') + (swapped && swapped.from ? ' Picked over ' + esc(swapped.from.n) + ', which hits about the same but saves no ammo.' : '') + '</small>';
   else if (u.blocked) h += '<br><span class="warn">' + esc(u.dev.n) + ' does not work with a metal body (' + esc(set.body.n) + '). Swap the body to keep the ammo saving.</span>';
   else { const sv = savers(levelsFor(), ST.done)[0]; h += '<br><span class="warn">No Ava\'s device: every ' + n.replace(/s$/, '') + ' fired is used up.' + (sv ? ' ' + esc(sv.n) + ' would save about ' + fmt(u.full * AMMO_SAVE[sv.id]) + '/hour.' : ' Complete Animal Magnetism for Ava\'s accumulator (saves 72%).') + '</span>'; }
+  const alts = tgt ? ammoAlts(set, tgt, ctx) : [];
+  if (alts.length) h += '<br><small style="color:var(--mut)">Cheaper to run: ' + alts.map(a => esc(a.it.n) + ' ' + a.dps.toFixed(2) + ' dps (' + Math.round(a.pct * 100) + '%), about ' + fmt(a.cost) + '/hour').join(' · ') + '.</small>';
   return h + '</div>';
 }
 
@@ -378,7 +397,7 @@ function run() {
     '<div><span>Style</span><b>' + ({ melee: 'Melee', ranged: 'Ranged', magic: 'Magic' })[top.st] + '</b><span>' + esc(res.style || '') + '</span></div>' +
     '<div><span>Max hit · accuracy</span><b>' + res.max + ' · ' + Math.round(res.acc * 100) + '%</b><span>vs ' + esc(label) + '</span></div>' +
     '<div><span>Damage per second</span><b class="p">' + res.dps.toFixed(2) + '</b>' + (kill ? '<span>~' + Math.round(kill) + 's per kill</span>' : '<span>' + (top.B.pot || top.B.pr ? 'with ' + [top.B.pot && top.B.pot.n.replace('(4)', ''), top.B.pr && top.B.pr[0]].filter(Boolean).map(esc).join(' + ') : 'no potion or prayer') + '</span>') + '</div></div>' + boostHtml +
-    (revW ? '<p class="warn" style="margin-top:10px">' + esc(r.set.weapon.n) + ' is a Wilderness weapon: ' + (/sceptre/i.test(r.set.weapon.n) ? 'its built-in spell works anywhere but gets no Wilderness bonus' : '+50% accuracy and damage applies only in the Wilderness') + '. It needs revenant ether to attack (bought separately), and you risk it if you die there.</p>' : '') + '<div class="gp-grid">' + gearHtml + '</div>' + ammoHtml(r.set, r.swapped) + extra +
+    (revW ? '<p class="warn" style="margin-top:10px">' + esc(r.set.weapon.n) + ' is a Wilderness weapon: ' + (/sceptre/i.test(r.set.weapon.n) ? 'its built-in spell works anywhere but gets no Wilderness bonus' : '+50% accuracy and damage applies only in the Wilderness') + '. It needs revenant ether to attack (bought separately), and you risk it if you die there.</p>' : '') + '<div class="gp-grid">' + gearHtml + '</div>' + ammoHtml(r.set, r.swapped, tgt, { style: top.st, stance: stance(), ancients, wild, boost: top.B }) + extra +
     '<p class="ex" style="font-style:normal;font-size:13px;margin-top:12px">Prices are live GE prices (ammo priced for a stack of 500). Damage uses standard OSRS formulas with the potion and prayer shown above (untick them for base numbers); a few special effects are included (Twisted bow, dragon hunter weapons, Arclight). Untradeable items (fire cape, Barrows gloves, void) are not suggested; if you have them, they will beat some picks.</p>';
 }
 function trainHtml(set, lv, st) {
