@@ -111,6 +111,20 @@ async function discord(env, content) {
 const gp = n => { n = Math.round(n || 0); return n >= 1e9 ? (n / 1e9).toFixed(2) + "B" : n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : n >= 1e3 ? Math.round(n / 1e3) + "K" : String(n); };
 const SITE = "https://davidmd68-create.github.io/osrs-flipper/";
 // Dink events worth sharing with the clan / the player's phone
+// Keep each person's account summary current from activity messages (diaries, combat tasks, slayer, collection log, pets)
+async function profileFromEvent(env, person, body) {
+  const x = body.extra || {}, t = body.type; if (!["ACHIEVEMENT_DIARY", "COMBAT_ACHIEVEMENT", "SLAYER", "COLLECTION", "PET"].includes(t)) return;
+  const key = "profile_" + person.toLowerCase().replace(/[^a-z0-9_-]/g, "");
+  const row = await env.DB.prepare(`SELECT value FROM state WHERE name = ?1`).bind(key).first(); const p = row ? JSON.parse(row.value) : { quests: [], levels: {} };
+  const add = (k, v, cap) => { p[k] = [...new Set([...(p[k] || []), v])].slice(-cap); };
+  if (t === "ACHIEVEMENT_DIARY" && x.area) { add("diaryDone", x.area + "|" + (x.difficulty || ""), 60); if (x.tasksCompleted != null) p.diaryTasks = { completed: x.tasksCompleted, total: x.tasksTotal }; if (x.total != null) p.diaries = { completed: x.total, total: (p.diaries && p.diaries.total) || 48 }; }
+  if (t === "COMBAT_ACHIEVEMENT" && x.task) { add("caTasks", String(x.task).slice(0, 80), 700); if (x.totalPoints != null) p.caPoints = { completed: x.totalPoints, total: x.totalPossiblePoints || (p.caPoints && p.caPoints.total) || null }; if (x.currentTier) p.caTier = x.currentTier; }
+  if (t === "SLAYER") { p.slayer = { ...(p.slayer || {}), points: x.slayerPoints != null ? Number(x.slayerPoints) : (p.slayer || {}).points }; p.lastTask = { task: x.slayerTask, done: x.slayerCompleted, kills: x.killCount, monster: x.monster, ts: Date.now() }; }
+  if (t === "COLLECTION" && x.itemName) { add("clogItems", String(x.itemName).slice(0, 80), 2000); if (x.completedEntries != null) p.clog = { completed: x.completedEntries, total: x.totalEntries }; if (x.currentRank) p.clogRank = { rank: x.currentRank, next: x.nextRank, need: x.logsNeededForNextRank }; }
+  if (t === "PET" && x.petName) p.pets = [...(p.pets || []).filter(q => q.name !== x.petName), { name: x.petName }];
+  p.updated = Date.now();
+  await env.DB.prepare(`INSERT INTO state (name, value, ts) VALUES (?1, ?2, ?3) ON CONFLICT(name) DO UPDATE SET value = excluded.value, ts = excluded.ts`).bind(key, JSON.stringify(p), Date.now()).run();
+}
 async function onDinkEvent(env, person, body) {
   const x = body.extra || {}, t = body.type;
   if (t === "LOOT") { const v = (x.items || []).reduce((a, i) => a + (i.priceEach || 0) * (i.quantity || 0), 0), min = Number(env.DISCORD_MIN_LOOT || 1000000);
@@ -209,6 +223,7 @@ export default {
       if (body && body.extra && EVENT_TYPES.includes(body.type)) {
         await addEvent(env, person, body.type, body.extra);
         later(onDinkEvent(env, person, body));
+        await profileFromEvent(env, person, body);
         return json({ ok: true, event: body.type });
       }
       // XP snapshot on login (for weekly group competitions)
@@ -228,6 +243,9 @@ export default {
         if (body.type === "LOGIN" && x.skills) {
           p.levels = x.skills.levels || p.levels; p.experience = x.skills.experience || p.experience;
           p.questCount = x.questCount || p.questCount; p.questPoints = x.questPoints || p.questPoints; p.login = Date.now();
+          p.totalLevel = x.skills.totalLevel || p.totalLevel; p.totalXp = x.skills.totalExperience || p.totalXp; if (x.world) p.world = x.world;
+          for (const k of ["collectionLog", "combatAchievementPoints", "achievementDiary", "achievementDiaryTasks", "slayer", "barbarianAssault"]) if (x[k]) p[{ collectionLog: "clog", combatAchievementPoints: "caPoints", achievementDiary: "diaries", achievementDiaryTasks: "diaryTasks", slayer: "slayer", barbarianAssault: "ba" }[k]] = x[k];
+          if (Array.isArray(x.pets) && x.pets.length) p.pets = x.pets.slice(0, 80).map(q => ({ name: String(q.name || "").slice(0, 40), id: q.itemId }));
         }
         if (body.type === "LEVEL" && x.allSkills) p.levels = { ...p.levels, ...x.allSkills };
         if (body.type === "LEVEL" && x.levelledSkills) p.levels = { ...p.levels, ...x.levelledSkills };

@@ -51,7 +51,7 @@ const GROUPS = [
   ['skills', 'Skills', 'Skills', 'Prayer potion(4)', [['overview', 'All skills'], ['xp', 'XP tracker'], ['skills', 'Cheapest training']]],
   ['quests', 'Quests', 'Quests', 'Holy symbol', [['goals', 'Goal planner'], ['quests', 'Quest list'], ['diaries', 'Diaries'], ['ca', 'Combat tasks']]],
   ['money', 'Money', 'Money', 'Gold ore', [['runs', 'Money makers'], ['alch', 'High alch']]],
-  ['group', 'Clan', 'Clan', 'Ring of wealth', [['cnews', 'Newsboard'], ['cgoals', 'Clan goals'], ['ctrade', 'Trade board'], ['csplit', 'Loot splits'], ['comp', 'Competition'], ['loot', 'Loot & drops'], ['feedback', 'Feedback']]]];
+  ['group', 'Clan', 'Clan', 'Ring of wealth', [['cnews', 'Newsboard'], ['cmembers', 'Members'], ['cgoals', 'Clan goals'], ['ctrade', 'Trade board'], ['csplit', 'Loot splits'], ['comp', 'Competition'], ['loot', 'Loot & drops'], ['feedback', 'Feedback']]]];
 const NEW = { home: ['Home', 'Your companion', 'Everything for your account today: progress, money, gear and your group.', 'Amulet of glory'],
   runs: ['Money makers', 'Money guide', 'Every way to make money in the game: what it pays at today\'s prices, and the skills, quests and items you need.', 'Gold ore'],
   cnews: ['Newsboard', 'Clan newsboard', 'What\'s on in the game, what the clan has planned, and what we can all do together right now.', 'Ring of wealth'],
@@ -62,6 +62,7 @@ const NEW = { home: ['Home', 'Your companion', 'Everything for your account toda
   clog: ['Collection log', 'Collection log', 'What you\'ve logged and the easiest slots to get next from what you already kill.', 'Collection log'],
   timers: ['Timers', 'Timers and alerts', 'Farming, birdhouse and weekly timers, plus phone alerts for timers, GE offers and clan plans.', 'Watch'],
   tips: ['Did you know', 'Did you know?', 'Tips that apply to your account, for new players and veterans alike. Tap any tip for the full story.', 'Book of knowledge'],
+  cmembers: ['Members', 'Clan members', 'Everyone\'s progress side by side, live from Dink: levels, quests, diaries, combat tasks, collection log, Slayer and pets.', 'Ring of wealth'],
   ctrade: ['Trade board', 'Clan trade board', 'Buy and sell with clanmates: no GE tax, no buy limits, fair middle prices. In-game gold only.', 'Coins'],
   csplit: ['Loot splits', 'Loot splits', 'Split group drops fairly at today\'s prices and track who has been paid.', 'Zaryte vambraces'],
   cgoals: ['Clan goals', 'Clan goals', 'Goals the whole clan works on together, with progress filled in automatically.', 'Lamp'],
@@ -436,6 +437,7 @@ async function renderSlayer() {
     tbl(['Monster', 'Slayer level', 'Combat', 'Hitpoints', 'Loot per kill<span class="qm" tabindex="0" role="button">?<span class="tipbox">Average value of the drop table at live GE prices (instant-sell, after tax). Untradeable drops count as 0.</span></span>', 'Assigned by', ''], rows) +
     '<p class="ex" style="font-style:normal;font-size:13px">Plan gear opens the Gear planner against that monster with your budget and levels. Data: OSRS Wiki monster and drop data (CC BY-NC-SA 3.0).</p>';
   $('taskSel').onchange = e => { S.set('task', e.target.value); renderSlayer(); };
+  el.insertAdjacentHTML('afterbegin', await liveStrip('slayer'));
   el.insertAdjacentHTML('beforeend', await slayerAdvisorHtml(sl, dr));
   el.querySelectorAll('[data-slm]').forEach(b => b.onclick = () => { S.set('sl_master', b.dataset.slm); renderSlayer(); });
 }
@@ -631,7 +633,8 @@ function renderAlch() {
 // TESTING TOOLS: setup guide, feedback, automatic error reports, what's new
 // =====================================================================================
 const VERSION = '2026-12-16e';
-const WHATS_NEW = ['Diaries and Combat tasks (Quests), XP tracker (Skills), Clues and Collection log (Combat), and a block and skip advisor on Slayer',
+const WHATS_NEW = ['Clan → Members: everyone\'s progress live from Dink', 'Diaries, combat tasks, collection log and Slayer now update by themselves from Dink',
+  'Diaries and Combat tasks (Quests), XP tracker (Skills), Clues and Collection log (Combat), and a block and skip advisor on Slayer',
   'Timers: farming, birdhouses and weekly runs (Home → Timers)', 'Phone alerts for timers, filled GE offers and clan plans, even with the site closed',
   'Did you know? A tip banner across the top, one tip a minute. Tap a tip for the full story',
   'New look: Gilded Obsidian', 'Clan trade board: buy and sell with clanmates with no GE tax or buy limits', 'Loot splits for group drops, and flip claims so clanmates don\'t bid against each other',
@@ -1289,13 +1292,14 @@ async function snapshot() { const rsn = (A().defaultRsn() || PF.rsn || '').toLow
 const DIARY_TIERS = ['Easy', 'Medium', 'Hard', 'Elite'];
 async function renderDiaries() {
   const el = $('diaries-body'); await profile(); const snap = await snapshot(), ev = A().G().on ? await events() : [];
-  if (!snap || !snap.diaries) { el.innerHTML = '<p class="warn" style="margin-top:12px">No diary data yet. Install the <b>WikiSync</b> plugin in RuneLite, log in once, and tell Dave so your diaries load. New diary tiers you finish also come in through Dink (Achievement Diary notifier).</p>'; return; }
-  const mine = me(), done = new Set(ev.filter(e => e.person === mine && e.type === 'ACHIEVEMENT_DIARY').map(e => (e.data.area || '') + '|' + (e.data.difficulty || '')));
-  const rows = Object.entries(snap.diaries).sort().map(([reg, tiers]) => ({ reg, tiers: DIARY_TIERS.map(t => { const s = tiers[t] || ''; const n = [...s].filter(c => c === '1').length, tot = s.length, complete = (tot && n === tot) || done.has(reg + '|' + t); return { t, n: complete ? tot : n, tot, complete }; }) }));
+  const live = await acct(me()), strip = await liveStrip('diaries');
+  if (!snap || !snap.diaries) { el.innerHTML = strip + '<p class="warn" style="margin-top:12px">' + (strip ? 'For tier-by-tier detail, ' : 'No diary data yet. ') + ' install the <b>WikiSync</b> plugin in RuneLite, log in once, and tell Dave so your diaries load. New diary tiers you finish also come in through Dink (Achievement Diary notifier).</p>'; return; }
+  const mine = me(), done = new Set([...ev.filter(e => e.person === mine && e.type === 'ACHIEVEMENT_DIARY').map(e => (e.data.area || '') + '|' + (e.data.difficulty || '')), ...((live && live.diaryDone) || [])].map(s => s.toLowerCase()));
+  const rows = Object.entries(snap.diaries).sort().map(([reg, tiers]) => ({ reg, tiers: DIARY_TIERS.map(t => { const s = tiers[t] || ''; const n = [...s].filter(c => c === '1').length, tot = s.length, complete = (tot && n === tot) || [...done].some(d => { const [a, b] = d.split('|'); return b === t.toLowerCase() && (a === reg.toLowerCase() || reg.toLowerCase().startsWith(a) || a.startsWith(reg.toLowerCase().split(' ')[0])); }); return { t, n: complete ? tot : n, tot, complete }; }) }));
   const close = rows.flatMap(r => r.tiers.filter(t => !t.complete && t.tot).map(t => ({ reg: r.reg, ...t, left: t.tot - t.n }))).sort((a, b) => (b.n > 0) - (a.n > 0) || b.n / b.tot - a.n / a.tot || DIARY_TIERS.indexOf(a.t) - DIARY_TIERS.indexOf(b.t) || a.left - b.left).slice(0, 6);
   const page = reg => 'https://oldschool.runescape.wiki/w/' + encodeURIComponent(reg.replace(/ /g, '_') + '_Diary');
   const tiersDone = rows.reduce((a, r) => a + r.tiers.filter(t => t.complete).length, 0);
-  el.innerHTML = '<div class="sum" style="margin-top:12px"><div><span>Tiers complete</span><b>' + tiersDone + ' / ' + rows.length * 4 + '</b><span>as of ' + new Date(snap.timestamp).toLocaleDateString() + ' (WikiSync)</span></div><div><span>Tasks done</span><b>' + rows.reduce((a, r) => a + r.tiers.reduce((b, t) => b + t.n, 0), 0) + '</b></div></div>' +
+  el.innerHTML = strip + '<div class="sum" style="margin-top:12px"><div><span>Tiers complete</span><b>' + tiersDone + ' / ' + rows.length * 4 + '</b><span>as of ' + new Date(snap.timestamp).toLocaleDateString() + ' (WikiSync)</span></div><div><span>Tasks done</span><b>' + rows.reduce((a, r) => a + r.tiers.reduce((b, t) => b + t.n, 0), 0) + '</b></div></div>' +
     '<h2>Closest to done<span class="qm" tabindex="0" role="button">?<span class="tipbox">Tiers you\'ve started, furthest along first. Open the Wiki page and type your name into its WikiSync box: it ticks off the tasks you\'ve done and shows the rest with their requirements.</span></span></h2>' +
     close.map(c => '<div class="card rowc" style="margin-top:8px"><div style="flex:1"><b>' + esc(c.reg) + ' ' + c.t + '</b><br><small style="color:var(--mut)">' + c.n + ' of ' + c.tot + ' tasks · ' + c.left + ' to go</small>' + bar(c.n / c.tot) + '</div><a href="' + page(c.reg) + '#' + c.t + '" target="_blank" rel="noopener">Tasks and rewards</a></div>').join('') +
     '<h2>Every diary</h2>' + tbl(['Region', ...DIARY_TIERS, ''], rows.map(r => '<tr><td><b>' + esc(r.reg) + '</b></td>' + r.tiers.map(t => '<td>' + (t.complete ? '<span class="tag H">Done</span>' : t.n + ' / ' + t.tot) + '</td>').join('') + '<td><a href="' + page(r.reg) + '" target="_blank" rel="noopener">Wiki</a></td></tr>')) +
@@ -1305,14 +1309,14 @@ const CA_TIERS = ['Easy', 'Medium', 'Hard', 'Elite', 'Master', 'Grandmaster'], C
 async function renderCombatTasks() {
   const el = $('ca-body'); await profile(); const [cas, snap] = await Promise.all([load('cas'), snapshot()]), ev = A().G().on ? await events() : [];
   if (!cas) { el.innerHTML = '<p>Combat achievement data is still building.</p>'; return; }
-  const mine = me(), doneIds = new Set((snap && snap.ca) || []), doneNames = new Set(ev.filter(e => e.person === mine && e.type === 'COMBAT_ACHIEVEMENT').map(e => String(e.data.task || '').toLowerCase()));
+  const mine = me(), live = await acct(mine), doneIds = new Set((snap && snap.ca) || []), doneNames = new Set([...ev.filter(e => e.person === mine && e.type === 'COMBAT_ACHIEVEMENT').map(e => String(e.data.task || '')), ...((live && live.caTasks) || [])].map(s => s.toLowerCase()));
   const isDone = c => doneIds.has(c.id) || doneNames.has(c.n.toLowerCase());
   const kcBosses = new Set(ev.filter(e => e.person === mine && e.type === 'KILL_COUNT').map(e => String(e.data.boss || '').toLowerCase()));
   const f = S.get('ca_tier', 'Easy'), q = (S.get('ca_q', '') || '').toLowerCase();
   const pts = cas.filter(isDone).reduce((a, c) => a + (CA_PTS[c.tier] || 0), 0);
   const mineFirst = cas.filter(c => !isDone(c) && kcBosses.has(c.m.toLowerCase()) && CA_TIERS.indexOf(c.tier) <= 2).slice(0, 12);
   const list = cas.filter(c => (f === 'All' || c.tier === f) && (!q || (c.n + ' ' + c.m + ' ' + c.t).toLowerCase().includes(q))).sort((a, b) => isDone(a) - isDone(b) || a.m.localeCompare(b.m));
-  el.innerHTML = '<div class="sum" style="margin-top:12px"><div><span>Tasks done</span><b>' + cas.filter(isDone).length + ' / ' + cas.length + '</b></div><div><span>Points</span><b>' + pts + '</b><span>Easy 1 · Medium 2 · Hard 3 · Elite 4 · Master 5 · GM 6</span></div>' +
+  el.innerHTML = (await liveStrip('ca')) + '<div class="sum" style="margin-top:12px"><div><span>Tasks done</span><b>' + cas.filter(isDone).length + ' / ' + cas.length + '</b></div><div><span>Points</span><b>' + pts + '</b><span>Easy 1 · Medium 2 · Hard 3 · Elite 4 · Master 5 · GM 6</span></div>' +
     CA_TIERS.map(t => { const all = cas.filter(c => c.tier === t), d = all.filter(isDone).length; return '<div><span>' + t + '</span><b>' + d + ' / ' + all.length + '</b></div>'; }).join('') + '</div>' +
     (mineFirst.length ? '<h2>Easy wins at bosses you already kill</h2>' + mineFirst.map(c => '<div class="card" style="margin-top:6px"><b>' + esc(c.n) + '</b> <span class="tag M">' + c.tier + '</span> <small style="color:var(--mut)">' + esc(c.m) + ' · ' + esc(c.ty) + '</small><p style="margin:4px 0 0;font-size:14px">' + esc(c.t) + '</p></div>').join('') : '') +
     '<h2>All tasks</h2><div class="chips">' + ['All', ...CA_TIERS].map(t => '<button data-catier="' + t + '"' + (t === f ? '' : ' class="alt"') + '>' + t + '</button>').join('') + '</div><div class="f" style="margin-top:8px"><label>Search<input id="ca-q" value="' + esc(q) + '" placeholder="e.g. Vorkath, perfect, speed" autocomplete="off"></label></div>' +
@@ -1367,13 +1371,14 @@ async function renderClog() {
   const el = $('clog-body'), G = A().G(); await profile(); const [cl, snap] = await Promise.all([load('clog'), snapshot()]), ev = G.on ? await events() : [];
   if (!cl) { el.innerHTML = '<p>Collection log data is still building.</p>'; return; }
   const who = S.get('clog_who', me() || ''), ps = G.on ? people() : [];
-  const got = new Set([...ev.filter(e => e.type === 'COLLECTION' && e.person === who).map(e => String(e.data.itemName || '').toLowerCase()), ...((who === me() && snap && snap.clog) || []).map(x => String(x.name || x).toLowerCase())]);
+  const lp = await acct(who);
+  const got = new Set([...((lp && lp.clogItems) || []).map(s => s.toLowerCase()), ...ev.filter(e => e.type === 'COLLECTION' && e.person === who).map(e => String(e.data.itemName || '').toLowerCase()), ...((who === me() && snap && snap.clog) || []).map(x => String(x.name || x).toLowerCase())]);
   const kc = new Set(ev.filter(e => e.person === who && e.type === 'KILL_COUNT').map(e => String(e.data.boss || '').toLowerCase()));
   const rateOf = r => { const m = String(r || '').replace(/,/g, '').match(/([\d.]+)\s*\/\s*([\d.]+)/); return m ? +m[1] / +m[2] : 0; };
   const next = cl.filter(i => !got.has(i.n.toLowerCase()) && i.s.some(s => kc.has(s.toLowerCase()))).map(i => { let best = 0, from = ''; i.s.forEach((s, k) => { const r = rateOf(i.r[k]); if (kc.has(s.toLowerCase()) && r > best) { best = r; from = s; } }); return { i, best, from }; }).filter(x => x.best > 0).sort((a, b) => b.best - a.best).slice(0, 20);
   const recent = ev.filter(e => e.type === 'COLLECTION' && (!who || e.person === who)).sort((a, b) => b.ts - a.ts).slice(0, 20);
   el.innerHTML = (ps.length ? '<div class="chips" style="margin-top:10px">' + ps.map(p => '<button data-clogwho="' + esc(p) + '"' + (p === who ? '' : ' class="alt"') + '>' + esc(p) + '</button>').join('') + '</div>' : '') +
-    '<div class="sum" style="margin-top:12px"><div><span>Slots logged (known here)</span><b>' + got.size + '</b><span>of ' + cl.length + ' items</span></div></div>' +
+    (who === me() ? await liveStrip('clog') : '') + '<div class="sum" style="margin-top:12px"><div><span>Slots logged (known here)</span><b>' + got.size + '</b><span>of ' + cl.length + ' items</span></div></div>' +
     '<p style="font-size:14px;color:var(--mut)">We see new slots as Dink reports them (Collection Log notifier). For your full log, open the collection log in game with WikiSync on, then tell Dave.</p>' +
     '<h2>Easiest next slots<span class="qm" tabindex="0" role="button">?<span class="tipbox">Items you haven\'t logged from bosses and monsters you already kill (from your Dink kill counts), best drop rate first.</span></span></h2>' +
     (next.length ? tbl(['Item', 'From', 'Rate'], next.map(x => '<tr><td>' + lk(x.i.n) + '</td><td>' + esc(x.from) + '</td><td>1 in ' + Math.round(1 / x.best).toLocaleString() + '</td></tr>')) : '<p>Nothing yet. This fills in once Dink has sent some kill counts.</p>') +
@@ -1399,8 +1404,53 @@ async function slayerAdvisorHtml(sl, dr) {
     (locked.length ? '<p style="font-size:14px;color:var(--mut);margin-top:8px">Not unlocked yet at ' + sLv + ' Slayer: ' + locked.map(r => esc(cname(r.c))).join(', ') + '.</p>' : '');
 }
 
+// =====================================================================================
+// ACCOUNT SYNC: live account summary from Dink (login totals + activity), per member
+// =====================================================================================
+const AS = {};
+async function acct(name) {   // the raw live profile the tracker keeps for this member
+  if (!name || !A().G().on) return null; const c = AS[name]; if (c && Date.now() - c.t < 60e3) return c.v;
+  const v = await stateGet('profile_' + name.toLowerCase().replace(/[^a-z0-9_-]/g, '')).catch(() => null); AS[name] = { t: Date.now(), v }; return v;
+}
+const frac = o => o && o.total ? o.completed + ' / ' + o.total : (o && o.completed != null ? String(o.completed) : '—');
+const pctOf = o => o && o.total ? o.completed / o.total : 0;
+async function syncLine(p) {
+  if (!p) return '<p style="font-size:13px;color:var(--mut)">No live account data yet. Turn on Dink with your link in <b>Advanced → Custom Metadata Handler</b>, then log in.</p>';
+  return '<p style="font-size:13px;color:var(--mut)">Live from Dink · last login ' + (p.login ? ago(p.login) : 'not yet') + ' · updates every login and as things happen.</p>';
+}
+async function renderMembers() {
+  const el = $('cmembers-body'), G = A().G();
+  if (!G.on) { el.innerHTML = '<p class="warn" style="margin-top:12px">Turn on <b>Clan sync</b> at the top to see the clan.</p>'; return; }
+  const ps = people(), rows = [];
+  for (const n of ps) rows.push({ n, p: await acct(n) });
+  const card = ({ n, p }) => {
+    if (!p) return '<div class="card" style="margin-top:8px"><h3 style="margin:0">' + esc(n) + '</h3><p style="font-size:14px;color:var(--mut);margin:6px 0 0">Not connected yet. Needs Dink with the personal link in Primary Webhook URLs and Advanced → Custom Metadata Handler.</p></div>';
+    const lv = p.levels || {}, total = p.totalLevel || Object.values(lv).reduce((a, b) => a + b, 0);
+    const stat = (label, val, sub, pct) => '<div><span>' + label + '</span><b>' + val + '</b>' + (sub ? '<span>' + sub + '</span>' : '') + (pct != null ? bar(pct) : '') + '</div>';
+    return '<div class="card" style="margin-top:10px"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap"><h3 style="margin:0">' + esc(n) + ' <small style="color:var(--mut);font-weight:400">' + esc(p.player || '') + '</small></h3><small style="color:var(--mut)">' + (p.login ? 'last login ' + ago(p.login) + (p.world ? ' · W' + p.world : '') : 'no login yet') + '</small></div>' +
+      '<div class="sum" style="margin-top:8px">' + stat('Total level', total ? total.toLocaleString() : '—', p.totalXp ? fmt(p.totalXp) + ' XP' : '') + stat('Quest points', frac(p.questPoints), p.questCount ? p.questCount.completed + ' quests' : '', pctOf(p.questPoints)) +
+      stat('Diaries', frac(p.diaries), p.diaryTasks ? p.diaryTasks.completed + ' tasks' : '', pctOf(p.diaries)) + stat('Combat tasks', p.caPoints ? p.caPoints.completed + ' pts' : '—', p.caTier ? esc(p.caTier) : '', pctOf(p.caPoints)) +
+      stat('Collection log', frac(p.clog), p.clogRank ? esc(p.clogRank.rank) : '', pctOf(p.clog)) + stat('Slayer', p.slayer ? (p.slayer.points || 0).toLocaleString() + ' pts' : '—', p.slayer && p.slayer.streak != null ? 'streak ' + p.slayer.streak : '') +
+      stat('Pets', p.pets ? p.pets.length : '—', p.pets && p.pets.length ? p.pets.slice(0, 3).map(x => esc(x.name)).join(', ') : '') + '</div></div>';
+  };
+  const has = rows.filter(r => r.p);
+  const lead = (k, f) => { const s = has.filter(r => f(r.p) > 0).sort((a, b) => f(b.p) - f(a.p))[0]; return s ? '<span class="tag H">' + k + ': ' + esc(s.n) + '</span>' : ''; };
+  el.innerHTML = '<p style="margin-top:12px">Everyone\'s progress, live from Dink. It updates each time someone logs in and as diaries, combat tasks, Slayer tasks, collection log slots and pets happen.</p>' +
+    (has.length > 1 ? '<div class="chips">' + lead('Most quest points', p => (p.questPoints || {}).completed || 0) + lead('Most diaries', p => (p.diaries || {}).completed || 0) + lead('Most combat task points', p => (p.caPoints || {}).completed || 0) + lead('Biggest collection log', p => (p.clog || {}).completed || 0) + lead('Most pets', p => (p.pets || []).length) + '</div>' : '') +
+    rows.map(card).join('');
+}
+// small live-summary strips reused on the progress pages
+async function liveStrip(kind) {
+  const p = await acct(me()); if (!p) return '';
+  if (kind === 'diaries' && (p.diaries || p.diaryTasks)) return '<div class="sum" style="margin-top:12px"><div><span>Diaries complete (Dink)</span><b>' + frac(p.diaries) + '</b>' + bar(pctOf(p.diaries)) + '</div><div><span>Diary tasks (Dink)</span><b>' + frac(p.diaryTasks) + '</b>' + bar(pctOf(p.diaryTasks)) + '</div></div>' + await syncLine(p);
+  if (kind === 'ca' && p.caPoints) return '<div class="sum" style="margin-top:12px"><div><span>Combat task points (Dink)</span><b>' + frac(p.caPoints) + '</b>' + (p.caTier ? '<span>' + esc(p.caTier) + ' tier</span>' : '') + bar(pctOf(p.caPoints)) + '</div></div>' + await syncLine(p);
+  if (kind === 'clog' && p.clog) return '<div class="sum" style="margin-top:12px"><div><span>Collection log (Dink)</span><b>' + frac(p.clog) + '</b>' + (p.clogRank ? '<span>' + esc(p.clogRank.rank) + (p.clogRank.need ? ' · ' + p.clogRank.need + ' to ' + esc(p.clogRank.next || 'next rank') : '') + '</span>' : '') + bar(pctOf(p.clog)) + '</div></div>' + await syncLine(p);
+  if (kind === 'slayer' && (p.slayer || p.lastTask)) return '<div class="sum" style="margin-top:12px"><div><span>Slayer points</span><b>' + ((p.slayer || {}).points || 0).toLocaleString() + '</b></div><div><span>Task streak</span><b>' + ((p.slayer || {}).streak != null ? p.slayer.streak : '—') + '</b></div>' + (p.lastTask ? '<div><span>Last task finished</span><b style="font-size:16px">' + esc(p.lastTask.task || '') + '</b><span>' + ago(p.lastTask.ts) + '</span></div>' : '') + '</div>' + await syncLine(p);
+  return '';
+}
+
 // ---------- Renderers, events, startup ----------
-const RENDER = { bosses: renderBosses, pk: renderPk, overview: renderOverview, quests: renderQuests, alch: renderAlch, feedback: renderFeedback, home: renderHome, edge: renderEdge, runs: renderRuns, tips: renderTips, timers: renderTimers, diaries: renderDiaries, ca: renderCombatTasks, xp: renderXp, clues: renderClues, clog: renderClog, cnews: renderClanNews, cgoals: renderClanGoals, ctrade: renderClanTrade, csplit: renderClanSplit, skills: renderSkills, goals: renderGoals, slayer: renderSlayer, comp: renderComp, loot: renderLoot, mkt: renderMarketExtras, plan: () => { setTimeout(annotateFills, 300); setTimeout(() => annotateClaims(), 900); }, morn: () => setTimeout(annotateFills, 300) };
+const RENDER = { bosses: renderBosses, pk: renderPk, overview: renderOverview, quests: renderQuests, alch: renderAlch, feedback: renderFeedback, home: renderHome, edge: renderEdge, runs: renderRuns, tips: renderTips, timers: renderTimers, diaries: renderDiaries, ca: renderCombatTasks, xp: renderXp, clues: renderClues, clog: renderClog, cnews: renderClanNews, cmembers: renderMembers, cgoals: renderClanGoals, ctrade: renderClanTrade, csplit: renderClanSplit, skills: renderSkills, goals: renderGoals, slayer: renderSlayer, comp: renderComp, loot: renderLoot, mkt: renderMarketExtras, plan: () => { setTimeout(annotateFills, 300); setTimeout(() => annotateClaims(), 900); }, morn: () => setTimeout(annotateFills, 300) };
 document.addEventListener('click', e => { const s = e.target.closest('[data-showsetup]'); if (!s) return; e.preventDefault(); S.set('setup_done', 0); renderHome().then(() => { const x = $('setup'); if (x) x.scrollIntoView({ behavior: 'smooth', block: 'start' }); }); }, true);
 document.addEventListener('click', async e => {
   const t = e.target.closest('[data-go],[data-edgewho],[data-lootwho],[data-rundone],[data-skgo],[data-slgear],[data-bsort],[data-pkplan],[data-gptrain],[data-qf],[data-setgoal]'); if (!t) return;
