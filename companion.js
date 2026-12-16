@@ -1054,7 +1054,7 @@ async function liveTips() {
   try {   // best high alch right now
     const nat = buyPx('Nature rune') || 0, D = A().D24();
     const best = A().map().filter(m => m.highalch && L[m.id] && L[m.id].high && ((D[m.id] || {}).highPriceVolume || 0) + ((D[m.id] || {}).lowPriceVolume || 0) >= 100)
-      .map(m => ({ m, pr: m.highalch - L[m.id].high - nat })).filter(x => x.pr > 0).sort((a, b) => b.pr * Math.min(b.m.limit || 1e4, 4800) - a.pr * Math.min(a.m.limit || 1e4, 4800))[0];
+      .filter(m => !/\bset\b|\(set\)/i.test(m.name)).map(m => ({ m, pr: m.highalch - L[m.id].high - nat })).filter(x => x.pr > 0).sort((a, b) => b.pr * Math.min(b.m.limit || 1e4, 4800) - a.pr * Math.min(a.m.limit || 1e4, 4800))[0];
     if (best) out.push({ id: 'live-alch', k: 'L', c: 'Money', t: 'Right now, high-alching ' + best.m.name + ' makes about ' + fmt(best.pr) + ' per cast after the nature rune' + (best.m.limit ? ' (buy limit ' + best.m.limit.toLocaleString() + ' every 4 hours)' : '') + '.', w: 'High_Level_Alchemy', go: ['alch', 'High alch'] });
   } catch { }
   const bond = L[13190] && L[13190].high; if (bond) out.push({ id: 'live-bond', k: 'L', c: 'Money', t: 'A bond costs ' + fmt(bond) + ' today. That\'s about ' + fmt(bond / 14) + ' of gold per day of membership.', w: 'Old_school_bond', go: ['mkt', 'Market'] });
