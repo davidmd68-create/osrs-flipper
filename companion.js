@@ -182,18 +182,41 @@ function fillCheck(d, price, qty, hours) {
   const need = prices.find(p => vol(p) * k >= qty);
   return { chance, exp, need };
 }
+// Fill-aware pricing (added after reviewing Dec 14-15: 4 of 10 picks never filled, one by just 18 gp).
+// If an offer is unlikely to fill in the trading window, raise the buy price to where recent trades say it
+// will fill, but only while at least half the margin survives. Thin markets lose High confidence.
+async function smartFill() {
+  const plan = A().plan(); if (!plan.length) return false;
+  const hrs = A().hrs(); let changed = false;
+  for (const p of plan) {
+    if (p._sf) continue; p._sf = true;
+    const d = await series(p.id), last = d.filter(x => x.timestamp * 1000 > Date.now() - DAY);
+    p.cov = last.filter(x => x.lowPriceVolume > 0).length / 288;
+    const f = fillCheck(d, p.b, p.q, hrs);
+    if (f && f.chance < .9 && f.need && f.need > p.b) {
+      const m2 = p.s - A().tax(p.s) - f.need;
+      if (m2 > 0 && m2 >= p.m * .5) { const cost0 = p.q * p.b; p.b0 = p.b; p.b = f.need; p.m = m2; p.q = Math.max(1, Math.floor(cost0 / p.b)); }
+    }
+    const f2 = fillCheck(d, p.b, p.q, hrs); p.fillc = f2 ? f2.chance : null;
+    if (p.cov < .25 && p.c === 'H') { p.c = 'M'; p.thin = 1; }
+    p.cost = p.q * p.b; p.pro = p.q * p.m; p.exp = p.pro * Math.min(p.rate, p.fillc != null ? Math.max(p.fillc, .05) : p.rate);
+    changed = true;
+  }
+  return changed;
+}
 let fillBusy = false;
 async function annotateFills() {
   if (fillBusy) return; fillBusy = true;
   try {
+    if (await smartFill()) { A().planRefresh(); }
     const hrs = A().hrs();
     for (const c of document.querySelectorAll('#plan .card')) {
       const btn = c.querySelector('[data-placed]'); if (!btn || c.querySelector('.fillchk')) continue;
       const id = +btn.dataset.placed, p = A().plan().find(x => x.id === id); if (!p) continue;
       const d = await series(id), f = fillCheck(d, p.b, p.q, hrs);
       const el = document.createElement('p'); el.className = 'fillchk'; el.style.cssText = 'font-size:13px;margin:6px 0 0;color:var(--mut)';
-      el.innerHTML = f ? 'Fill check: about <b style="color:var(--ink)">' + Math.round(f.chance * 100) + '%</b> of ' + p.q.toLocaleString() + ' likely to fill in ' + (hrs < 1 ? Math.round(hrs * 60) + ' min' : hrs + ' h') + '.' + (f.chance < .9 && f.need ? ' To fill all, offer about <b style="color:var(--ink)">' + f.need.toLocaleString() + '</b> gp.' : '') + ' <span class="qm" tabindex="0" role="button">?<span class="tipbox">From the last 24 hours of trades: how much sold at or below your offer price, scaled to your trading time, assuming you win about 1 in 4 of those sales against other buyers.</span></span>'
-        : 'Fill check: not enough recent trades to estimate.';
+      el.innerHTML = (p.b0 ? '<b style="color:var(--gold2)">Buy raised from ' + p.b0.toLocaleString() + ' to ' + p.b.toLocaleString() + '</b> so it actually fills. ' : '') + (p.thin ? '<b style="color:var(--gold2)">Thin market:</b> trades in only ' + Math.round(p.cov * 100) + '% of 5-minute windows today. ' : '') + (f ? 'Fill check: about <b style="color:var(--ink)">' + Math.round(f.chance * 100) + '%</b> of ' + p.q.toLocaleString() + ' likely to fill in ' + (hrs < 1 ? Math.round(hrs * 60) + ' min' : hrs + ' h') + '.' + (f.chance < .9 && f.need ? ' To fill all, offer about <b style="color:var(--ink)">' + f.need.toLocaleString() + '</b> gp.' : '') + ' <span class="qm" tabindex="0" role="button">?<span class="tipbox">From the last 24 hours of trades: how much sold at or below your offer price, scaled to your trading time, assuming you win about 1 in 4 of those sales against other buyers.</span></span>'
+        : 'Fill check: not enough recent trades to estimate.');
       const act = c.querySelector('.act'); if (act) act.after(el);
     }
     for (const c of document.querySelectorAll('#g-open .card')) {
