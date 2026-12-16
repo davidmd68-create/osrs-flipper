@@ -1,6 +1,8 @@
 name = "ge-flipper-tracker"
 main = "src/index.js"
 compatibility_date = "2024-11-01"
+account_id = "f5fa0620867199341ce5a67e248415e1"
+workers_dev = true
 
 [vars]
 ALLOWED_ORIGINS = "https://davidmd68-create.github.io"
@@ -8,9 +10,15 @@ ALLOWED_ORIGINS = "https://davidmd68-create.github.io"
 [[d1_databases]]
 binding = "DB"
 database_name = "ge-flipper"
-database_id = "REPLACE_AFTER_CREATE"
+database_id = "b610d59e-276c-4493-85f3-b7aab852ab0e"
 
 # Every 5 minutes: timers and clan plan reminders.
-# NOTE: deploying from the Cloudflare dashboard editor removes this trigger; re-add it under Settings > Trigger events afterwards.
 [triggers]
 crons = ["*/5 * * * *"]
+
+# Request logs in the Cloudflare dashboard (Observability)
+[observability]
+enabled = true
+
+# Secrets are set once in the dashboard and are kept by deploys:
+# GROUP_CODE, PEOPLE, VAPID_PRIVATE_JWK (optional), DISCORD_WEBHOOK (optional), DISCORD_MIN_LOOT (optional)
