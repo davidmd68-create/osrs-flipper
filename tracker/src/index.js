@@ -176,6 +176,28 @@ export default {
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: c });
     if (url.pathname === "/health") return json({ ok: true }, 200, c);
 
+    // ---- Our RuneLite plugin (read-only): worn gear, bank value, GE slots. Same personal link as Dink + "/plugin" ----
+    const pl = url.pathname.match(/^\/dink\/([A-Za-z0-9_-]{8,64})\/plugin$/);
+    if (pl && req.method === "POST") {
+      const person = people(env)[pl[1]];
+      if (!person) return json({ error: "unknown link" }, 404);
+      const text = await req.text(); if (text.length > 60000) return json({ error: "too large" }, 413);
+      let b; try { b = JSON.parse(text); } catch { return json({ error: "bad payload" }, 400); }
+      if (!b || !["GEAR", "BANK", "OFFERS"].includes(b.type) || typeof b.data !== "object") return json({ error: "bad payload" }, 400);
+      const key = "plugin_" + person.toLowerCase().replace(/[^a-z0-9_-]/g, ""), now = Date.now();
+      const row = await env.DB.prepare(`SELECT value FROM state WHERE name = ?1`).bind(key).first(); const st = row ? JSON.parse(row.value) : {};
+      st[b.type.toLowerCase()] = { ...b.data, ts: now };
+      const put = (n, v) => env.DB.prepare(`INSERT INTO state (name, value, ts) VALUES (?1, ?2, ?3) ON CONFLICT(name) DO UPDATE SET value = excluded.value, ts = excluded.ts`).bind(n, JSON.stringify(v), now).run();
+      await put(key, st);
+      if (b.type === "BANK" && Number.isFinite(b.data.value)) {   // one point per day for the bank value chart
+        const hk = "bankhist_" + person.toLowerCase().replace(/[^a-z0-9_-]/g, ""), h = await env.DB.prepare(`SELECT value FROM state WHERE name = ?1`).bind(hk).first();
+        const list = h ? JSON.parse(h.value) : [], day = new Date(now).toISOString().slice(0, 10);
+        if (list.length && list[list.length - 1].d === day) list[list.length - 1].v = b.data.value; else list.push({ d: day, v: b.data.value });
+        await put(hk, list.slice(-400));
+      }
+      return json({ ok: true });
+    }
+
     // ---- Dink webhook ----
     const dm = url.pathname.match(/^\/dink\/([A-Za-z0-9_-]{8,64})$/);
     if (dm && req.method === "POST") {

@@ -135,15 +135,16 @@ function meets(it, lv, done) {
   if (it.r) for (const [k, v] of Object.entries(it.r)) { const key = k[0].toUpperCase() + k.slice(1); if (lv[key] != null && lv[key] < v) return false; }
   return true;
 }
-function priceOf(it) { if (ST.own.has(it.id)) return 0; const b = qBuy(it); if (b) return b.cost(); return PRICE[it.id] || 0; }
+const owns = id => ST.own.has(id) || (ST.auto && ST.auto.has(id));   // ticked by you, or seen worn/in your bank by our RuneLite plugin
+function priceOf(it) { if (owns(it.id)) return 0; const b = qBuy(it); if (b) return b.cost(); return PRICE[it.id] || 0; }
 function buildCands(lv, done, style, defCap) {
   const by = {}; for (const s of SLOTS) by[s] = [];
   for (const it of GEAR) {
-    if (!PRICE[it.id] && !ST.own.has(it.id) && !qBuy(it)) continue;   // on the GE, owned, or unlocked by a quest you've done
+    if (!PRICE[it.id] && !owns(it.id) && !qBuy(it)) continue;   // on the GE, owned, or unlocked by a quest you've done
     if (it.v === 'Broken' || it.v === 'Locked') continue;
     if (ST.ban.has(it.id)) continue;
     if (!meets(qBuy(it) && qBuy(it).r ? { ...it, r: qBuy(it).r } : it, lv, done)) continue;
-    if (it.ru && !ST.unv && !ST.own.has(it.id)) continue;
+    if (it.ru && !ST.unv && !owns(it.id)) continue;
     if (it.v === 'Uncharged') continue;                                   // uncharged weapons can't attack            // requirements unknown: only when the user allows it
     if (defCap != null && it.r && it.r.defence > defCap) continue;
     const sum = it.o.reduce((a, c) => a + Math.abs(c), 0) + it.b.reduce((a, c) => a + Math.abs(c), 0) + it.d.reduce((a, c) => a + Math.abs(c), 0);
@@ -257,8 +258,8 @@ function run() {
     if (!it) return '<div class="gp-slot"><span class="gp-sn">' + SLOT_NAME[s] + '</span><span class="gp-none">Nothing here adds damage, skip it</span></div>';
     const m = A().byId(it.id) || {}, p = priceOf(it), ammo = s === 'ammo';
     return '<div class="gp-slot"><span class="gp-sn">' + SLOT_NAME[s] + '</span>' + (A().IMGD ? A().IMGD(it.n, m.icon || '') : '<img src="' + IMG(m.icon || '') + '" alt="">') + '<div class="gp-it"><a href="#" data-lkgo="' + it.id + '">' + esc(it.n) + '</a><small>' +
-      (ST.own.has(it.id) ? 'You own this' : fmt(p * (ammo ? 500 : 1)) + (ammo ? ' for 500' : '')) + (CHG.has(it.id) ? ' · plus charges' : '') + (qBuy(it) ? ' · unlocked by ' + esc(qBuy(it).q) + ', buy from ' + esc(qBuy(it).where) : '') + (it.ru ? ' · <span class="dn">check level requirement</span>' : '') + (it.q ? ' · needs ' + esc(it.q) : '') + '</small></div>' +
-      '<div class="gp-btns"><button class="alt" data-gpown="' + it.id + '" title="I already own this (counts as free)">' + (ST.own.has(it.id) ? '✓ Owned' : 'Own it') + '</button><button class="alt" data-gpban="' + it.id + '" title="Suggest something else">Swap</button></div></div>';
+      (owns(it.id) ? 'You own this' : fmt(p * (ammo ? 500 : 1)) + (ammo ? ' for 500' : '')) + (CHG.has(it.id) ? ' · plus charges' : '') + (qBuy(it) ? ' · unlocked by ' + esc(qBuy(it).q) + ', buy from ' + esc(qBuy(it).where) : '') + (it.ru ? ' · <span class="dn">check level requirement</span>' : '') + (it.q ? ' · needs ' + esc(it.q) : '') + '</small></div>' +
+      '<div class="gp-btns"><button class="alt" data-gpown="' + it.id + '" title="I already own this (counts as free)">' + (owns(it.id) ? '✓ Owned' : 'Own it') + '</button><button class="alt" data-gpban="' + it.id + '" title="Suggest something else">Swap</button></div></div>';
   }).join('');
   const revW = r.set.weapon && /^(viggora's|ursine|craw's|webweaver|thammaron's|accursed)/i.test(r.set.weapon.n);
   const cost = SLOTS.reduce((a, s) => a + (r.set[s] ? priceOf(r.set[s]) * (s === 'ammo' ? 500 : 1) : 0), 0);
@@ -330,6 +331,7 @@ async function loadProfile() {
   const liveLv = live && live.levels && Object.keys(live.levels).length ? live.levels : null;
   ST.lv = Object.assign({ Attack: 60, Strength: 60, Defence: 60, Ranged: 60, Magic: 60, Hitpoints: 60, Prayer: 43 }, p ? p.levels : {}, liveLv || {}, saved || {});
   ST.started = new Set(p && p.started || []);
+  ST.auto = new Set(); try { const G = A().G(); if (G.on && G.me && rsn === (A().defaultRsn() || '').toLowerCase()) { const j = await A().gFetch('/api/state/plugin_' + G.me.toLowerCase().replace(/[^a-z0-9_-]/g, '')); const v = j && j.value; if (v) { for (const x of (v.gear && v.gear.items) || []) ST.auto.add(x.id); for (const id of (v.bank && v.bank.ids) || []) ST.auto.add(id); } } } catch { }
   ST.done = new Set([...(p ? p.done : []), ...(live && live.quests || []), ...S.get('q_' + rsn, [])]);
   const parts = [];
   if (liveLv) parts.push('Levels live from RuneLite (' + (live.login ? 'last login ' + new Date(live.login).toLocaleString() : 'updated ' + new Date(live.updated).toLocaleString()) + ')');
