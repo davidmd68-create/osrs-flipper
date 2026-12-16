@@ -805,7 +805,7 @@ async function renderClanNews() {
     const blocked = ps.map(p => ({ p, m: profs[p].known ? reqMiss(profs[p], t.req) : [] })).filter(x => x.m.length);
     const first = blocked.length ? blocked[0].m[0] : null;
     const fix = first ? (first.t === 'q' ? '<button class="alt" data-cgpre="quest|' + esc(first.q) + '|">Clan goal: ' + esc(first.q) + '</button>' : first.t === 'lv' ? '<button class="alt" data-cgpre="level|' + esc(first.s) + '|' + first.l + '">Clan goal: ' + first.l + ' ' + esc(first.s) + '</button>' : '') : '';
-    return '<div class="card" style="margin-top:8px"><div style="display:flex;gap:10px;align-items:center">' + iconTag(t.ic) + '<div style="flex:1"><h3 style="margin:0">' + esc(t.n) + ' <small style="color:var(--mut);font-weight:400">' + esc(t.k) + ' · ' + esc(t.sz) + ' players</small></h3>' +
+    return '<div class="card" style="margin-top:8px"><div style="display:flex;gap:10px;align-items:center">' + iconTag(t.ic) + '<div style="flex:1"><h3 style="margin:0">' + esc(t.n) + ' <small style="color:var(--mut);font-weight:400">' + esc(t.k) + ' · ' + esc(/\d/.test(t.sz) ? t.sz + ' players' : t.sz) + '</small></h3>' +
       '<small style="color:var(--mut)">' + esc(t.note || (t.req ? 'Needs ' + [...Object.entries(t.req.lv || {}).map(([s, l]) => l + ' ' + s), ...(t.req.q || []), ...(t.req.cb ? ['combat ' + t.req.cb] : [])].join(', ') : 'No requirements')) + '</small></div></div>' +
       (ps.length ? '<div class="chips" style="margin-top:8px">' + cells + '</div>' : '') +
       '<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">' + (G.on ? '<button data-cpplan="' + esc(t.n) + '">Plan it</button>' : '') + fix + '</div></div>';
