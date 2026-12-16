@@ -14,7 +14,7 @@
 // Cron trigger: every 5 minutes (timers and clan plan reminders)
 //                                           PEOPLE      - JSON {"<personKey>": "Dave", "<personKey2>": "Brett"}
 
-const EVENT_TYPES = ["LOOT", "KILL_COUNT", "COLLECTION", "PET", "SLAYER", "DEATH", "PLAYER_KILL", "CLUE"];
+const EVENT_TYPES = ["LOOT", "KILL_COUNT", "COLLECTION", "PET", "SLAYER", "DEATH", "PLAYER_KILL", "CLUE", "ACHIEVEMENT_DIARY", "COMBAT_ACHIEVEMENT"];
 let eventsReady = false;
 async function ensureEvents(env) {
   if (eventsReady) return;
@@ -119,6 +119,9 @@ async function onDinkEvent(env, person, body) {
   if (t === "COLLECTION" && x.itemName) await discord(env, "📗 **" + person + "** logged a new collection log slot: " + x.itemName);
   if (t === "LEVEL" && x.levelledSkills) { const big = Object.entries(x.levelledSkills).filter(([, l]) => l >= 90 || l % 10 === 0); if (big.length) await discord(env, "⬆️ **" + person + "** reached " + big.map(([s, l]) => l + " " + s).join(", ") + (big.some(([, l]) => l === 99) ? " 🎉" : "")); }
   if (t === "QUEST" && x.questName) await discord(env, "📜 **" + person + "** finished " + x.questName);
+  if (t === "ACHIEVEMENT_DIARY" && x.area) await discord(env, "📘 **" + person + "** completed the " + x.area + " " + (x.difficulty || "") + " diary!");
+  if (t === "COMBAT_ACHIEVEMENT" && x.task) await discord(env, "⚔️ **" + person + "** completed a combat task: " + x.task + (x.tier ? " (" + x.tier + ")" : ""));
+  if (t === "CLUE") { const v = (x.items || []).reduce((a, i) => a + (i.priceEach || 0) * (i.quantity || 0), 0); if (v >= Number(env.DISCORD_MIN_LOOT || 1000000)) await discord(env, "🗝️ **" + person + "** opened a " + (x.clueType || "") + " clue worth " + gp(v)); }
 }
 async function onGeTrade(env, person, x) {
   const st = String(x.status || "");

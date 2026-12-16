@@ -47,14 +47,19 @@ function combat() { const L = lvl; const base = .25 * (L('Defence') + L('Hitpoin
 const GROUPS = [
   ['home', 'Home', 'Home', 'Amulet of glory', [['home', 'Home'], ['timers', 'Timers'], ['tips', 'Did you know']]],
   ['brett', "Brett's Corner", 'Brett', 'Blue partyhat', [['plan', 'Flip plan'], ['morn', 'My trades'], ['mkt', 'Market'], ['hist', 'Results'], ['edge', 'Your edge'], ['brett', "Brett's picks"]]],
-  ['combat', 'Combat', 'Combat', 'Rune scimitar', [['gear', 'Gear planner'], ['bosses', 'Bossing'], ['slayer', 'Slayer'], ['pk', 'PK']]],
-  ['skills', 'Skills', 'Skills', 'Prayer potion(4)', [['overview', 'All skills'], ['skills', 'Cheapest training']]],
-  ['quests', 'Quests', 'Quests', 'Holy symbol', [['goals', 'Goal planner'], ['quests', 'Quest list']]],
+  ['combat', 'Combat', 'Combat', 'Rune scimitar', [['gear', 'Gear planner'], ['bosses', 'Bossing'], ['slayer', 'Slayer'], ['pk', 'PK'], ['clues', 'Clues'], ['clog', 'Collection log']]],
+  ['skills', 'Skills', 'Skills', 'Prayer potion(4)', [['overview', 'All skills'], ['xp', 'XP tracker'], ['skills', 'Cheapest training']]],
+  ['quests', 'Quests', 'Quests', 'Holy symbol', [['goals', 'Goal planner'], ['quests', 'Quest list'], ['diaries', 'Diaries'], ['ca', 'Combat tasks']]],
   ['money', 'Money', 'Money', 'Gold ore', [['runs', 'Money makers'], ['alch', 'High alch']]],
   ['group', 'Clan', 'Clan', 'Ring of wealth', [['cnews', 'Newsboard'], ['cgoals', 'Clan goals'], ['ctrade', 'Trade board'], ['csplit', 'Loot splits'], ['comp', 'Competition'], ['loot', 'Loot & drops'], ['feedback', 'Feedback']]]];
 const NEW = { home: ['Home', 'Your companion', 'Everything for your account today: progress, money, gear and your group.', 'Amulet of glory'],
   runs: ['Money makers', 'Money guide', 'Every way to make money in the game: what it pays at today\'s prices, and the skills, quests and items you need.', 'Gold ore'],
   cnews: ['Newsboard', 'Clan newsboard', 'What\'s on in the game, what the clan has planned, and what we can all do together right now.', 'Ring of wealth'],
+  diaries: ['Diaries', 'Achievement Diaries', 'Every diary tier: how far along you are, and which are closest to done.', 'Explorer\'s ring 4'],
+  ca: ['Combat tasks', 'Combat Achievements', 'Every combat task, what you\'ve done, and easy wins at bosses you already kill.', 'Ghommal\'s hilt 1'],
+  xp: ['XP tracker', 'XP tracker', 'Your gains today, this week and this month, your best day, and time to 99 at your own pace.', 'Lamp'],
+  clues: ['Clues', 'Clue scrolls', 'Your clan\'s real casket values and the best places to get each tier.', 'Reward casket (hard)'],
+  clog: ['Collection log', 'Collection log', 'What you\'ve logged and the easiest slots to get next from what you already kill.', 'Collection log'],
   timers: ['Timers', 'Timers and alerts', 'Farming, birdhouse and weekly timers, plus phone alerts for timers, GE offers and clan plans.', 'Watch'],
   tips: ['Did you know', 'Did you know?', 'Tips that apply to your account, for new players and veterans alike. Tap any tip for the full story.', 'Book of knowledge'],
   ctrade: ['Trade board', 'Clan trade board', 'Buy and sell with clanmates: no GE tax, no buy limits, fair middle prices. In-game gold only.', 'Coins'],
@@ -431,6 +436,8 @@ async function renderSlayer() {
     tbl(['Monster', 'Slayer level', 'Combat', 'Hitpoints', 'Loot per kill<span class="qm" tabindex="0" role="button">?<span class="tipbox">Average value of the drop table at live GE prices (instant-sell, after tax). Untradeable drops count as 0.</span></span>', 'Assigned by', ''], rows) +
     '<p class="ex" style="font-style:normal;font-size:13px">Plan gear opens the Gear planner against that monster with your budget and levels. Data: OSRS Wiki monster and drop data (CC BY-NC-SA 3.0).</p>';
   $('taskSel').onchange = e => { S.set('task', e.target.value); renderSlayer(); };
+  el.insertAdjacentHTML('beforeend', await slayerAdvisorHtml(sl, dr));
+  el.querySelectorAll('[data-slm]').forEach(b => b.onclick = () => { S.set('sl_master', b.dataset.slm); renderSlayer(); });
 }
 function lootPerKill(dr, page, pref) {
   const lines = dr && dr[page]; if (!lines || !lines.length) return null;
@@ -604,8 +611,9 @@ function renderAlch() {
 // =====================================================================================
 // TESTING TOOLS: setup guide, feedback, automatic error reports, what's new
 // =====================================================================================
-const VERSION = '2026-12-16d';
-const WHATS_NEW = ['Timers: farming, birdhouses and weekly runs (Home → Timers)', 'Phone alerts for timers, filled GE offers and clan plans, even with the site closed',
+const VERSION = '2026-12-16e';
+const WHATS_NEW = ['Diaries and Combat tasks (Quests), XP tracker (Skills), Clues and Collection log (Combat), and a block and skip advisor on Slayer',
+  'Timers: farming, birdhouses and weekly runs (Home → Timers)', 'Phone alerts for timers, filled GE offers and clan plans, even with the site closed',
   'Did you know? A tip banner across the top, one tip a minute. Tap a tip for the full story',
   'New look: Gilded Obsidian', 'Clan trade board: buy and sell with clanmates with no GE tax or buy limits', 'Loot splits for group drops, and flip claims so clanmates don\'t bid against each other',
   'Clan: a newsboard with game news, clan plans you can RSVP to, and what you can all do together', 'Clan goals: start a goal, others join, and progress fills in by itself', 'Money guide: every money maker in the game with the skills, quests and items you need', 'Gear planner: Wilderness revenant weapons and quest-unlocked gear',
@@ -624,7 +632,7 @@ function setupHtml() {
   return '<div class="card" id="setup" style="margin-top:14px;border-color:var(--gold)"><h3 style="margin:0">Get set up (about 3 minutes)</h3>' +
     step(1, connected, 'Join the group', connected ? '<p style="margin:4px 0 0;font-size:14px">Connected.</p>' : '<div class="f" style="margin-top:6px"><label>Group code (Dave sends it)<input id="su-code" autocomplete="off"></label><label>&nbsp;<button id="su-join">Join</button></label></div><p id="su-msg" style="font-size:14px;margin:4px 0 0"></p>') +
     step(2, connected && G.me, 'Who are you?', connected ? '<div class="f" style="margin-top:6px"><label>Your name<select id="su-me"><option value="">Choose…</option>' + ps.map(p => '<option' + (p === G.me ? ' selected' : '') + '>' + esc(p) + '</option>').join('') + '</select></label><label>Character name<input id="su-rsn" value="' + esc(rsn) + '" placeholder="In-game name"></label><label>&nbsp;<button id="su-save">Save</button></label></div><p style="font-size:13px;color:var(--mut);margin:4px 0 0">Not on the list? Ask Dave for your personal link first.</p>' : '<p style="margin:4px 0 0;font-size:14px;color:var(--mut)">After step 1.</p>') +
-    step(3, false, 'Connect RuneLite with Dink (records everything automatically)', '<ol style="margin:6px 0 0;padding-left:20px;font-size:14px;line-height:1.6"><li>In RuneLite, open the <b>Plugin Hub</b>, search <b>Dink</b>, install it.</li><li>Open Dink\'s settings. Paste the <b>personal link Dave sent you</b> into <b>Primary Webhook URLs</b>. Keep it private: anyone with it can post as you.</li><li>Turn on these notifiers: <b>Grand Exchange</b> (set minimum value to 0), <b>Login</b>, <b>Levels</b>, <b>Quests</b>, <b>Loot</b>, <b>Kill Count</b>, <b>Collection Log</b>, <b>Pet</b>, <b>Slayer</b>, <b>Death</b>, <b>Player Kills</b>.</li><li>Log out and back in once so your levels arrive.</li></ol><p style="font-size:13px;color:var(--mut);margin:4px 0 0">Dink only reads what the game shows you and sends it to us. It never plays for you, and it\'s on RuneLite\'s approved Plugin Hub.</p>') +
+    step(3, false, 'Connect RuneLite with Dink (records everything automatically)', '<ol style="margin:6px 0 0;padding-left:20px;font-size:14px;line-height:1.6"><li>In RuneLite, open the <b>Plugin Hub</b>, search <b>Dink</b>, install it.</li><li>Open Dink\'s settings. Paste the <b>personal link Dave sent you</b> into <b>Primary Webhook URLs</b>. Keep it private: anyone with it can post as you.</li><li>Turn on these notifiers: <b>Grand Exchange</b> (set minimum value to 0), <b>Login</b>, <b>Levels</b>, <b>Quests</b>, <b>Loot</b>, <b>Kill Count</b>, <b>Collection Log</b>, <b>Pet</b>, <b>Slayer</b>, <b>Death</b>, <b>Player Kills</b>, <b>Clue</b>, <b>Achievement Diary</b>, <b>Combat Achievements</b>.</li><li>Log out and back in once so your levels arrive.</li></ol><p style="font-size:13px;color:var(--mut);margin:4px 0 0">Dink only reads what the game shows you and sends it to us. It never plays for you, and it\'s on RuneLite\'s approved Plugin Hub.</p>') +
     step(4, false, 'Optional: your quest list', '<p style="margin:4px 0 0;font-size:14px">Install the <b>WikiSync</b> plugin from the Plugin Hub and log in once, then tell Dave. That loads quests you finished before today. New quests come in automatically through Dink.</p>') +
     '<div class="row" style="display:flex;gap:8px;margin-top:10px"><button id="su-done">I\'m set up, hide this</button></div></div>';
 }
@@ -1236,8 +1244,123 @@ async function disableAlerts() {
   try { const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription(); if (sub) { await A().gFetch('/api/push/unsubscribe', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ endpoint: sub.endpoint }) }).catch(() => { }); await sub.unsubscribe(); } A().toast('Alerts are off for this device.'); } catch (err) { A().toast(err.message); }
 }
 
+// =====================================================================================
+// DIARIES, COMBAT ACHIEVEMENTS, XP TRACKER, CLUES, COLLECTION LOG, SLAYER ADVISOR
+// =====================================================================================
+async function snapshot() { const rsn = (A().defaultRsn() || PF.rsn || '').toLowerCase(); if (!rsn) return null; return load('players/' + rsn.replace(/ /g, '_')); }
+const DIARY_TIERS = ['Easy', 'Medium', 'Hard', 'Elite'];
+async function renderDiaries() {
+  const el = $('diaries-body'); await profile(); const snap = await snapshot(), ev = A().G().on ? await events() : [];
+  if (!snap || !snap.diaries) { el.innerHTML = '<p class="warn" style="margin-top:12px">No diary data yet. Install the <b>WikiSync</b> plugin in RuneLite, log in once, and tell Dave so your diaries load. New diary tiers you finish also come in through Dink (Achievement Diary notifier).</p>'; return; }
+  const mine = me(), done = new Set(ev.filter(e => e.person === mine && e.type === 'ACHIEVEMENT_DIARY').map(e => (e.data.area || '') + '|' + (e.data.difficulty || '')));
+  const rows = Object.entries(snap.diaries).sort().map(([reg, tiers]) => ({ reg, tiers: DIARY_TIERS.map(t => { const s = tiers[t] || ''; const n = [...s].filter(c => c === '1').length, tot = s.length, complete = (tot && n === tot) || done.has(reg + '|' + t); return { t, n: complete ? tot : n, tot, complete }; }) }));
+  const close = rows.flatMap(r => r.tiers.filter(t => !t.complete && t.tot).map(t => ({ reg: r.reg, ...t, left: t.tot - t.n }))).sort((a, b) => a.left - b.left || DIARY_TIERS.indexOf(a.t) - DIARY_TIERS.indexOf(b.t)).slice(0, 6);
+  const page = reg => 'https://oldschool.runescape.wiki/w/' + encodeURIComponent(reg.replace(/ /g, '_') + '_Diary');
+  const tiersDone = rows.reduce((a, r) => a + r.tiers.filter(t => t.complete).length, 0);
+  el.innerHTML = '<div class="sum" style="margin-top:12px"><div><span>Tiers complete</span><b>' + tiersDone + ' / ' + rows.length * 4 + '</b><span>as of ' + new Date(snap.timestamp).toLocaleDateString() + ' (WikiSync)</span></div><div><span>Tasks done</span><b>' + rows.reduce((a, r) => a + r.tiers.reduce((b, t) => b + t.n, 0), 0) + '</b></div></div>' +
+    '<h2>Closest to done<span class="qm" tabindex="0" role="button">?<span class="tipbox">Tiers with the fewest tasks left. Open the Wiki page and type your name into its WikiSync box: it ticks off the tasks you\'ve done and shows the rest with their requirements.</span></span></h2>' +
+    close.map(c => '<div class="card rowc" style="margin-top:8px"><div style="flex:1"><b>' + esc(c.reg) + ' ' + c.t + '</b><br><small style="color:var(--mut)">' + c.n + ' of ' + c.tot + ' tasks · ' + c.left + ' to go</small>' + bar(c.n / c.tot) + '</div><a href="' + page(c.reg) + '#' + c.t + '" target="_blank" rel="noopener">Tasks and rewards</a></div>').join('') +
+    '<h2>Every diary</h2>' + tbl(['Region', ...DIARY_TIERS, ''], rows.map(r => '<tr><td><b>' + esc(r.reg) + '</b></td>' + r.tiers.map(t => '<td>' + (t.complete ? '<span class="tag H">Done</span>' : t.n + ' / ' + t.tot) + '</td>').join('') + '<td><a href="' + page(r.reg) + '" target="_blank" rel="noopener">Wiki</a></td></tr>')) +
+    '<p class="ex" style="font-style:normal;font-size:13px">Progress: WikiSync, plus tiers Dink reports as finished since. Task lists and rewards: OSRS Wiki.</p>';
+}
+const CA_TIERS = ['Easy', 'Medium', 'Hard', 'Elite', 'Master', 'Grandmaster'], CA_PTS = { Easy: 1, Medium: 2, Hard: 3, Elite: 4, Master: 5, Grandmaster: 6 };
+async function renderCombatTasks() {
+  const el = $('ca-body'); await profile(); const [cas, snap] = await Promise.all([load('cas'), snapshot()]), ev = A().G().on ? await events() : [];
+  if (!cas) { el.innerHTML = '<p>Combat achievement data is still building.</p>'; return; }
+  const mine = me(), doneIds = new Set((snap && snap.ca) || []), doneNames = new Set(ev.filter(e => e.person === mine && e.type === 'COMBAT_ACHIEVEMENT').map(e => String(e.data.task || '').toLowerCase()));
+  const isDone = c => doneIds.has(c.id) || doneNames.has(c.n.toLowerCase());
+  const kcBosses = new Set(ev.filter(e => e.person === mine && e.type === 'KILL_COUNT').map(e => String(e.data.boss || '').toLowerCase()));
+  const f = S.get('ca_tier', 'Easy'), q = (S.get('ca_q', '') || '').toLowerCase();
+  const pts = cas.filter(isDone).reduce((a, c) => a + (CA_PTS[c.tier] || 0), 0);
+  const mineFirst = cas.filter(c => !isDone(c) && kcBosses.has(c.m.toLowerCase()) && CA_TIERS.indexOf(c.tier) <= 2).slice(0, 12);
+  const list = cas.filter(c => (f === 'All' || c.tier === f) && (!q || (c.n + ' ' + c.m + ' ' + c.t).toLowerCase().includes(q))).sort((a, b) => isDone(a) - isDone(b) || a.m.localeCompare(b.m));
+  el.innerHTML = '<div class="sum" style="margin-top:12px"><div><span>Tasks done</span><b>' + cas.filter(isDone).length + ' / ' + cas.length + '</b></div><div><span>Points</span><b>' + pts + '</b><span>Easy 1 · Medium 2 · Hard 3 · Elite 4 · Master 5 · GM 6</span></div>' +
+    CA_TIERS.map(t => { const all = cas.filter(c => c.tier === t), d = all.filter(isDone).length; return '<div><span>' + t + '</span><b>' + d + ' / ' + all.length + '</b></div>'; }).join('') + '</div>' +
+    (mineFirst.length ? '<h2>Easy wins at bosses you already kill</h2>' + mineFirst.map(c => '<div class="card" style="margin-top:6px"><b>' + esc(c.n) + '</b> <span class="tag M">' + c.tier + '</span> <small style="color:var(--mut)">' + esc(c.m) + ' · ' + esc(c.ty) + '</small><p style="margin:4px 0 0;font-size:14px">' + esc(c.t) + '</p></div>').join('') : '') +
+    '<h2>All tasks</h2><div class="chips">' + ['All', ...CA_TIERS].map(t => '<button data-catier="' + t + '"' + (t === f ? '' : ' class="alt"') + '>' + t + '</button>').join('') + '</div><div class="f" style="margin-top:8px"><label>Search<input id="ca-q" value="' + esc(q) + '" placeholder="e.g. Vorkath, perfect, speed" autocomplete="off"></label></div>' +
+    tbl(['', 'Task', 'Boss', 'Type', 'What to do'], list.slice(0, 150).map(c => '<tr' + (isDone(c) ? ' style="opacity:.5"' : '') + '><td>' + (isDone(c) ? '✓' : '') + '</td><td><a href="https://oldschool.runescape.wiki/w/' + encodeURIComponent(c.n.replace(/ /g, '_')) + '" target="_blank" rel="noopener" style="color:inherit">' + esc(c.n) + '</a></td><td>' + esc(c.m) + '</td><td>' + esc(c.ty) + '</td><td style="white-space:normal;text-align:left">' + esc(c.t) + '</td></tr>')) +
+    (list.length > 150 ? '<p>Showing 150 of ' + list.length + '. Search to narrow it down.</p>' : '') + '<p class="ex" style="font-style:normal;font-size:13px">Tasks: OSRS Wiki. Your progress: WikiSync, plus tasks Dink reports (Combat Achievements notifier).</p>';
+  el.querySelectorAll('[data-catier]').forEach(b => b.onclick = () => { S.set('ca_tier', b.dataset.catier); renderCombatTasks(); });
+  const qi = $('ca-q'); qi.oninput = () => { S.set('ca_q', qi.value); clearTimeout(qi._t); qi._t = setTimeout(() => renderCombatTasks().then(() => { const n = $('ca-q'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }), 300); };
+}
+// ----- XP tracker -----
+const XP99 = 13034431;
+async function renderXp() {
+  const el = $('xp-body'), G = A().G(); await profile();
+  if (!G.on) { el.innerHTML = '<p class="warn" style="margin-top:12px">Turn on Clan sync and Dink\'s Login notifier. Each login saves your XP, and this page tracks your gains.</p>'; return; }
+  const ps = people(), who = S.get('xp_who', me() || ps[0]), ev = (await events()).filter(e => e.person === who && e.type === 'XP' && e.data && e.data.xp).sort((a, b) => a.ts - b.ts);
+  const picker = '<div class="chips" style="margin-top:10px">' + ps.map(p => '<button data-xpwho="' + esc(p) + '"' + (p === who ? '' : ' class="alt"') + '>' + esc(p) + '</button>').join('') + '</div>';
+  if (ev.length < 2) { el.innerHTML = picker + '<p style="margin-top:12px">' + esc(who) + ' needs at least two logins with Dink\'s Login notifier on before gains show up. ' + (ev.length ? 'One saved so far.' : '') + '</p>'; wireXp(); return; }
+  const last = ev[ev.length - 1], now = Date.now();
+  const since = ms => { const b = ev.filter(e => e.ts <= now - ms).pop() || ev[0]; return { b, gains: Object.fromEntries(Object.keys(last.data.xp).map(s => [s, (last.data.xp[s] || 0) - (b.data.xp[s] || 0)])) }; };
+  const W = { Today: DAY, 'This week': 7 * DAY, 'This month': 30 * DAY }, per = Object.fromEntries(Object.entries(W).map(([k, ms]) => [k, since(ms)]));
+  const days = {}; for (let i = 1; i < ev.length; i++) { const d = new Date(ev[i].ts).toDateString(); days[d] = (days[d] || 0) + Math.max(0, (ev[i].data.total || 0) - (ev[i - 1].data.total || 0)); }
+  const best = Object.entries(days).sort((a, b) => b[1] - a[1])[0];
+  const pace = since(14 * DAY), spanDays = Math.max(1, (last.ts - pace.b.ts) / DAY);
+  const skills = Object.keys(last.data.xp).filter(s => s !== 'Overall').sort((a, b) => (per['This week'].gains[b] || 0) - (per['This week'].gains[a] || 0));
+  const pts = ev.map(e => [e.ts, e.data.total || 0]), x0 = pts[0][0], x1 = pts[pts.length - 1][0], y0 = pts[0][1], y1 = pts[pts.length - 1][1];
+  const svg = '<svg viewBox="0 0 600 120" style="width:100%;height:120px;margin-top:8px" role="img" aria-label="Total XP over time"><polyline fill="none" stroke="#d8b24a" stroke-width="2.5" points="' + pts.map(([x, y]) => (20 + 560 * (x - x0) / Math.max(1, x1 - x0)).toFixed(1) + ',' + (110 - 95 * (y - y0) / Math.max(1, y1 - y0)).toFixed(1)).join(' ') + '"/></svg>';
+  el.innerHTML = picker + '<div class="sum" style="margin-top:12px">' + Object.keys(W).map(k => '<div><span>' + k + '</span><b class="up">+' + fmt(Object.values(per[k].gains).reduce((a, v) => a + Math.max(0, v), 0)) + '</b><span>XP</span></div>').join('') + (best ? '<div><span>Best day</span><b>+' + fmt(best[1]) + '</b><span>' + esc(best[0]) + '</span></div>' : '') + '</div>' +
+    '<h2>Total XP</h2><div class="card">' + svg + '<small style="color:var(--mut)">' + new Date(x0).toLocaleDateString() + ' to ' + new Date(x1).toLocaleDateString() + ' · ' + ev.length + ' logins saved</small></div>' +
+    '<h2>By skill<span class="qm" tabindex="0" role="button">?<span class="tipbox">Gains between saved logins. "Time to 99" uses your average daily XP in that skill over the last 14 days.</span></span></h2>' +
+    tbl(['Skill', 'Today', 'This week', 'This month', 'XP now', 'Time to 99 at your pace'], skills.map(s => { const xp = last.data.xp[s] || 0, rate = (pace.gains[s] || 0) / spanDays, left = XP99 - xp;
+      return '<tr><td>' + esc(s) + '</td>' + Object.keys(W).map(k => '<td class="' + (per[k].gains[s] > 0 ? 'up' : '') + '">' + (per[k].gains[s] > 0 ? '+' + fmt(per[k].gains[s]) : '—') + '</td>').join('') + '<td>' + fmt(xp) + '</td><td>' + (left <= 0 ? '<span class="tag H">99</span>' : rate > 0 ? hrsTxt(left / rate * 24) : '—') + '</td></tr>'; }));
+  wireXp();
+}
+function wireXp() { document.querySelectorAll('[data-xpwho]').forEach(b => b.onclick = () => { S.set('xp_who', b.dataset.xpwho); renderXp(); }); }
+// ----- Clues -----
+const CLUE_TIERS = ['beginner', 'easy', 'medium', 'hard', 'elite', 'master'];
+async function renderClues() {
+  const el = $('clues-body'), G = A().G(); await profile(); const src = await load('clues'), ev = G.on ? await events() : [];
+  const clues = ev.filter(e => e.type === 'CLUE'), tier = S.get('clue_tier', 'hard');
+  const val = e => (e.data.items || []).reduce((a, x) => a + (x.priceEach || 0) * (x.quantity || 0), 0);
+  const stat = CLUE_TIERS.map(t => { const xs = clues.filter(e => String(e.data.clueType || '').toLowerCase() === t), mine = xs.filter(e => e.person === me()); return { t, n: xs.length, mine: mine.length, avg: xs.length ? xs.reduce((a, e) => a + val(e), 0) / xs.length : 0, best: xs.reduce((m, e) => Math.max(m, val(e)), 0) }; });
+  const srcs = (src && src[tier]) || [];
+  el.innerHTML = '<p style="margin-top:12px">Your clan\'s real clue results from Dink (Clue notifier), and the best places to get each tier from the Wiki\'s drop tables.</p>' +
+    tbl(['Tier', 'You', 'Clan', 'Average casket (clan)', 'Best casket'], stat.map(s => '<tr><td><b>' + s.t[0].toUpperCase() + s.t.slice(1) + '</b></td><td>' + s.mine + '</td><td>' + s.n + '</td><td>' + (s.n ? fmt(s.avg) : '—') + '</td><td>' + (s.n ? fmt(s.best) : '—') + '</td></tr>')) +
+    (stat.some(s => s.n) ? '' : '<p style="color:var(--mut);font-size:14px">No clues logged yet. In Dink, turn on the <b>Clue</b> notifier with your same link.</p>') +
+    '<h2>Where to get them</h2><div class="chips">' + CLUE_TIERS.map(t => '<button data-cluet="' + t + '"' + (t === tier ? '' : ' class="alt"') + '>' + t[0].toUpperCase() + t.slice(1) + '</button>').join('') + '</div>' +
+    tbl(['Monster or source', 'Drop rate'], srcs.slice(0, 25).map(([p, r]) => '<tr><td><a href="https://oldschool.runescape.wiki/w/' + encodeURIComponent(p.replace(/ /g, '_')) + '" target="_blank" rel="noopener" style="color:inherit">' + esc(p) + '</a></td><td>1 in ' + Math.round(1 / r).toLocaleString() + '</td></tr>')) +
+    '<p style="margin-top:10px"><a href="https://oldschool.runescape.wiki/w/Treasure_Trails" target="_blank" rel="noopener">Clue steps and solutions on the OSRS Wiki</a> · RuneLite\'s built-in Clue Scroll plugin shows each step in game.</p><p class="ex" style="font-style:normal;font-size:13px">Sources and rates: OSRS Wiki drop tables. Casket values: your clan\'s Dink reports at the GE price when opened.</p>';
+  el.querySelectorAll('[data-cluet]').forEach(b => b.onclick = () => { S.set('clue_tier', b.dataset.cluet); renderClues(); });
+}
+// ----- Collection log -----
+async function renderClog() {
+  const el = $('clog-body'), G = A().G(); await profile(); const [cl, snap] = await Promise.all([load('clog'), snapshot()]), ev = G.on ? await events() : [];
+  if (!cl) { el.innerHTML = '<p>Collection log data is still building.</p>'; return; }
+  const who = S.get('clog_who', me() || ''), ps = G.on ? people() : [];
+  const got = new Set([...ev.filter(e => e.type === 'COLLECTION' && e.person === who).map(e => String(e.data.itemName || '').toLowerCase()), ...((who === me() && snap && snap.clog) || []).map(x => String(x.name || x).toLowerCase())]);
+  const kc = new Set(ev.filter(e => e.person === who && e.type === 'KILL_COUNT').map(e => String(e.data.boss || '').toLowerCase()));
+  const rateOf = r => { const m = String(r || '').replace(/,/g, '').match(/([\d.]+)\s*\/\s*([\d.]+)/); return m ? +m[1] / +m[2] : 0; };
+  const next = cl.filter(i => !got.has(i.n.toLowerCase()) && i.s.some(s => kc.has(s.toLowerCase()))).map(i => { let best = 0, from = ''; i.s.forEach((s, k) => { const r = rateOf(i.r[k]); if (kc.has(s.toLowerCase()) && r > best) { best = r; from = s; } }); return { i, best, from }; }).filter(x => x.best > 0).sort((a, b) => b.best - a.best).slice(0, 20);
+  const recent = ev.filter(e => e.type === 'COLLECTION' && (!who || e.person === who)).sort((a, b) => b.ts - a.ts).slice(0, 20);
+  el.innerHTML = (ps.length ? '<div class="chips" style="margin-top:10px">' + ps.map(p => '<button data-clogwho="' + esc(p) + '"' + (p === who ? '' : ' class="alt"') + '>' + esc(p) + '</button>').join('') + '</div>' : '') +
+    '<div class="sum" style="margin-top:12px"><div><span>Slots logged (known here)</span><b>' + got.size + '</b><span>of ' + cl.length + ' items</span></div></div>' +
+    '<p style="font-size:14px;color:var(--mut)">We see new slots as Dink reports them (Collection Log notifier). For your full log, open the collection log in game with WikiSync on, then tell Dave.</p>' +
+    '<h2>Easiest next slots<span class="qm" tabindex="0" role="button">?<span class="tipbox">Items you haven\'t logged from bosses and monsters you already kill (from your Dink kill counts), best drop rate first.</span></span></h2>' +
+    (next.length ? tbl(['Item', 'From', 'Rate'], next.map(x => '<tr><td>' + lk(x.i.n) + '</td><td>' + esc(x.from) + '</td><td>1 in ' + Math.round(1 / x.best).toLocaleString() + '</td></tr>')) : '<p>Nothing yet. This fills in once Dink has sent some kill counts.</p>') +
+    '<h2>Recently logged</h2>' + tbl(['When', 'Who', 'Item'], recent.map(e => '<tr><td>' + ago(e.ts) + '</td><td>' + esc(e.person) + '</td><td>' + lk(e.data.itemName || '') + '</td></tr>')) +
+    '<p class="ex" style="font-style:normal;font-size:13px">Item sources and rates: OSRS Wiki.</p>';
+  el.querySelectorAll('[data-clogwho]').forEach(b => b.onclick = () => { S.set('clog_who', b.dataset.clogwho); renderClog(); });
+}
+// ----- Slayer block and skip advisor -----
+const MASTERS = [['Turael', 0, 0], ['Mazchna', 20, 0], ['Vannaka', 40, 0], ['Chaeldar', 70, 0], ['Konar', 75, 0], ['Nieve', 85, 0], ['Duradel', 100, 50]];
+async function slayerAdvisorHtml(sl, dr) {
+  const cb = combat(), sLv = lvl('Slayer'), avail = MASTERS.filter(([, c, s]) => cb >= c && sLv >= s), master = S.get('sl_master', (avail[avail.length - 1] || MASTERS[0])[0]);
+  const cats = [...new Set(sl.filter(m => m.by.some(b => b.toLowerCase() === master.toLowerCase())).flatMap(m => m.cat))].filter(c => c !== 'Bosses');
+  const rows = cats.map(c => { const ms = sl.filter(m => m.cat.includes(c) && m.lv <= sLv && m.by.some(b => b.toLowerCase() === master.toLowerCase())); if (!ms.length) return { c, locked: true };
+    const best = ms.map(m => ({ m, gpx: (lootPerKill(dr, m.pg) || 0) / Math.max(1, m.hp) })).sort((a, b) => b.gpx - a.gpx)[0]; return { c, best, gpx: best.gpx }; });
+  const open = rows.filter(r => !r.locked).sort((a, b) => b.gpx - a.gpx), locked = rows.filter(r => r.locked);
+  const top = open.slice(0, 8), low = open.slice(-8).reverse();
+  return '<h2>Block and skip advisor<span class="qm" tabindex="0" role="button">?<span class="tipbox">Ranks each task this master gives by loot per Slayer XP (average drop value at live prices ÷ monster Hitpoints, since Slayer XP equals HP for most monsters), using the best monster you can kill for that task. It doesn\'t know task weights or kill speed, so use it as a guide.</span></span></h2>' +
+    '<div class="chips">' + MASTERS.map(([n, c, s]) => '<button data-slm="' + n + '"' + (n === master ? '' : ' class="alt"') + (cb >= c && sLv >= s ? '' : ' disabled title="Needs combat ' + c + (s ? ' and ' + s + ' Slayer' : '') + '"') + '>' + n + '</button>').join('') + '</div>' +
+    '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-top:8px"><div class="card"><b class="up">Worth doing</b>' + top.map(r => '<p style="margin:6px 0 0;font-size:14px">' + esc(r.c) + ' <small style="color:var(--mut)">' + esc(r.best.m.n) + ' · ' + r.gpx.toFixed(1) + ' gp per XP</small></p>').join('') + '</div>' +
+    '<div class="card"><b class="dn">Consider blocking or skipping</b>' + low.map(r => '<p style="margin:6px 0 0;font-size:14px">' + esc(r.c) + ' <small style="color:var(--mut)">' + esc(r.best.m.n) + ' · ' + r.gpx.toFixed(1) + ' gp per XP</small></p>').join('') + '</div></div>' +
+    (locked.length ? '<p style="font-size:14px;color:var(--mut);margin-top:8px">Not unlocked yet at ' + sLv + ' Slayer: ' + locked.map(r => esc(r.c)).join(', ') + '.</p>' : '');
+}
+
 // ---------- Renderers, events, startup ----------
-const RENDER = { bosses: renderBosses, pk: renderPk, overview: renderOverview, quests: renderQuests, alch: renderAlch, feedback: renderFeedback, home: renderHome, edge: renderEdge, runs: renderRuns, tips: renderTips, timers: renderTimers, cnews: renderClanNews, cgoals: renderClanGoals, ctrade: renderClanTrade, csplit: renderClanSplit, skills: renderSkills, goals: renderGoals, slayer: renderSlayer, comp: renderComp, loot: renderLoot, mkt: renderMarketExtras, plan: () => { setTimeout(annotateFills, 300); setTimeout(() => annotateClaims(), 900); }, morn: () => setTimeout(annotateFills, 300) };
+const RENDER = { bosses: renderBosses, pk: renderPk, overview: renderOverview, quests: renderQuests, alch: renderAlch, feedback: renderFeedback, home: renderHome, edge: renderEdge, runs: renderRuns, tips: renderTips, timers: renderTimers, diaries: renderDiaries, ca: renderCombatTasks, xp: renderXp, clues: renderClues, clog: renderClog, cnews: renderClanNews, cgoals: renderClanGoals, ctrade: renderClanTrade, csplit: renderClanSplit, skills: renderSkills, goals: renderGoals, slayer: renderSlayer, comp: renderComp, loot: renderLoot, mkt: renderMarketExtras, plan: () => { setTimeout(annotateFills, 300); setTimeout(() => annotateClaims(), 900); }, morn: () => setTimeout(annotateFills, 300) };
 document.addEventListener('click', async e => {
   const t = e.target.closest('[data-go],[data-edgewho],[data-lootwho],[data-rundone],[data-skgo],[data-slgear],[data-bsort],[data-pkplan],[data-gptrain],[data-qf],[data-setgoal]'); if (!t) return;
   if (t.dataset.bsort) { S.set('boss_sort', t.dataset.bsort); if (BOSS_CACHE) drawBosses(BOSS_CACHE.rows); }
