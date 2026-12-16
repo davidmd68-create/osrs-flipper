@@ -1,7 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="manifest" href="manifest.json"><meta name="theme-color" content="#101a2c"><link rel="apple-touch-icon" href="icon-192.png">
-<script>try{var t=localStorage.getItem("cp_theme");if(t)document.documentElement.dataset.theme=JSON.parse(t)}catch(e){}</script>
 <title>Adventurer's Companion - Because Brett asked</title>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Outfit:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <meta name="theme-color" content="#0d1117">
@@ -116,7 +115,7 @@ footer b{font-family:Cinzel,serif;color:var(--gold2)}
 <div id="g-slots" style="margin-top:8px;font-size:14px"></div>
 <details style="margin-top:6px"><summary style="color:#10223a">Advanced</summary><label style="margin-top:6px">Tracker address<input id="g-url" placeholder="https://…workers.dev"></label></details>
 </div>
-<label style="display:inline-flex;flex-direction:row;align-items:center;gap:6px;margin:10px 8px 0 0;font-weight:600;font-size:14px;color:inherit">Theme <select id="themeSel" style="min-height:40px;padding:4px 8px"><option value="">Night Market</option><option value="chill">Chill Bro</option><option value="rock">Hardcore Bro</option><option value="gym">Gym Bro</option><option value="beach">Beach Bro</option><option value="neon">Neon Bro</option><option value="viking">Viking Bro</option></select></label><button class="alt" id="helpBtn" type="button" style="margin-top:10px">How it works</button><button id="tour" style="margin-top:10px;background:var(--gold);color:#1d1606">Take the tour</button> <button id="grpBtn" style="margin-top:10px;background:#10223a">Clan sync: off</button> <button id="alertBtn" style="margin-top:10px;background:#10223a">Turn on alerts</button>
+<button class="alt" id="helpBtn" type="button" style="margin-top:10px">How it works</button><button id="tour" style="margin-top:10px;background:var(--gold);color:#1d1606">Take the tour</button> <button id="grpBtn" style="margin-top:10px;background:#10223a">Clan sync: off</button> <button id="alertBtn" style="margin-top:10px;background:#10223a">Turn on alerts</button>
 </div></header>
 
 <style>
@@ -181,38 +180,6 @@ details summary{cursor:pointer;font-weight:600;font-size:14px;min-height:32px;di
 }
 </style>
 <style id="bro-themes">
-/* ===== Bro themes (theme modifier, chosen in the header) ===== */
-:root[data-theme]{color-scheme:dark}
-:root[data-theme] body{background-image:none}
-:root[data-theme] header{background:linear-gradient(135deg,var(--night1),var(--night2))!important}
-/* Chill Bro: lo-fi sunset, soft and easy */
-:root[data-theme=chill]{--bg:#16131f;--card:#1f1a2e;--card2:#2a2340;--ink:#f3eaff;--mut:#b8aacf;--line:#3b3258;--gold:#ff9e7a;--gold2:#ffc1a6;--acc:#7ee0d2;--jade:#7ee0d2;--night1:#2b1f4a;--night2:#ff8f6b}
-:root[data-theme=chill] h1,:root[data-theme=chill] h2{font-family:Quicksand,Outfit,sans-serif;font-weight:700;letter-spacing:0}
-:root[data-theme=chill] .card,:root[data-theme=chill] .sum div{border-radius:20px}
-/* Hardcore Bro: black, blood red, chrome */
-:root[data-theme=rock]{--bg:#090909;--card:#141414;--card2:#1d1d1d;--ink:#f2f2f2;--mut:#a3a3a3;--line:#3a3a3a;--gold:#e10600;--gold2:#ff4b3a;--acc:#ff2a1a;--jade:#cfd3d6;--night1:#000;--night2:#3a0000}
-:root[data-theme=rock] h1{font-family:"Metal Mania",Impact,serif;font-weight:400;letter-spacing:.02em}
-:root[data-theme=rock] h2{font-family:Oswald,Impact,sans-serif;text-transform:uppercase;letter-spacing:.08em}
-:root[data-theme=rock] .card,:root[data-theme=rock] .sum div{border-radius:4px;border-color:#5a0000}
-/* Gym Bro: neon green, heavy type, no excuses */
-:root[data-theme=gym]{--bg:#0a0d0a;--card:#121812;--card2:#192219;--ink:#eaffea;--mut:#9fb89f;--line:#26402a;--gold:#39ff14;--gold2:#8dff73;--acc:#39ff14;--jade:#39ff14;--night1:#050805;--night2:#0f3a12}
-:root[data-theme=gym] h1,:root[data-theme=gym] h2{font-family:Anton,Impact,sans-serif;font-weight:400;text-transform:uppercase;letter-spacing:.04em}
-:root[data-theme=gym] .card,:root[data-theme=gym] .sum div{border-radius:6px}
-/* Beach Bro: sand, surf and sunshine (light) */
-:root[data-theme=beach]{color-scheme:light;--bg:#fff6e6;--card:#ffffff;--card2:#ffeccc;--ink:#173a4b;--mut:#587886;--line:#f0d6a6;--gold:#ff8a3d;--gold2:#d9601d;--acc:#1597c4;--jade:#0f9a7a;--night1:#0f7fb3;--night2:#4fd1e8}
-:root[data-theme=beach] h1{font-family:Pacifico,cursive;font-weight:400}
-:root[data-theme=beach] h2{font-family:Fredoka,Outfit,sans-serif;font-weight:600}
-:root[data-theme=beach] .card,:root[data-theme=beach] .sum div{border-radius:18px}
-/* Neon Bro: synthwave arcade */
-:root[data-theme=neon]{--bg:#0c0220;--card:#170a36;--card2:#220f4c;--ink:#fbeaff;--mut:#bba5dc;--line:#3c1f70;--gold:#ff2bd6;--gold2:#ff86ea;--acc:#00eaff;--jade:#00eaff;--night1:#12002e;--night2:#ff2bd6}
-:root[data-theme=neon] h1,:root[data-theme=neon] h2{font-family:Orbitron,Outfit,sans-serif;font-weight:700;letter-spacing:.04em}
-:root[data-theme=neon] .card:hover,:root[data-theme=neon] .sum div:hover{box-shadow:0 0 18px #ff2bd655}
-/* Viking Bro: northern steel and runes */
-:root[data-theme=viking]{--bg:#0e1214;--card:#172024;--card2:#1f2b30;--ink:#e9eef0;--mut:#9fb0b6;--line:#2f3f45;--gold:#c9a45c;--gold2:#e8c98a;--acc:#7fb8cf;--jade:#8fc2a8;--night1:#0b1418;--night2:#3a5560}
-:root[data-theme=viking] h1,:root[data-theme=viking] h2{font-family:"Pirata One",Cinzel,serif;font-weight:400;letter-spacing:.02em}
-:root[data-theme] .kv .big,:root[data-theme] .sum b.p,:root[data-theme] .up{color:#3ddc84!important}
-:root[data-theme=beach] .kv .big,:root[data-theme=beach] .sum b.p,:root[data-theme=beach] .up{color:#0d8a6c!important}
-:root[data-theme] .dn{color:#ff6b5b!important}
 /* ===== Item pictures: an inventory-slot tile behind every item so dark items stand out ===== */
 .hd img,td img,.mk li img,.gp-slot img,.feed img,.rowc>img,.lkc img{background:radial-gradient(circle at 50% 40%,#5a4b36,#2c2419 75%)!important;border:1px solid #6b5a3f!important;border-radius:10px!important;filter:drop-shadow(0 0 1px #fffc) drop-shadow(0 2px 2px #000a)}
 .hd img{width:68px!important;height:68px!important;padding:6px!important}
@@ -221,6 +188,45 @@ td img{width:30px!important;height:30px!important;padding:2px;vertical-align:mid
 .mk li img{width:32px!important;height:32px!important;padding:2px}
 img.det{image-rendering:auto!important;padding:4px!important}
 </style>
+<style id="gilded-obsidian">
+/* ===== Gilded Obsidian: the site theme. Polished black stone, warm gold, quiet and premium ===== */
+:root{color-scheme:dark;--bg:#0a0a0c;--card:#141317;--card2:#1b191f;--ink:#efe8d6;--mut:#a39b89;--line:#2b2720;--gold:#d8b24a;--gold2:#f2d77e;--acc:#e7c35a;--jade:#5fd39a;--night1:#07070a;--night2:#17130c}
+body{background:#0a0a0c;background-image:radial-gradient(900px 420px at 85% -8%,#2a2210 0%,transparent 60%),radial-gradient(700px 380px at -10% 20%,#15121a 0%,transparent 60%)!important}
+header{background:radial-gradient(600px 260px at 78% 0%,#3a2c0e88,transparent 70%),linear-gradient(180deg,#0d0c10,#09090b)!important;border-bottom:1px solid #2f281a}
+header h1{background:linear-gradient(180deg,#fff1c4 0%,#e6c25c 55%,#b8892a 100%);-webkit-background-clip:text;background-clip:text;color:transparent!important;text-shadow:none}
+header h1 .by{-webkit-text-fill-color:var(--gold2);color:var(--gold2)}
+.card,.sum div,.sec-hero{background:linear-gradient(180deg,#17151b,#111014)!important;border:1px solid #2c2820!important;box-shadow:inset 0 1px 0 #ffffff0a,0 6px 18px #0006}
+.card:hover{border-color:#4a3e24!important}
+.sec-hero{border-color:#3a311f!important}
+.sec-hero b{background:linear-gradient(180deg,#fff1c4,#d8b24a);-webkit-background-clip:text;background-clip:text;color:transparent!important}
+h2{color:#f0e4c2}h2::after{background:linear-gradient(90deg,#5a4a26,transparent)!important}
+button{background:linear-gradient(180deg,#f2d77e,#c99a2e)!important;color:#1a1405!important;font-weight:700;border:0;border-radius:10px;box-shadow:inset 0 1px 0 #fff7,0 2px 0 #6e5212,0 4px 12px #0007}
+button:hover{filter:brightness(1.07)}
+button.alt,.chips button.alt,#tour.alt{background:#ffffff06!important;color:#e9dfc6!important;border:1px solid #4a3f28!important;box-shadow:none;font-weight:600}
+button.alt:hover{border-color:var(--gold)!important;color:#fff!important}
+#grpBtn,#alertBtn,#helpBtn{background:#ffffff08!important;color:#efe6d0!important;border:1px solid #4a3f28!important;box-shadow:none}
+#tour{background:linear-gradient(180deg,#f2d77e,#c99a2e)!important;color:#1a1405!important}
+input,select,textarea{background:#0e0d11!important;color:var(--ink)!important;border:1px solid #332d22!important;border-radius:10px}
+input:focus,select:focus,textarea:focus{border-color:var(--gold)!important;outline:none;box-shadow:0 0 0 3px #d8b24a22}
+#mnav{background:color-mix(in srgb,#0a0a0c 90%,transparent)!important;border-bottom:1px solid #2b2720!important}
+#mnav button{background:transparent!important;box-shadow:none;color:var(--mut)!important;font-weight:600;border:1px solid transparent!important}
+#mnav button[aria-selected="true"]{color:var(--gold2)!important;border-color:#4a3e24!important;background:#d8b24a12!important}
+.subnav button{background:transparent!important;box-shadow:none;color:var(--mut)!important;border:1px solid #2b2720!important;font-weight:600}
+.subnav button[aria-pressed="true"]{color:#1a1405!important;background:linear-gradient(180deg,#f2d77e,#c99a2e)!important;border-color:transparent!important}
+.tag{border-radius:999px}
+.tag.H{background:#5fd39a1f!important;color:#7ee2ad!important;border:1px solid #5fd39a44}
+.tag.M{background:#d8b24a1f!important;color:var(--gold2)!important;border:1px solid #d8b24a44}
+.tag.L{background:#ff6b5b1a!important;color:#ff8a7d!important;border:1px solid #ff6b5b40}
+.up,.kv .big,.sum b.p{color:#5fd39a!important}.dn{color:#ff6b5b!important}
+table.bk th{color:var(--gold2);border-bottom:1px solid #3a311f}
+table.bk tr:hover td{background:#d8b24a08}
+.qm{border-color:#4a3f28!important;color:var(--gold2)!important}
+.warn{background:#d8b24a12!important;border:1px solid #4a3e24!important;color:#f0e4c2!important}
+#fbBtn{background:linear-gradient(180deg,#f2d77e,#c99a2e)!important}
+.greet{font-family:Cinzel,Georgia,serif;font-size:19px;color:#f0e4c2;margin:16px 0 0}
+.greet small{display:block;font-family:Outfit,sans-serif;font-size:14px;color:var(--mut);margin-top:2px}
+</style>
+
 <main class="w">
 <p class="warn" id="upd" hidden style="margin-top:16px"></p>
 <div class="tabs" role="tablist">
@@ -366,7 +372,7 @@ th:first-child,td:first-child{text-align:left}td a{color:inherit;font-weight:600
 </main>
 
 <script src="gear.js?v=13" defer></script>
-<script src="companion.js?v=19" defer></script>
+<script src="companion.js?v=20" defer></script>
 <script>if('serviceWorker' in navigator)window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{});let re=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(re)return;re=true;location.reload()})});</script>
 <footer class="w"><b>Overnight GE flipper</b> · built because Brett asked · prices and game data from the OSRS Wiki (CC BY-NC-SA 3.0) · not affiliated with Jagex</footer>
 <div id="toast" role="status" aria-live="polite" style="position:fixed;left:12px;bottom:12px;max-width:380px;z-index:60;display:flex;flex-direction:column;gap:8px"></div>

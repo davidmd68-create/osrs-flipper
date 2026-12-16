@@ -51,10 +51,12 @@ const GROUPS = [
   ['skills', 'Skills', 'Skills', 'Prayer potion(4)', [['overview', 'All skills'], ['skills', 'Cheapest training']]],
   ['quests', 'Quests', 'Quests', 'Holy symbol', [['goals', 'Goal planner'], ['quests', 'Quest list']]],
   ['money', 'Money', 'Money', 'Gold ore', [['runs', 'Money makers'], ['alch', 'High alch']]],
-  ['group', 'Clan', 'Clan', 'Ring of wealth', [['cnews', 'Newsboard'], ['cgoals', 'Clan goals'], ['comp', 'Competition'], ['loot', 'Loot & drops'], ['feedback', 'Feedback']]]];
+  ['group', 'Clan', 'Clan', 'Ring of wealth', [['cnews', 'Newsboard'], ['cgoals', 'Clan goals'], ['ctrade', 'Trade board'], ['csplit', 'Loot splits'], ['comp', 'Competition'], ['loot', 'Loot & drops'], ['feedback', 'Feedback']]]];
 const NEW = { home: ['Home', 'Your companion', 'Everything for your account today: progress, money, gear and your group.', 'Amulet of glory'],
   runs: ['Money makers', 'Money guide', 'Every way to make money in the game: what it pays at today\'s prices, and the skills, quests and items you need.', 'Gold ore'],
   cnews: ['Newsboard', 'Clan newsboard', 'What\'s on in the game, what the clan has planned, and what we can all do together right now.', 'Ring of wealth'],
+  ctrade: ['Trade board', 'Clan trade board', 'Buy and sell with clanmates: no GE tax, no buy limits, fair middle prices. In-game gold only.', 'Coins'],
+  csplit: ['Loot splits', 'Loot splits', 'Split group drops fairly at today\'s prices and track who has been paid.', 'Zaryte vambraces'],
   cgoals: ['Clan goals', 'Clan goals', 'Goals the whole clan works on together, with progress filled in automatically.', 'Lamp'],
   edge: ['Your edge', 'Your edge', 'What actually works for you: your own flipping record, item by item.', 'Ring of wealth'],
   skills: ['Skills', 'Skills', 'The cheapest and fastest ways to train, at today\'s prices and your levels.', 'Prayer potion(4)'],
@@ -499,8 +501,8 @@ async function renderHome() {
       .sort((a, b) => b.ts - a.ts).slice(0, 10);
   }
   await fiveMin(); const mv = moves(), L = A().LAT();
-  const tools = [['plan', 'Blue partyhat', "Brett's Corner", 'The flipping desk: plan, trades, market, results'], ['gear', 'Rune scimitar', 'Gear planner', 'Best gear for your budget: train, boss, PK'], ['bosses', 'Dragon warhammer', 'Bossing', 'Every boss ranked by GP/hour for you'], ['slayer', 'Slayer ring (8)', 'Slayer', 'Your task, its loot and your gear'], ['overview', 'Prayer potion(4)', 'All skills', 'XP to go and the cheapest way'], ['goals', 'Holy symbol', 'Goal planner', 'Every quest and level to your goal'], ['quests', 'Holy symbol', 'Quest list', 'What you can start right now'], ['runs', 'Gold ore', 'Money guide', 'Every way to make money and what it needs'], ['cnews', 'Ring of wealth', 'Clan newsboard', 'Plans, game news, what we can do together'], ['cgoals', 'Lamp', 'Clan goals', 'Goals the clan chases together'], ['alch', 'Nature rune', 'High alch', 'Profitable alchs right now'], ['loot', 'Dragon chainbody', 'Loot & drops', 'Drops, kill counts, pets'], ['comp', 'Ring of dueling(8)', 'Competition', 'This week with your group']];
-  el.innerHTML = (setupNeeded() ? setupHtml() : '') + whatsNewHtml() +
+  const tools = [['plan', 'Blue partyhat', "Brett's Corner", 'The flipping desk: plan, trades, market, results'], ['gear', 'Rune scimitar', 'Gear planner', 'Best gear for your budget: train, boss, PK'], ['bosses', 'Dragon warhammer', 'Bossing', 'Every boss ranked by GP/hour for you'], ['slayer', 'Slayer ring (8)', 'Slayer', 'Your task, its loot and your gear'], ['overview', 'Prayer potion(4)', 'All skills', 'XP to go and the cheapest way'], ['goals', 'Holy symbol', 'Goal planner', 'Every quest and level to your goal'], ['quests', 'Holy symbol', 'Quest list', 'What you can start right now'], ['runs', 'Gold ore', 'Money guide', 'Every way to make money and what it needs'], ['cnews', 'Ring of wealth', 'Clan newsboard', 'Plans, game news, what we can do together'], ['cgoals', 'Lamp', 'Clan goals', 'Goals the clan chases together'], ['ctrade', 'Coins', 'Trade board', 'Trade with clanmates, no GE tax'], ['csplit', 'Zaryte vambraces', 'Loot splits', 'Fair shares for group drops'], ['alch', 'Nature rune', 'High alch', 'Profitable alchs right now'], ['loot', 'Dragon chainbody', 'Loot & drops', 'Drops, kill counts, pets'], ['comp', 'Ring of dueling(8)', 'Competition', 'This week with your group']];
+  el.innerHTML = greetHtml() + (setupNeeded() ? setupHtml() : '') + whatsNewHtml() +
     '<div class="sum" style="margin-top:12px"><div><span>Character</span><b>' + esc(PF.rsn || 'Not set') + '</b><span>' + PF.src + (PF.when ? ' · ' + ago(PF.when) : '') + '</span></div><div><span>Combat · total level</span><b>' + combat() + ' · ' + total.toLocaleString() + '</b></div><div><span>Quests done</span><b>' + PF.done.size + '</b>' + (gs && !gs.done ? '<span>goal: ' + esc(gs.goal) + '</span>' : '') + '</div><div><span>Bond</span><b>' + fmt(L[13190] ? L[13190].high : 0) + '</b><span>' + fmt((L[13190] ? L[13190].high : 0) / 14) + ' per member day</span></div></div>' +
     '<h2>Today for you</h2><div class="plan">' + todo.map(([ic, t, v]) => '<div class="card rowc"><img src="' + IMG(iconOf(ic)) + '" alt="" style="width:36px;height:36px;object-fit:contain;flex:none"><div style="flex:1">' + t + '</div><button class="alt" data-go="' + v + '" style="min-height:36px;padding:2px 12px">Open</button></div>').join('') + '</div>' +
     (mv.dump.length ? '<h2>Market pulse</h2><p style="margin:6px 0">Dumping right now: ' + mv.dump.slice(0, 4).map(x => lk(x.m.name) + ' <span class="dn">' + pc(x.ch) + '</span>').join(' · ') + ' <a href="#" data-go="mkt">See all</a></p>' : '') +
@@ -599,8 +601,9 @@ function renderAlch() {
 // =====================================================================================
 // TESTING TOOLS: setup guide, feedback, automatic error reports, what's new
 // =====================================================================================
-const VERSION = '2026-12-16';
-const WHATS_NEW = ['Clan: a newsboard with game news, clan plans you can RSVP to, and what you can all do together', 'Clan goals: start a goal, others join, and progress fills in by itself', 'Money guide: every money maker in the game with the skills, quests and items you need', 'Gear planner: Wilderness revenant weapons and quest-unlocked gear',
+const VERSION = '2026-12-16b';
+const WHATS_NEW = ['New look: Gilded Obsidian', 'Clan trade board: buy and sell with clanmates with no GE tax or buy limits', 'Loot splits for group drops, and flip claims so clanmates don\'t bid against each other',
+  'Clan: a newsboard with game news, clan plans you can RSVP to, and what you can all do together', 'Clan goals: start a goal, others join, and progress fills in by itself', 'Money guide: every money maker in the game with the skills, quests and items you need', 'Gear planner: Wilderness revenant weapons and quest-unlocked gear',
   'Home dashboard: what to do today, market pulse and your group\'s activity',
   'Planner: Skills (cost per XP), Goals (quest tree to Monkey Madness II and more), Slayer, Gear with boss GP/hour',
   'Money makers with run timers, dumps and spikes, game news, and a fill check on every flip',
@@ -931,8 +934,107 @@ function drawMM(F) {
   $('mm-list').innerHTML = (list.slice(0, F.n).map(card).join('') || '<p class="card" style="margin-top:8px">Nothing matches. Try Everything or clear the search.</p>') + (list.length > F.n ? '<button class="alt" data-mmmore="1" style="margin-top:10px">Show 30 more (' + (list.length - F.n) + ' left)</button>' : '');
 }
 
+// =====================================================================================
+// CLAN BENEFITS: member trade board, loot splits, flip claims
+// All trades happen in the game's own trade window, for in-game gold only. No real money, ever.
+// =====================================================================================
+const live = n => { const m = itemCI(n), l = m && A().LAT()[m.id]; return m && l ? { m, hi: l.high || l.low || 0, lo: l.low || l.high || 0 } : null; };
+const fairPrice = n => { const x = live(n); return x ? Math.round((x.hi + x.lo) / 2) : 0; };
+const SAFE = '<p class="warn" style="margin-top:12px;font-size:14px">In-game gold only, never real money. Trade in the game\'s own trade window and check the second screen before accepting. No "trust trades" or lending.</p>';
+async function renderClanTrade() {
+  const el = $('ctrade-body'), G = A().G(), mine = me();
+  if (!G.on) { el.innerHTML = '<p class="warn">Turn on <b>Clan sync</b> at the top to use the trade board.</p>'; return; }
+  const list = ((await stateGet('clan_trades')) || []).filter(t => !t.done).sort((a, b) => b.ts - a.ts);
+  const row = t => { const x = live(t.item), tax = A().tax(t.price), save = tax * t.qty, vsBuy = x ? (x.hi - t.price) * t.qty : 0;
+    return '<div class="card" style="margin-top:8px"><div style="display:flex;gap:10px;align-items:center">' + iconTag(x ? x.m.name : 'Coins') + '<div style="flex:1"><h3 style="margin:0">' + (t.side === 'sell' ? 'Selling ' : 'Buying ') + t.qty.toLocaleString() + ' × ' + lk(t.item) + '</h3>' +
+      '<small style="color:var(--mut)">' + esc(t.who) + ' · ' + ago(t.ts) + ' · ' + t.price.toLocaleString() + ' gp each (' + fmt(t.price * t.qty) + ')' + (x ? ' · GE now ' + x.lo.toLocaleString() + ' to ' + x.hi.toLocaleString() : '') + '</small>' + (t.note ? '<p style="margin:4px 0 0;font-size:14px">' + esc(t.note) + '</p>' : '') + '</div></div>' +
+      '<p style="margin:8px 0 0;font-size:14px">' + (save > 0 ? 'Seller skips <b class="up">' + fmt(save) + '</b> of GE tax' : 'No GE tax at this price') + (vsBuy > 0 ? ' · buyer pays <b class="up">' + fmt(vsBuy) + '</b> less than buying instantly' : '') + ' · no buy limit.</p>' +
+      (t.taker ? '<p style="margin:6px 0 0;font-size:14px"><b>' + esc(t.taker) + '</b> is taking it. Meet in game and trade.</p>' : '') +
+      '<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">' + (t.who !== mine && !t.taker ? '<button data-ctake="' + t.id + '">' + (t.side === 'sell' ? 'I\'ll buy it' : 'I\'ll sell it') + '</button>' : '') + (t.taker === mine ? '<button class="alt" data-ctake="' + t.id + '">Back out</button>' : '') +
+      (t.who === mine ? '<button class="alt" data-cdone="' + t.id + '">Traded, close it</button><button class="alt" data-cdel="' + t.id + '">Remove</button>' : '') + '</div></div>'; };
+  el.innerHTML = '<p style="margin-top:12px">Trade with clanmates instead of the GE: the seller skips the 2% GE tax, the buyer skips the buy limit and the wait, and you both get a fair middle price.</p>' + SAFE +
+    '<details class="card" id="ct-new" style="margin-top:12px"' + (list.length ? '' : ' open') + '><summary style="cursor:pointer;font-weight:700">Post a trade</summary><div class="chips" style="margin-top:10px"><button data-ctside="sell">I\'m selling</button><button class="alt" data-ctside="buy">I\'m buying</button></div>' +
+    '<div class="f" style="margin-top:8px"><label>Item<input id="ct-item" list="ct-items" autocomplete="off" placeholder="e.g. Abyssal whip"></label><label>How many<input id="ct-qty" inputmode="numeric" value="1"></label><label>Price each (gp)<input id="ct-price" inputmode="numeric"></label><label>Note (optional)<input id="ct-note" maxlength="120" placeholder="e.g. on after 8pm, world 330"></label></div>' +
+    '<p id="ct-hint" style="margin:6px 0 0;font-size:14px;color:var(--mut)">Pick an item and we\'ll fill in the fair middle price.</p><div style="display:flex;gap:8px;margin-top:10px"><button id="ct-add">Post it</button><span id="ct-msg" style="align-self:center;color:var(--mut)"></span></div></details>' +
+    '<datalist id="ct-items"></datalist><h2>Open trades</h2>' + (list.map(row).join('') || '<p>No open trades. Post the first one.</p>');
+  let side = 'sell';
+  el.querySelectorAll('[data-ctside]').forEach(b => b.onclick = () => { side = b.dataset.ctside; el.querySelectorAll('[data-ctside]').forEach(x => x.className = x === b ? '' : 'alt'); });
+  const item = $('ct-item');
+  item.onfocus = () => { if (!$('ct-items').children.length) $('ct-items').innerHTML = A().map().filter(m => A().LAT()[m.id]).map(m => '<option value="' + esc(m.name) + '">').join(''); };
+  item.onchange = () => { const x = live(item.value); if (!x) { $('ct-hint').textContent = 'Pick an item from the list.'; return; } $('ct-price').value = fairPrice(item.value);
+    $('ct-hint').innerHTML = 'Fair middle price ' + fairPrice(item.value).toLocaleString() + ' gp (GE instant sell ' + x.lo.toLocaleString() + ', instant buy ' + x.hi.toLocaleString() + ').'; };
+  $('ct-add').onclick = async () => { const x = live(item.value), qty = Math.round(+$('ct-qty').value), price = Math.round(+String($('ct-price').value).replace(/[^\d]/g, '')), msg = $('ct-msg');
+    if (!x) return msg.textContent = 'Pick an item from the list.'; if (!(qty > 0)) return msg.textContent = 'Enter how many.'; if (!(price > 0)) return msg.textContent = 'Enter a price.';
+    msg.textContent = 'Posting…'; const t = { id: Date.now() + Math.floor(Math.random() * 1000), side, item: x.m.name, qty, price, note: $('ct-note').value.trim().slice(0, 120), who: mine, ts: Date.now() };
+    await clanEdit('clan_trades', l => { l.push(t); l.splice(0, Math.max(0, l.length - 200)); }); A().toast('Trade posted.'); renderClanTrade(); };
+}
+const BIG_SOURCES = /chambers of xeric|theatre of blood|tombs of amascut|nex|nightmare|corporeal|hueycoatl|royal titans|nightmare|god wars|kree|graardor|zilyana|k'ril|callisto|vet'ion|venenatis|scorpia|chaos elemental|wintertodt|tempoross|guardians of the rift/i;
+async function renderClanSplit() {
+  const el = $('csplit-body'), G = A().G(), mine = me();
+  if (!G.on) { el.innerHTML = '<p class="warn">Turn on <b>Clan sync</b> at the top to split loot.</p>'; return; }
+  const [ev, saved] = await Promise.all([events(), stateGet('clan_splits')]), ps = people();
+  const drops = ev.filter(e => e.type === 'LOOT' && BIG_SOURCES.test(e.data.source || '')).sort((a, b) => b.ts - a.ts).slice(0, 15)
+    .flatMap(e => (e.data.items || []).filter(x => (x.priceEach || 0) * (x.quantity || 0) >= 100000).map(x => ({ e, x })));
+  const open = (saved || []).filter(s => !s.closed).sort((a, b) => b.ts - a.ts);
+  const splitCard = s => { const paid = s.paid || {}, owed = s.who.filter(w => w !== s.holder);
+    return '<div class="card" style="margin-top:8px"><div style="display:flex;gap:10px;align-items:center">' + iconTag(s.item) + '<div style="flex:1"><h3 style="margin:0">' + (s.qty > 1 ? s.qty + ' × ' : '') + lk(s.item) + ' <small style="color:var(--mut);font-weight:400">from ' + esc(s.src || 'a group kill') + '</small></h3><small style="color:var(--mut)">' + esc(s.holder) + ' has it · worth ' + fmt(s.value) + ' after tax · ' + s.who.length + ' ways · ' + ago(s.ts) + '</small></div><b style="font-size:20px" class="up">' + fmt(s.share) + '</b></div>' +
+      '<p style="margin:8px 0 0;font-size:14px">' + esc(s.holder) + ' sells it and pays each person <b>' + s.share.toLocaleString() + ' gp</b>:</p><div class="chips" style="margin-top:6px">' + owed.map(w => '<span class="tag ' + (paid[w] ? 'H' : 'M') + '">' + esc(w) + (paid[w] ? ' paid ✓' : ' waiting') + '</span>' + (s.holder === mine && !paid[w] ? '<button class="alt" style="min-height:28px;padding:2px 8px;font-size:12px" data-cspaid="' + s.id + '|' + esc(w) + '">Mark paid</button>' : '')).join(' ') + '</div>' +
+      (s.holder === mine || s.by === mine ? '<div style="margin-top:8px"><button class="alt" data-csclose="' + s.id + '">' + (owed.every(w => paid[w]) ? 'All paid, close it' : 'Close') + '</button></div>' : '') + '</div>'; };
+  el.innerHTML = '<p style="margin-top:12px">Group bosses and raids drop one big item for the whole team. The usual way is a split: whoever got the drop sells it and pays everyone an equal share. This works it out at today\'s GE price after tax and tracks who has been paid.</p>' + SAFE +
+    (open.length ? '<h2>Open splits</h2>' + open.map(splitCard).join('') : '') +
+    '<h2>Split a drop</h2><div class="card" id="cs-card">' + (drops.length ? '<p style="margin:0 0 8px;font-size:14px">Recent group drops from Dink (tap one to fill it in):</p><div class="chips">' + drops.slice(0, 10).map(({ e, x }, i) => '<button class="alt" data-csdrop="' + i + '">' + esc(e.person) + ': ' + esc(x.name) + '</button>').join('') + '</div>' : '<p style="margin:0 0 8px;font-size:14px;color:var(--mut)">Group drops show up here once Dink sends loot from raids and group bosses. You can also type one in.</p>') +
+    '<div class="f" style="margin-top:8px"><label>Item<input id="cs-item" list="ct-items2" autocomplete="off" placeholder="e.g. Zaryte vambraces"></label><label>How many<input id="cs-qty" inputmode="numeric" value="1"></label><label>Who got it<select id="cs-holder">' + ps.map(p => '<option' + (p === mine ? ' selected' : '') + '>' + esc(p) + '</option>').join('') + '</select></label><label>Where from<input id="cs-src" maxlength="60" placeholder="e.g. Nex"></label></div>' +
+    '<p style="margin:10px 0 4px;font-weight:600">Who was there</p><div class="chips" id="cs-who">' + ps.map(p => '<label style="flex-direction:row;align-items:center;gap:6px;font-weight:400"><input type="checkbox" value="' + esc(p) + '" checked style="width:18px;height:18px;min-height:0"> ' + esc(p) + '</label>').join('') + '<label style="flex-direction:row;align-items:center;gap:6px;font-weight:400">+ others not on the site <input id="cs-extra" inputmode="numeric" value="0" style="width:60px"></label></div>' +
+    '<p id="cs-out" style="margin:10px 0 0;font-size:16px"></p><div style="display:flex;gap:8px;margin-top:10px"><button id="cs-save">Post this split</button><span id="cs-msg" style="align-self:center;color:var(--mut)"></span></div><datalist id="ct-items2"></datalist></div>';
+  const calc = () => { const x = live($('cs-item').value), qty = Math.max(1, Math.round(+$('cs-qty').value || 1)), who = [...el.querySelectorAll('#cs-who input[type=checkbox]:checked')].map(i => i.value), extra = Math.max(0, Math.round(+$('cs-extra').value || 0)), n = who.length + extra;
+    if (!x || !n) { $('cs-out').textContent = x ? 'Tick who was there.' : 'Pick the item.'; return null; }
+    const each = x.lo - A().tax(x.lo), value = each * qty, share = Math.floor(value / n);
+    $('cs-out').innerHTML = 'Worth <b>' + fmt(value) + '</b> after GE tax (instant-sell ' + x.lo.toLocaleString() + ' each). <b class="up">' + share.toLocaleString() + ' gp</b> each, ' + n + ' ways.';
+    return { item: x.m.name, qty, value, share, who, extra }; };
+  $('cs-card').addEventListener('input', calc); $('cs-card').addEventListener('change', calc);
+  $('cs-item').onfocus = () => { if (!$('ct-items2').children.length) $('ct-items2').innerHTML = A().map().filter(m => A().LAT()[m.id]).map(m => '<option value="' + esc(m.name) + '">').join(''); };
+  el.querySelectorAll('[data-csdrop]').forEach(b => b.onclick = () => { const d = drops[+b.dataset.csdrop]; $('cs-item').value = d.x.name; $('cs-qty').value = d.x.quantity || 1; $('cs-holder').value = d.e.person; $('cs-src').value = d.e.data.source || ''; calc(); });
+  $('cs-save').onclick = async () => { const r = calc(), msg = $('cs-msg'); if (!r) return msg.textContent = 'Fill in the item and who was there.';
+    const s = { id: Date.now() + Math.floor(Math.random() * 1000), ...r, holder: $('cs-holder').value, src: $('cs-src').value.trim().slice(0, 60), by: mine, ts: Date.now(), paid: {} };
+    if (!s.who.includes(s.holder)) s.who.push(s.holder);
+    msg.textContent = 'Posting…'; await clanEdit('clan_splits', l => { l.push(s); l.splice(0, Math.max(0, l.length - 200)); }); A().toast('Split posted.'); renderClanSplit(); };
+}
+// Flip claims: two clanmates bidding on the same item push its price up for both. Claim it, and everyone else sees it on their plan.
+let CLAIMS = { v: {}, t: 0 };
+async function claims(force) { if (!A().G().on) return {}; if (force || Date.now() - CLAIMS.t > 60e3) { CLAIMS = { v: (await stateGet('flip_claims')) || {}, t: Date.now() }; } const now = Date.now(); for (const k of Object.keys(CLAIMS.v)) if (now - CLAIMS.v[k].ts > 12 * HOUR) delete CLAIMS.v[k]; return CLAIMS.v; }
+async function annotateClaims(force) {
+  if (!A().G().on) return; const C = await claims(force), mine = me();
+  for (const c of document.querySelectorAll('#plan .card')) {
+    const btn = c.querySelector('[data-placed]'); if (!btn) continue; const id = btn.dataset.placed, cl = C[id];
+    let el = c.querySelector('.claimchk'); if (!el) { el = document.createElement('p'); el.className = 'claimchk'; el.style.cssText = 'font-size:13px;margin:6px 0 0'; const act = c.querySelector('.act'); (act || btn).after(el); }
+    el.innerHTML = !cl ? '<a href="#" data-claim="' + id + '">Claim this flip</a> <span style="color:var(--mut)">so clanmates don\'t bid against you</span>'
+      : cl.who === mine ? '<span class="tag H">You claimed this</span> <a href="#" data-claim="' + id + '">Release</a>'
+      : '<span class="tag M">' + esc(cl.who) + ' is flipping this</span> <span style="color:var(--mut)">(' + ago(cl.ts) + '). Bidding too raises the price for both of you; pick another if you can.</span>';
+  }
+}
+document.addEventListener('click', async e => {
+  const t = e.target.closest('[data-ctake],[data-cdone],[data-cdel],[data-cspaid],[data-csclose],[data-claim]'); if (!t) return; e.preventDefault();
+  const mine = me(); if (!mine) return A().toast('Pick your name in Home → Get set up first.');
+  try {
+    if (t.dataset.ctake) { const id = +t.dataset.ctake; await clanEdit('clan_trades', l => { const x = l.find(y => y.id === id); if (x) x.taker = x.taker === mine ? '' : (x.taker || mine); }); renderClanTrade(); }
+    if (t.dataset.cdone) { const id = +t.dataset.cdone; await clanEdit('clan_trades', l => { const x = l.find(y => y.id === id && y.who === mine); if (x) x.done = Date.now(); }); A().toast('Closed. Nice trade.'); renderClanTrade(); }
+    if (t.dataset.cdel) { const id = +t.dataset.cdel; await clanEdit('clan_trades', l => { const i = l.findIndex(y => y.id === id && y.who === mine); if (i >= 0) l.splice(i, 1); }); renderClanTrade(); }
+    if (t.dataset.cspaid) { const [id, w] = t.dataset.cspaid.split('|'); await clanEdit('clan_splits', l => { const s = l.find(y => y.id === +id); if (s) { s.paid = s.paid || {}; s.paid[w] = Date.now(); } }); renderClanSplit(); }
+    if (t.dataset.csclose) { const id = +t.dataset.csclose; await clanEdit('clan_splits', l => { const s = l.find(y => y.id === id); if (s) s.closed = Date.now(); }); renderClanSplit(); }
+    if (t.dataset.claim) { const id = t.dataset.claim; const C = (await stateGet('flip_claims')) || {}; if (C[id] && C[id].who === mine) delete C[id]; else if (!C[id] || Date.now() - C[id].ts > 12 * HOUR) C[id] = { who: mine, ts: Date.now() }; await statePut('flip_claims', C); await annotateClaims(true); }
+  } catch (err) { A().toast('Could not save: ' + err.message); }
+}, true);
+// Home greeting in the house voice: warm, game-literate, short.
+function greetHtml() {
+  const G = A().G(), raw = G.me || PF.rsn || '', name = raw ? raw.replace(/\b\w/g, c => c.toUpperCase()) : 'adventurer';
+  const lines = [['Welcome back, ' + name + '.', 'Your bank misses you. Your GE slots miss you more.'], ['Good to see you, ' + name + '.', 'The Grand Exchange didn\'t sleep. Neither did your offers.'],
+    ['Back again, ' + name + '.', 'Gielinor saved you a seat.'], ['Hey ' + name + '.', 'Coffee first, then gold.'], ['Welcome back, ' + name + '.', 'Your clan has been busy. Here\'s what matters today.']];
+  const [a, b] = lines[Math.floor(Date.now() / DAY) % lines.length];
+  return '<p class="greet">' + esc(a) + '<small>' + esc(b) + '</small></p>';
+}
+
 // ---------- Renderers, events, startup ----------
-const RENDER = { bosses: renderBosses, pk: renderPk, overview: renderOverview, quests: renderQuests, alch: renderAlch, feedback: renderFeedback, home: renderHome, edge: renderEdge, runs: renderRuns, cnews: renderClanNews, cgoals: renderClanGoals, skills: renderSkills, goals: renderGoals, slayer: renderSlayer, comp: renderComp, loot: renderLoot, mkt: renderMarketExtras, plan: () => setTimeout(annotateFills, 300), morn: () => setTimeout(annotateFills, 300) };
+const RENDER = { bosses: renderBosses, pk: renderPk, overview: renderOverview, quests: renderQuests, alch: renderAlch, feedback: renderFeedback, home: renderHome, edge: renderEdge, runs: renderRuns, cnews: renderClanNews, cgoals: renderClanGoals, ctrade: renderClanTrade, csplit: renderClanSplit, skills: renderSkills, goals: renderGoals, slayer: renderSlayer, comp: renderComp, loot: renderLoot, mkt: renderMarketExtras, plan: () => { setTimeout(annotateFills, 300); setTimeout(() => annotateClaims(), 900); }, morn: () => setTimeout(annotateFills, 300) };
 document.addEventListener('click', async e => {
   const t = e.target.closest('[data-go],[data-edgewho],[data-lootwho],[data-rundone],[data-skgo],[data-slgear],[data-bsort],[data-pkplan],[data-gptrain],[data-qf],[data-setgoal]'); if (!t) return;
   if (t.dataset.bsort) { S.set('boss_sort', t.dataset.bsort); if (BOSS_CACHE) drawBosses(BOSS_CACHE.rows); }
@@ -948,7 +1050,7 @@ document.addEventListener('click', async e => {
   if (t.dataset.slgear) { go('gear'); if (window.GP && GP.setTarget) GP.setTarget(t.dataset.slgear); }
 }, true);
 function observe() {
-  const mo = new MutationObserver(() => { if (CUR === 'plan' || CUR === 'morn') setTimeout(annotateFills, 200); });
+  const mo = new MutationObserver(() => { if (CUR === 'plan' || CUR === 'morn') { setTimeout(annotateFills, 200); setTimeout(() => annotateClaims(), 700); } });
   for (const id of ['plan', 'g-open']) { const n = $(id); if (n) mo.observe(n, { childList: true }); }
 }
 const THEME_FONTS = { chill: 'Quicksand:wght@700', rock: 'Metal+Mania&family=Oswald:wght@600', gym: 'Anton', beach: 'Pacifico&family=Fredoka:wght@600', neon: 'Orbitron:wght@700', viking: 'Pirata+One' };
@@ -959,7 +1061,7 @@ function applyTheme(t) {
   const sel = $('themeSel'); if (sel) sel.value = t || '';
 }
 async function init() {
-  applyTheme(S.get('theme', '')); const ts = $('themeSel'); if (ts) ts.onchange = () => applyTheme(ts.value);
+  delete document.documentElement.dataset.theme; S.set('theme', '');   // one site theme now: Gilded Obsidian
   for (let i = 0; i < 100 && !(A() && A().map().length); i++) await new Promise(r => setTimeout(r, 200));   // wait for item data
   buildNav(); observe(); feedbackButton(); await loadRsnMap();
   const want = location.hash.replace('#', ''); go(want && $('t-' + want) ? want : 'home');
