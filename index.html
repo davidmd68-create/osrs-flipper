@@ -109,14 +109,14 @@ footer b{font-family:Cinzel,serif;color:var(--gold2)}
 </details>
 <div id="st">Loading live prices…</div>
 <div id="grpBox" hidden style="margin-top:12px;background:#ffffffd9;color:#10223a;border-radius:12px;padding:12px;max-width:640px">
-<b>Group sync</b> — everyone's RuneLite trades (via the Dink plugin) show up here automatically.
+<b>Clan sync</b> — everyone's RuneLite trades (via the Dink plugin) show up here automatically.
 <div class="f" style="margin-top:8px"><label>Group code<input id="g-code" autocomplete="off" placeholder="from Dave"></label><label>I am<select id="g-me"><option value="">Pick after connecting</option></select></label></div>
 <div class="row" style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><button id="g-save">Connect</button><button class="alt" id="g-off" style="color:#10223a;border-color:#10223a55">Turn off</button></div>
 <p id="g-msg" style="margin:6px 0 0;font-size:14px"></p>
 <div id="g-slots" style="margin-top:8px;font-size:14px"></div>
 <details style="margin-top:6px"><summary style="color:#10223a">Advanced</summary><label style="margin-top:6px">Tracker address<input id="g-url" placeholder="https://…workers.dev"></label></details>
 </div>
-<label style="display:inline-flex;flex-direction:row;align-items:center;gap:6px;margin:10px 8px 0 0;font-weight:600;font-size:14px;color:inherit">Theme <select id="themeSel" style="min-height:40px;padding:4px 8px"><option value="">Night Market</option><option value="chill">Chill Bro</option><option value="rock">Hardcore Bro</option><option value="gym">Gym Bro</option><option value="beach">Beach Bro</option><option value="neon">Neon Bro</option><option value="viking">Viking Bro</option></select></label><button class="alt" id="helpBtn" type="button" style="margin-top:10px">How it works</button><button id="tour" style="margin-top:10px;background:var(--gold);color:#1d1606">Take the tour</button> <button id="grpBtn" style="margin-top:10px;background:#10223a">Group sync: off</button> <button id="alertBtn" style="margin-top:10px;background:#10223a">Turn on alerts</button>
+<label style="display:inline-flex;flex-direction:row;align-items:center;gap:6px;margin:10px 8px 0 0;font-weight:600;font-size:14px;color:inherit">Theme <select id="themeSel" style="min-height:40px;padding:4px 8px"><option value="">Night Market</option><option value="chill">Chill Bro</option><option value="rock">Hardcore Bro</option><option value="gym">Gym Bro</option><option value="beach">Beach Bro</option><option value="neon">Neon Bro</option><option value="viking">Viking Bro</option></select></label><button class="alt" id="helpBtn" type="button" style="margin-top:10px">How it works</button><button id="tour" style="margin-top:10px;background:var(--gold);color:#1d1606">Take the tour</button> <button id="grpBtn" style="margin-top:10px;background:#10223a">Clan sync: off</button> <button id="alertBtn" style="margin-top:10px;background:#10223a">Turn on alerts</button>
 </div></header>
 
 <style>
@@ -260,7 +260,7 @@ img.det{image-rendering:auto!important;padding:4px!important}
 
 <section id="v-brett" hidden>
 <style>.bc-hero{background:linear-gradient(135deg,#ff7a1a22,#4fb3e822);border:1px solid var(--line);border-radius:16px;padding:18px;margin-top:16px}.bc-hero h2{margin:0 0 4px}.feed li{list-style:none;display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}.feed{padding:0;margin:0}.feed img{width:28px;height:28px;object-fit:contain}</style>
-<p class="warn" id="bc-off" hidden>Turn on <b>Group sync</b> (button at the top) to see Brett's flips and picks.</p>
+<p class="warn" id="bc-off" hidden>Turn on <b>Clan sync</b> (button at the top) to see Brett's flips and picks.</p>
 <div id="bc-on" hidden>
 <h2>Brett's picks<span class="qm" tabindex="0" role="button" aria-label="About Brett's picks">?<span class="tipbox">Items Brett recommends. They get a <b>Brett's pick</b> tag everywhere on the site.</span></span></h2>
 <div class="f" style="max-width:820px"><label>Item<input id="bp-item" list="bp-items" placeholder="Start typing an item" autocomplete="off"></label><label>Why (optional)<input id="bp-note" placeholder="e.g. dips every night"></label><label>&nbsp;<button id="bp-add">Post pick</button></label></div><datalist id="bp-items"></datalist><p id="bp-msg" style="font-size:14px"></p>
@@ -366,7 +366,7 @@ th:first-child,td:first-child{text-align:left}td a{color:inherit;font-weight:600
 </main>
 
 <script src="gear.js?v=13" defer></script>
-<script src="companion.js?v=14" defer></script>
+<script src="companion.js?v=15" defer></script>
 <script>if('serviceWorker' in navigator)window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{});let re=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(re)return;re=true;location.reload()})});</script>
 <footer class="w"><b>Overnight GE flipper</b> · built because Brett asked · prices and game data from the OSRS Wiki (CC BY-NC-SA 3.0) · not affiliated with Jagex</footer>
 <div id="toast" role="status" aria-live="polite" style="position:fixed;left:12px;bottom:12px;max-width:380px;z-index:60;display:flex;flex-direction:column;gap:8px"></div>
@@ -673,7 +673,7 @@ document.addEventListener('click',e=>{const t=e.target;
  if(t.dataset.isflip){const [p,id]=t.dataset.isflip.split('|');rulesEdit(R=>{rmFrom(R.notflip,p,+id);addTo(R.invest,p,+id)})}});
 async function gFetch(path,opt={}){const r=await fetch(G.url.replace(/\/$/,'')+path,{...opt,headers:{'x-group':G.code,...(opt.headers||{})}});if(r.status===401)throw new Error('Wrong group code');if(!r.ok)throw new Error('Tracker error '+r.status);return r.json()}
 async function gSync(){if(!G.on||!G.url||!G.code)return;try{const j=await gFetch('/api/trades?since='+G.last);if(j.trades.length){const seen=new Set(G.trades.map(t=>t.id));for(const t of j.trades)if(!seen.has(t.id))G.trades.push(t);G.last=Math.max(...G.trades.map(t=>t.ts))}G.err='';gRender()}catch(e){G.err=e.message;gLabel()}}
-function gLabel(){$('grpBtn').textContent=G.on?(G.err?'Group sync: problem':'Group sync: on'+(G.me?' ('+G.me+')':'')):'Group sync: off'}
+function gLabel(){$('grpBtn').textContent=G.on?(G.err?'Clan sync: problem':'Clan sync: on'+(G.me?' ('+G.me+')':'')):'Clan sync: off'}
 function gFilterChips(){const names=['All',...new Set([...G.people.map(p=>p.name),...G.trades.map(t=>t.person)])];document.querySelectorAll('.g-filter').forEach(el=>el.innerHTML=names.map(n=>'<button data-gwho="'+esc(n)+'"'+(G.who===n?' style="outline:3px solid var(--acc)"':'')+'>'+esc(n)+'</button>').join(''))}
 function gRender(){gLabel();try{bcRender()}catch{};const on=G.on&&G.url&&G.code;$('g-morn').hidden=!on;$('g-hist').hidden=!on;if($('ledger-box'))$('ledger-box').open=!on;if(!on)return;gFilterChips();
  const GD=gData(),D=GD.D,mine=x=>G.who==='All'||x.person===G.who;
@@ -693,7 +693,7 @@ $('g-save').onclick=gConnect;
 function slotsUI(){const el=$('g-slots');if(!G.on||!G.me){el.innerHTML='';return}const cur=RULES.slots[G.me]||[];
  el.innerHTML='<b>My flip slots</b> (optional): only trades in these GE slots count as flips. Leave all unticked to count every slot.<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:6px">'+[1,2,3,4,5,6,7,8].map(n=>'<label style="flex-direction:row;align-items:center;gap:4px;font-weight:400"><input type="checkbox" data-slot="'+n+'" style="min-height:0;width:18px;height:18px"'+(cur.includes(n)?' checked':'')+'> '+n+'</label>').join('')+'</div>'}
 document.addEventListener('change',e=>{const t=e.target;if(t.dataset.slot===undefined||!G.me)return;const n=+t.dataset.slot,on=t.checked;rulesEdit(R=>{R.slots[G.me]=R.slots[G.me]||[];on?addTo(R.slots,G.me,n):rmFrom(R.slots,G.me,n)})});$('g-me').onchange=()=>{G.me=$('g-me').value;S.set('g_me',G.me);gLabel();slotsUI();gRender()};
-$('g-off').onclick=()=>{G.on=0;S.set('g_on',0);gRender();$('g-msg').textContent='Group sync is off on this device.'};
+$('g-off').onclick=()=>{G.on=0;S.set('g_on',0);gRender();$('g-msg').textContent='Clan sync is off on this device.'};
 document.addEventListener('click',e=>{const t=e.target;if(t.dataset.gwho){G.who=t.dataset.gwho;gRender()}if(t.dataset.gbrett){const nm=[...new Set([...G.people.map(p=>p.name),...G.trades.map(x=>x.person)])].find(n=>/brett/i.test(n));if(nm)G.who=nm;gRender();$('t-'+t.dataset.gbrett).click();window.scrollTo({top:0,behavior:'smooth'})}});
 gLabel();if(G.on)gFetch('/api/people').then(j=>{G.people=j.people;gRender()}).catch(()=>{});
 // ---------- Brett's Corner ----------
@@ -753,7 +753,7 @@ const TOUR=[
 ['#helpBtn','How it works','How prices, confidence and the self-check work, any time.','plan'],
 ['#v-skills .sec-hero','Skills','The cheapest and fastest ways to train any skill at today\'s prices, filtered to your levels.','skills'],
 ['#v-goals .sec-hero','Goals','Pick a quest (like Monkey Madness II) to see every quest and level still in the way.','goals'],
-['#v-runs .sec-hero','Money makers','Daily and weekly runs with timers, plus every money maker you can do, re-priced live.','runs'],
+['#v-runs .sec-hero','Money guide','Your daily runs with timers, then every money maker in the game. Tap one to see what it needs and what it pays.','runs'],
 ['#mcheck','Before a real trade','Check each price in the GE window before you place the offer. If it is far from the buy price shown, skip the item. That\'s it. Good luck!','plan']];
 let ti=0;const showView=v=>$('t-'+v).click();$('helpBtn').onclick=()=>{$('t-help').click();window.scrollTo({top:0,behavior:'smooth'})};
 function tour(i){document.querySelectorAll('.hl').forEach(e=>e.classList.remove('hl'));if(i<0||i>=TOUR.length){$('tv').hidden=true;S.set('toured',1);return}

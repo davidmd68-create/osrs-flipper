@@ -51,9 +51,11 @@ const GROUPS = [
   ['skills', 'Skills', 'Skills', 'Prayer potion(4)', [['overview', 'All skills'], ['skills', 'Cheapest training']]],
   ['quests', 'Quests', 'Quests', 'Holy symbol', [['goals', 'Goal planner'], ['quests', 'Quest list']]],
   ['money', 'Money', 'Money', 'Gold ore', [['runs', 'Money makers'], ['alch', 'High alch']]],
-  ['group', 'Group', 'Group', 'Ring of wealth', [['comp', 'Competition'], ['loot', 'Loot & drops'], ['feedback', 'Feedback']]]];
+  ['group', 'Clan', 'Clan', 'Ring of wealth', [['cnews', 'Newsboard'], ['cgoals', 'Clan goals'], ['comp', 'Competition'], ['loot', 'Loot & drops'], ['feedback', 'Feedback']]]];
 const NEW = { home: ['Home', 'Your companion', 'Everything for your account today: progress, money, gear and your group.', 'Amulet of glory'],
-  runs: ['Money makers', 'Money makers', 'Daily and weekly runs with timers, and every money maker you can do, ranked at today\'s prices.', 'Gold ore'],
+  runs: ['Money makers', 'Money guide', 'Every way to make money in the game: what it pays at today\'s prices, and the skills, quests and items you need.', 'Gold ore'],
+  cnews: ['Newsboard', 'Clan newsboard', 'What\'s on in the game, what the clan has planned, and what we can all do together right now.', 'Ring of wealth'],
+  cgoals: ['Clan goals', 'Clan goals', 'Goals the whole clan works on together, with progress filled in automatically.', 'Lamp'],
   edge: ['Your edge', 'Your edge', 'What actually works for you: your own flipping record, item by item.', 'Ring of wealth'],
   skills: ['Skills', 'Skills', 'The cheapest and fastest ways to train, at today\'s prices and your levels.', 'Prayer potion(4)'],
   goals: ['Goals', 'Goals', 'Pick a quest goal and see every quest and level still in the way.', 'Holy symbol'],
@@ -140,7 +142,7 @@ function edgeStats(fl) {
 }
 function renderEdge() {
   const G = A().G(), el = $('edge-body');
-  if (!G.on) { el.innerHTML = '<p class="warn">Turn on <b>Group sync</b> at the top to see your own record. Flips are recorded automatically by Dink.</p>'; return; }
+  if (!G.on) { el.innerHTML = '<p class="warn">Turn on <b>Clan sync</b> at the top to see your own record. Flips are recorded automatically by Dink.</p>'; return; }
   const who = S.get('edge_who', me() || 'All'), ps = people();
   const fl = flipsFor(who), st = edgeStats(fl).sort((a, b) => b.p - a.p);
   const tot = fl.reduce((a, f) => a + f.p, 0), wins = fl.filter(f => f.p > 0).length, tax = st.reduce((a, e) => a + e.tax, 0);
@@ -325,30 +327,6 @@ function mmgProfit(g) {
   return { live: o.live - i.live, consistent, miss: o.miss + i.miss };
 }
 const recurMs = s => { const m = String(s).toLowerCase().match(/([\d.]+)\s*(minute|hour|day|week)/); if (!m) return /daily|day/.test(s) ? DAY : /week/.test(s) ? 7 * DAY : null; return +m[1] * { minute: 6e4, hour: HOUR, day: DAY, week: 7 * DAY }[m[2]]; };
-async function renderRuns() {
-  const el = $('runs-body'); await profile(); const mm = await load('mmg'); if (!mm) { el.innerHTML = '<p>Money-making data is still building. Check back in a few minutes.</p>'; return; }
-  const RT = S.get('runs', {}), memOnly = S.get('mm_f2p', 0);
-  const runs = [], all = [];
-  for (const g of mm) {
-    if (memOnly && g.mem) continue;
-    const pr = mmgProfit(g); if (!pr.consistent) continue;          // only show guides whose maths we can reproduce exactly
-    const rq = await reqCheck(g);
-    const x = { g, pr, rq };
-    if (g.rec) runs.push(x); else all.push(x);
-  }
-  runs.sort((a, b) => (b.rq.ok - a.rq.ok) || b.pr.live - a.pr.live);
-  all.sort((a, b) => (b.rq.ok - a.rq.ok) || b.pr.live - a.pr.live);
-  const runRow = x => { const ms = recurMs(x.g.rec), last = RT[x.g.pg], ready = !last || !ms || Date.now() - last >= ms;
-    return '<tr><td><a href="https://oldschool.runescape.wiki/w/Money_making_guide/' + encodeURIComponent(x.g.pg.replace(/ /g, '_')) + '" target="_blank" rel="noopener" style="color:inherit">' + esc(x.g.a || x.g.pg) + '</a>' + (x.rq.ok ? '' : '<br><small class="dn">Needs ' + esc(x.rq.miss.slice(0, 3).join(', ')) + '</small>') + '</td><td class="' + (x.pr.live >= 0 ? 'up' : 'dn') + '">' + sgn(x.pr.live) + '</td><td>' + (recurMs(x.g.rec) ? hrsTxt(recurMs(x.g.rec) / HOUR) : esc(x.g.rec)) + '</td><td>' + Math.round(x.g.time) + ' min</td><td>' + (ready ? '<b class="up">Ready</b>' : 'in ' + hrsTxt((last + ms - Date.now()) / HOUR)) + '</td><td><button class="alt" data-rundone="' + esc(x.g.pg) + '" style="min-height:32px;padding:2px 10px;font-size:13px">Did it</button></td></tr>'; };
-  const allRow = x => '<tr><td><a href="https://oldschool.runescape.wiki/w/Money_making_guide/' + encodeURIComponent(x.g.pg.replace(/ /g, '_')) + '" target="_blank" rel="noopener" style="color:inherit">' + esc(x.g.a || x.g.pg) + '</a>' + (x.rq.ok ? '' : '<br><small class="dn">Needs ' + esc(x.rq.miss.slice(0, 3).join(', ')) + '</small>') + '</td><td>' + esc(x.g.cat) + '</td><td class="' + (x.pr.live >= 0 ? 'up' : 'dn') + '">' + sgn(x.pr.live) + '</td><td>' + (x.g.mem ? 'Members' : 'F2P') + '</td></tr>';
-  el.innerHTML = '<label style="flex-direction:row;align-items:center;gap:8px;font-weight:400;font-size:14px;margin-top:12px"><input type="checkbox" id="mmF2p" style="width:18px;height:18px;min-height:0"' + (memOnly ? ' checked' : '') + '> Free-to-play only</label>' +
-    '<h2>Daily and weekly runs<span class="qm" tabindex="0" role="button">?<span class="tipbox">Profit per run at live GE prices (inputs at the instant-buy price, outputs at the instant-sell price after tax). Tap Did it when you finish a run; the timer says when it\'s ready again, and Home reminds you.</span></span></h2>' +
-    tbl(['Run', 'Profit per run', 'Repeats every', 'Takes', 'Status', ''], runs.map(runRow)) +
-    '<h2>Every money maker you can do<span class="qm" tabindex="0" role="button">?<span class="tipbox">Profit per hour from the OSRS Wiki money-making guides, re-priced live. Ones you can do with your levels and quests come first. Guides we can\'t re-price exactly are left out rather than guessed.</span></span></h2>' +
-    tbl(['Method', 'Type', 'Profit per hour', ''], all.slice(0, 60).map(allRow)) +
-    '<p class="ex" style="font-style:normal;font-size:13px">Data: OSRS Wiki money-making guides (CC BY-NC-SA 3.0), re-priced with live GE prices.</p>';
-  $('mmF2p').onchange = e => { S.set('mm_f2p', e.target.checked ? 1 : 0); renderRuns(); };
-}
 function runsReady(mm) { const RT = S.get('runs', {}); return (mm || []).filter(g => g.rec && RT[g.pg]).map(g => ({ g, at: RT[g.pg] + (recurMs(g.rec) || 0) })).filter(x => x.at <= Date.now()); }
 
 // =====================================================================================
@@ -441,7 +419,7 @@ function lootPerKill(dr, page, pref) {
 function weekStart() { const d = new Date(); d.setUTCHours(0, 0, 0, 0); const dow = (d.getUTCDay() + 6) % 7; return d.getTime() - dow * DAY; }
 async function renderComp() {
   const el = $('comp-body'), G = A().G();
-  if (!G.on) { el.innerHTML = '<p class="warn">Turn on <b>Group sync</b> to join the weekly competition.</p>'; return; }
+  if (!G.on) { el.innerHTML = '<p class="warn">Turn on <b>Clan sync</b> to join the weekly competition.</p>'; return; }
   const ev = await events(), ws = weekStart(), ps = people();
   const flips = flipsFor('All').filter(f => f.ts >= ws);
   const board = ps.map(p => {
@@ -460,7 +438,7 @@ async function renderComp() {
 }
 async function renderLoot() {
   const el = $('loot-body'), G = A().G();
-  if (!G.on) { el.innerHTML = '<p class="warn">Turn on <b>Group sync</b> to see loot. In Dink, turn on the Loot, Kill Count, Collection Log, Pet, Slayer, Death and Player Kill notifiers with your same link.</p>'; return; }
+  if (!G.on) { el.innerHTML = '<p class="warn">Turn on <b>Clan sync</b> to see loot. In Dink, turn on the Loot, Kill Count, Collection Log, Pet, Slayer, Death and Player Kill notifiers with your same link.</p>'; return; }
   const ev = await events(), who = S.get('loot_who', 'All'), ps = people(), mine = e => who === 'All' || e.person === who;
   const L = ev.filter(e => mine(e) && e.type === 'LOOT'), KC = {}, wk = Date.now() - 7 * DAY;
   for (const e of ev.filter(e => mine(e) && e.type === 'KILL_COUNT')) { const k = e.person + '|' + e.data.boss; KC[k] = { who: e.person, boss: e.data.boss, n: e.data.count, pb: e.data.isPersonalBest ? e.data.time : null, ts: e.ts }; }
@@ -485,10 +463,11 @@ async function renderHome() {
   const lp = A().lastPlan(); const placed = lp ? lp.p.filter(p => !p.sold).length : 0;
   if (placed) todo.push(['Gold bar', '<b>' + placed + ' offer' + (placed > 1 ? 's' : '') + ' on the GE.</b> Check the sell advice.', 'morn']);
   const tmReady = Object.entries(A().TM()).filter(([, t]) => t + 4 * HOUR <= Date.now()).length; if (tmReady) todo.push(['Gold bar', '<b>' + tmReady + ' buy limit' + (tmReady > 1 ? 's' : '') + ' reset.</b> You can buy again.', 'morn']);
+  try { for (const l of await clanHomeLines()) todo.push(l); } catch { }
   for (const r of runsReady(mm).slice(0, 3)) { const pr = mmgProfit(r.g); todo.push(['Ranarr seed', '<b>' + esc(r.g.a || r.g.pg) + ' is ready.</b> ' + (pr.consistent ? sgn(pr.live) + ' at today\'s prices.' : ''), 'runs']); }
   if (gs && !gs.done) todo.push(['Holy symbol', '<b>' + esc(gs.goal) + ':</b> ' + gs.todo + ' quest' + (gs.todo === 1 ? '' : 's') + ' and ' + gs.short.length + ' level' + (gs.short.length === 1 ? '' : 's') + ' to go' + (gs.short.length ? ' (' + gs.short.slice(0, 3).map(([s, l]) => s + ' ' + l).join(', ') + ')' : '') + '.', 'goals']);
   const p0 = A().plan()[0]; if (p0) todo.push([p0.n, '<b>Top flip:</b> ' + esc(p0.n) + ', buy at ' + p0.b.toLocaleString() + ' gp, likely +' + fmt(p0.exp) + '.', 'plan']);
-  if (!G.on) todo.push(['Ring of wealth', '<b>Connect your account:</b> turn on Group sync and Dink so trades, loot, levels and quests record themselves.', 'hist']);
+  if (!G.on) todo.push(['Ring of wealth', '<b>Connect your account:</b> turn on Clan sync and Dink so trades, loot, levels and quests record themselves.', 'hist']);
   // group feed
   let feed = [];
   if (G.on) {
@@ -498,7 +477,7 @@ async function renderHome() {
       .sort((a, b) => b.ts - a.ts).slice(0, 10);
   }
   await fiveMin(); const mv = moves(), L = A().LAT();
-  const tools = [['plan', 'Blue partyhat', "Brett's Corner", 'The flipping desk: plan, trades, market, results'], ['gear', 'Rune scimitar', 'Gear planner', 'Best gear for your budget: train, boss, PK'], ['bosses', 'Dragon warhammer', 'Bossing', 'Every boss ranked by GP/hour for you'], ['slayer', 'Slayer ring (8)', 'Slayer', 'Your task, its loot and your gear'], ['overview', 'Prayer potion(4)', 'All skills', 'XP to go and the cheapest way'], ['goals', 'Holy symbol', 'Goal planner', 'Every quest and level to your goal'], ['quests', 'Holy symbol', 'Quest list', 'What you can start right now'], ['runs', 'Gold ore', 'Money makers', 'Runs and methods at live prices'], ['alch', 'Nature rune', 'High alch', 'Profitable alchs right now'], ['loot', 'Dragon chainbody', 'Loot & drops', 'Drops, kill counts, pets'], ['comp', 'Ring of dueling(8)', 'Competition', 'This week with your group']];
+  const tools = [['plan', 'Blue partyhat', "Brett's Corner", 'The flipping desk: plan, trades, market, results'], ['gear', 'Rune scimitar', 'Gear planner', 'Best gear for your budget: train, boss, PK'], ['bosses', 'Dragon warhammer', 'Bossing', 'Every boss ranked by GP/hour for you'], ['slayer', 'Slayer ring (8)', 'Slayer', 'Your task, its loot and your gear'], ['overview', 'Prayer potion(4)', 'All skills', 'XP to go and the cheapest way'], ['goals', 'Holy symbol', 'Goal planner', 'Every quest and level to your goal'], ['quests', 'Holy symbol', 'Quest list', 'What you can start right now'], ['runs', 'Gold ore', 'Money guide', 'Every way to make money and what it needs'], ['cnews', 'Ring of wealth', 'Clan newsboard', 'Plans, game news, what we can do together'], ['cgoals', 'Lamp', 'Clan goals', 'Goals the clan chases together'], ['alch', 'Nature rune', 'High alch', 'Profitable alchs right now'], ['loot', 'Dragon chainbody', 'Loot & drops', 'Drops, kill counts, pets'], ['comp', 'Ring of dueling(8)', 'Competition', 'This week with your group']];
   el.innerHTML = (setupNeeded() ? setupHtml() : '') + whatsNewHtml() +
     '<div class="sum" style="margin-top:12px"><div><span>Character</span><b>' + esc(PF.rsn || 'Not set') + '</b><span>' + PF.src + (PF.when ? ' · ' + ago(PF.when) : '') + '</span></div><div><span>Combat · total level</span><b>' + combat() + ' · ' + total.toLocaleString() + '</b></div><div><span>Quests done</span><b>' + PF.done.size + '</b>' + (gs && !gs.done ? '<span>goal: ' + esc(gs.goal) + '</span>' : '') + '</div><div><span>Bond</span><b>' + fmt(L[13190] ? L[13190].high : 0) + '</b><span>' + fmt((L[13190] ? L[13190].high : 0) / 14) + ' per member day</span></div></div>' +
     '<h2>Today for you</h2><div class="plan">' + todo.map(([ic, t, v]) => '<div class="card rowc"><img src="' + IMG(iconOf(ic)) + '" alt="" style="width:36px;height:36px;object-fit:contain;flex:none"><div style="flex:1">' + t + '</div><button class="alt" data-go="' + v + '" style="min-height:36px;padding:2px 12px">Open</button></div>').join('') + '</div>' +
@@ -598,8 +577,9 @@ function renderAlch() {
 // =====================================================================================
 // TESTING TOOLS: setup guide, feedback, automatic error reports, what's new
 // =====================================================================================
-const VERSION = '2026-12-15';
-const WHATS_NEW = ['Home dashboard: what to do today, market pulse and your group\'s activity',
+const VERSION = '2026-12-16';
+const WHATS_NEW = ['Clan: a newsboard with game news, clan plans you can RSVP to, and what you can all do together', 'Clan goals: start a goal, others join, and progress fills in by itself', 'Money guide: every money maker in the game with the skills, quests and items you need', 'Gear planner: Wilderness revenant weapons and quest-unlocked gear',
+  'Home dashboard: what to do today, market pulse and your group\'s activity',
   'Planner: Skills (cost per XP), Goals (quest tree to Monkey Madness II and more), Slayer, Gear with boss GP/hour',
   'Money makers with run timers, dumps and spikes, game news, and a fill check on every flip',
   'Group: weekly competition and loot & drops from Dink', 'Install it like an app from your browser menu'];
@@ -666,8 +646,269 @@ async function renderFeedback() {
 document.addEventListener('click', async e => { const t = e.target.closest('[data-fbdone]'); if (!t) return; const d = (await stateGet('feedback_done')) || [], ts = +t.dataset.fbdone; const i = d.indexOf(ts); i >= 0 ? d.splice(i, 1) : d.push(ts); await statePut('feedback_done', d); renderFeedback(); });
 function whatsNewHtml() { if (S.get('seen_version', '') === VERSION) return ''; return '<div class="card" id="wnew" style="margin-top:14px"><h3 style="margin:0">What\'s new</h3><ul style="margin:6px 0 0;padding-left:20px;font-size:15px;line-height:1.6">' + WHATS_NEW.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul><div class="row" style="display:flex;gap:8px"><button class="alt" id="wnX">Got it</button></div></div>'; }
 
+// =====================================================================================
+// CLAN: shared goals, newsboard, plans with RSVPs, things to do together
+// =====================================================================================
+const MP = {};   // member profiles, cached 2 minutes
+async function memberProfile(name) {
+  const c = MP[name]; if (c && Date.now() - c.t < 120e3) return c;
+  const live = await stateGet('profile_' + name.toLowerCase().replace(/[^a-z0-9_-]/g, ''));
+  const map = Object.assign({}, typeof RSN_MAP !== 'undefined' ? RSN_MAP : {}, window.RSN_LIVE || {}), rsn = String(map[name] || '').toLowerCase();
+  const snap = rsn ? await fetch('data/players/' + encodeURIComponent(rsn.replace(/ /g, '_')) + '.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null) : null;
+  const p = { t: Date.now(), name, rsn, lv: Object.assign({}, snap ? snap.levels : {}, live && live.levels || {}), done: new Set([...(snap ? snap.done : []), ...(live && live.quests || [])]) };
+  if (name === me()) { await profile(); Object.assign(p.lv, PF.lv); PF.done.forEach(q => p.done.add(q)); }
+  p.known = Object.keys(p.lv).length > 0;
+  return (MP[name] = p);
+}
+const mlv = (p, s) => p.lv[s] || (s === 'Hitpoints' ? 10 : 1);
+function mCombat(p) { const L = s => mlv(p, s); const base = .25 * (L('Defence') + L('Hitpoints') + Math.floor(L('Prayer') / 2)); return Math.floor(base + Math.max(.325 * (L('Attack') + L('Strength')), .325 * Math.floor(L('Ranged') * 1.5), .325 * Math.floor(L('Magic') * 1.5))); }
+// Entry requirements checked on the OSRS Wiki (December 2026). Only hard requirements are enforced; advice goes in the note.
+const TOGETHER = [
+  { n: 'Chambers of Xeric', k: 'Raid', ic: 'Twisted bow', sz: '1 to 100', note: 'No entry requirements. Great first raid to learn as a group.' },
+  { n: 'Tombs of Amascut', k: 'Raid', ic: "Tumeken's shadow (uncharged)", sz: '1 to 8', note: 'No entry requirements. You choose the raid level, so it scales to the group.' },
+  { n: 'Theatre of Blood', k: 'Raid', ic: 'Scythe of vitur (uncharged)', sz: '1 to 5', note: 'No entry requirements. Entry mode is the friendly way to learn it.' },
+  { n: 'Nex', k: 'Boss', ic: 'Torva full helm', sz: 'Group', req: { lv: { Agility: 70, Strength: 70, Ranged: 70, Hitpoints: 70 }, q: ['Desert Treasure I'] }, note: 'Also needs The Frozen Door miniquest (we can\'t check miniquests yet).' },
+  { n: 'The Nightmare', k: 'Boss', ic: "Inquisitor's great helm", sz: '1 to 80', req: { q: ['Priest in Peril'] }, note: 'Only needs access to Morytania (Priest in Peril).' },
+  { n: 'Corporeal Beast', k: 'Boss', ic: 'Spectral spirit shield', sz: 'Group', note: 'No requirements. A private instance costs 200K.' },
+  { n: 'The Hueycoatl', k: 'Boss', ic: 'Dragon hunter wand', sz: 'Group', note: 'No hard requirements; the game warns under 85 combat or 43 Prayer. 50K entry.' },
+  { n: 'Wintertodt', k: 'Skilling boss', ic: 'Tome of fire (empty)', sz: 'Group', req: { lv: { Firemaking: 50 } } },
+  { n: 'Tempoross', k: 'Skilling boss', ic: 'Fish barrel', sz: 'Group', req: { lv: { Fishing: 35 } } },
+  { n: 'Guardians of the Rift', k: 'Minigame', ic: 'Abyssal needle', sz: 'Group', req: { lv: { Runecraft: 27 }, q: ['Temple of the Eye'] } },
+  { n: 'Volcanic Mine', k: 'Minigame', ic: 'Numulite', sz: '1 to 4', req: { lv: { Mining: 50 }, q: ['Bone Voyage'] }, note: 'Bone Voyage is what gets you to Fossil Island.' },
+  { n: 'Pest Control', k: 'Minigame', ic: 'Void knight top', sz: 'Group', req: { cb: 40 } },
+  { n: 'Barbarian Assault', k: 'Minigame', ic: 'Fighter torso', sz: '5', note: 'No requirements. A full team of five is best.' },
+  { n: 'Castle Wars', k: 'Minigame', ic: 'Castle wars ticket', sz: 'Teams', note: 'No requirements.' }];
+function reqMiss(p, r) {
+  if (!r) return []; const out = [];
+  for (const [s, l] of Object.entries(r.lv || {})) if (mlv(p, s) < l) out.push({ t: 'lv', s, l, txt: l + ' ' + s + ' (has ' + mlv(p, s) + ')' });
+  for (const q of r.q || []) if (!p.done.has(q)) out.push({ t: 'q', q, txt: q });
+  if (r.cb && mCombat(p) < r.cb) out.push({ t: 'cb', txt: 'Combat ' + r.cb + ' (has ' + mCombat(p) + ')' });
+  return out;
+}
+const parseAmt = s => { const m = String(s || '').trim().toLowerCase().replace(/,/g, '').match(/^([\d.]+)\s*([kmb]?)$/); return m ? Math.round(+m[1] * ({ k: 1e3, m: 1e6, b: 1e9 }[m[2]] || 1)) : NaN; };
+const normBoss = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+const GOAL_KINDS = { kc: ['Boss kills together', 'Dragon warhammer'], level: ['Everyone reaches a level', 'Prayer potion(4)'], quest: ['Everyone finishes a quest', 'Holy symbol'],
+  loot: ['Loot value together', 'Dragon chainbody'], flip: ['Flip profit together', 'Blue partyhat'], xp: ['XP gained together', 'Lamp'], custom: ['Something else (tick when done)', 'Papyrus'] };
+const goalTitle = g => g.title || ({ kc: fmt(g.target) + ' ' + g.what + ' kills together', level: 'Everyone ' + g.target + ' ' + g.what, quest: 'Everyone finishes ' + g.what,
+  loot: fmt(g.target) + ' loot together', flip: fmt(g.target) + ' flip profit together', xp: fmt(g.target) + ' XP together' }[g.kind] || 'Clan goal');
+async function goalProgress(g, ev) {
+  const ms = g.members && g.members.length ? g.members : people(), since = g.created, per = [];
+  for (const m of ms) {
+    let v = 0, ok = false;
+    if (g.kind === 'kc') {
+      const xs = ev.filter(e => e.person === m && e.type === 'KILL_COUNT' && normBoss(e.data.boss) === normBoss(g.what)).sort((a, b) => a.ts - b.ts);
+      const before = xs.filter(e => e.ts < since).pop(), after = xs.filter(e => e.ts >= since);
+      if (after.length) v = Math.max(0, (after[after.length - 1].data.count || 0) - (before ? before.data.count || 0 : (after[0].data.count || 1) - 1));
+    } else if (g.kind === 'loot') v = ev.filter(e => e.person === m && e.type === 'LOOT' && e.ts >= since).reduce((a, e) => a + lootValue(e), 0);
+    else if (g.kind === 'flip') v = flipsFor(m).filter(f => f.ts >= since).reduce((a, f) => a + f.p, 0);
+    else if (g.kind === 'xp') { const xs = ev.filter(e => e.person === m && e.type === 'XP').sort((a, b) => a.ts - b.ts); const b0 = xs.filter(e => e.ts < since).pop() || xs.find(e => e.ts >= since), a0 = xs[xs.length - 1]; v = b0 && a0 && a0.ts >= since ? Math.max(0, (a0.data.total || 0) - (b0.data.total || 0)) : 0; }
+    else if (g.kind === 'level') { const p = await memberProfile(m); v = mlv(p, g.what); ok = v >= g.target; }
+    else if (g.kind === 'quest') { const p = await memberProfile(m); ok = p.done.has(g.what); v = ok ? 1 : 0; }
+    else if (g.kind === 'custom') { ok = !!(g.done || {})[m]; v = ok ? 1 : 0; }
+    per.push({ m, v, ok });
+  }
+  const together = ['kc', 'loot', 'flip', 'xp'].includes(g.kind), total = per.reduce((a, x) => a + x.v, 0);
+  const pct = together ? Math.min(1, total / (g.target || 1)) : per.length ? per.filter(x => x.ok).length / per.length : 0;
+  return { per, together, total, pct };
+}
+async function clanEdit(name, fn) { const list = (await stateGet(name)) || []; fn(list); await statePut(name, list); }
+const bar = pct => '<div style="height:10px;border-radius:6px;background:var(--line);overflow:hidden;margin:8px 0 4px"><div style="height:100%;width:' + Math.round(pct * 100) + '%;background:' + (pct >= 1 ? 'var(--jade,#2fbf71)' : 'var(--gold)') + '"></div></div>';
+const iconTag = n => { const i = iconOf(n); return i ? '<img src="' + IMG(i) + '" alt="" style="width:32px;height:32px;object-fit:contain;flex:none">' : ''; };
+async function renderClanGoals() {
+  const el = $('cgoals-body'), G = A().G();
+  if (!G.on) { el.innerHTML = '<p class="warn">Turn on <b>Clan sync</b> at the top to see and join clan goals.</p>'; return; }
+  const [list, ev, qs] = await Promise.all([stateGet('clan_goals'), events(), load('quests')]), goals = list || [], mine = me();
+  const open = goals.filter(g => !g.closed), shut = goals.filter(g => g.closed);
+  const cards = [];
+  for (const g of open.sort((a, b) => b.created - a.created)) {
+    const pr = await goalProgress(g, ev), joined = (g.members || []).includes(mine);
+    const fmtV = x => g.kind === 'level' ? x.v + ' / ' + g.target : g.kind === 'quest' || g.kind === 'custom' ? (x.ok ? 'Done' : 'Not yet') : fmt(x.v);
+    cards.push('<div class="card" style="margin-top:10px' + (pr.pct >= 1 ? ';border-color:var(--jade,#2fbf71)' : '') + '"><div style="display:flex;gap:10px;align-items:center">' + iconTag(GOAL_KINDS[g.kind] ? GOAL_KINDS[g.kind][1] : 'Papyrus') +
+      '<div style="flex:1"><h3 style="margin:0">' + esc(goalTitle(g)) + (pr.pct >= 1 ? ' <span class="tag H">Done together!</span>' : '') + '</h3><small style="color:var(--mut)">' + esc(GOAL_KINDS[g.kind] ? GOAL_KINDS[g.kind][0] : '') + ' · started by ' + esc(g.by) + ' ' + ago(g.created) + (g.note ? ' · ' + esc(g.note) : '') + '</small></div><b style="font-size:20px">' + Math.round(pr.pct * 100) + '%</b></div>' +
+      bar(pr.pct) + (pr.together ? '<small style="color:var(--mut)">' + fmt(pr.total) + ' of ' + fmt(g.target) + ' since the goal started</small>' : '<small style="color:var(--mut)">' + pr.per.filter(x => x.ok).length + ' of ' + pr.per.length + ' members there</small>') +
+      '<div class="chips" style="margin-top:8px">' + pr.per.map(x => '<span class="tag ' + (x.ok || (pr.together && x.v > 0) ? 'H' : 'L') + '">' + esc(x.m) + ': ' + esc(fmtV(x)) + '</span>').join('') + '</div>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="' + (joined ? 'alt' : '') + '" data-cgjoin="' + g.id + '">' + (joined ? 'Leave' : 'Join this goal') + '</button>' +
+      (g.kind === 'custom' && joined ? '<button class="alt" data-cgtick="' + g.id + '">' + ((g.done || {})[mine] ? 'Untick my part' : 'I did my part') + '</button>' : '') +
+      (g.kind === 'quest' && !pr.per.find(x => x.m === mine && x.ok) ? '<button class="alt" data-setgoal="' + esc(g.what) + '">Plan this quest</button>' : '') +
+      (g.kind === 'level' ? '<button class="alt" data-skgo="' + esc(g.what) + '|' + g.target + '">Cheapest way there</button>' : '') +
+      '<button class="alt" data-cgclose="' + g.id + '">' + (pr.pct >= 1 ? 'Finish and archive' : 'Archive') + '</button></div></div>');
+  }
+  const bossNames = [...new Set([...(window.GP && GP.bosses ? GP.bosses() : []), ...ev.filter(e => e.type === 'KILL_COUNT').map(e => e.data.boss)])].filter(Boolean).sort();
+  const skills = SKILLS.slice();
+  el.innerHTML = '<p style="margin-top:12px">Goals the whole clan works on. Progress fills in by itself from Dink (kills, levels, quests, loot, XP) and your flips. Anyone can start one; join the ones you\'re in on.</p>' +
+    (cards.join('') || '<p class="card" style="margin-top:10px">No clan goals yet. Start the first one below.</p>') +
+    '<details class="card" style="margin-top:14px" id="cg-new"' + (open.length ? '' : ' open') + '><summary style="cursor:pointer;font-weight:700">Start a clan goal</summary>' +
+    '<div class="f" style="margin-top:10px"><label>Type<select id="cg-kind">' + Object.entries(GOAL_KINDS).map(([k, [l]]) => '<option value="' + k + '">' + esc(l) + '</option>').join('') + '</select></label>' +
+    '<label id="cg-what-l">Boss<input id="cg-what" list="cg-list" autocomplete="off"></label><label id="cg-tgt-l">Target<input id="cg-tgt" inputmode="numeric" placeholder="e.g. 50"></label>' +
+    '<label>Note (optional)<input id="cg-note" maxlength="120" placeholder="e.g. Fridays after work"></label></div>' +
+    '<datalist id="cg-list"></datalist><div style="display:flex;gap:8px;margin-top:10px"><button id="cg-add">Start goal</button><span id="cg-msg" style="align-self:center;color:var(--mut)"></span></div></details>' +
+    (shut.length ? '<details style="margin-top:14px"><summary style="cursor:pointer">Archived goals (' + shut.length + ')</summary>' + shut.slice(-20).reverse().map(g => '<p style="margin:6px 0">' + esc(goalTitle(g)) + ' · ' + esc(g.by) + ' · <a href="#" data-cgclose="' + g.id + '">Reopen</a></p>').join('') + '</details>' : '');
+  const kind = $('cg-kind'), whatL = $('cg-what-l'), tgtL = $('cg-tgt-l'), dl = $('cg-list');
+  const setKind = () => { const k = kind.value;
+    whatL.style.display = ['kc', 'level', 'quest', 'custom'].includes(k) ? '' : 'none'; tgtL.style.display = ['quest', 'custom'].includes(k) ? 'none' : '';
+    whatL.firstChild.textContent = { kc: 'Boss', level: 'Skill', quest: 'Quest', custom: 'What is it?' }[k] || '';
+    $('cg-tgt').placeholder = { kc: 'e.g. 50 kills', level: 'e.g. 70', loot: 'e.g. 50m', flip: 'e.g. 100m', xp: 'e.g. 5m' }[k] || '';
+    const opts = k === 'kc' ? bossNames : k === 'level' ? skills : k === 'quest' ? Object.keys(qs || {}).sort() : [];
+    dl.innerHTML = opts.map(o => '<option value="' + esc(o) + '">').join(''); };
+  kind.onchange = setKind; setKind();
+  const pre = S.get('cg_prefill', null); if (pre) { S.set('cg_prefill', null); kind.value = pre.kind; setKind(); $('cg-what').value = pre.what || ''; $('cg-tgt').value = pre.target || ''; $('cg-new').open = true; $('cg-new').scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+  $('cg-add').onclick = async () => {
+    const k = kind.value, what = $('cg-what').value.trim(), raw = $('cg-tgt').value, msg = $('cg-msg');
+    const target = k === 'level' ? Math.round(+raw) : parseAmt(raw);
+    if (['kc', 'level', 'quest', 'custom'].includes(k) && !what) return msg.textContent = 'Fill in the ' + whatL.firstChild.textContent.toLowerCase() + '.';
+    if (k === 'level' && !skills.includes(what)) return msg.textContent = 'Pick a skill from the list.';
+    if (k === 'quest' && qs && !qs[what]) return msg.textContent = 'Pick a quest from the list.';
+    if (!['quest', 'custom'].includes(k) && !(target > 0)) return msg.textContent = 'Enter a target number.';
+    if (k === 'level' && (target < 2 || target > 99)) return msg.textContent = 'Levels go from 2 to 99.';
+    const g = { id: Date.now() + Math.floor(Math.random() * 1000), kind: k, what: k === 'custom' ? '' : what, title: k === 'custom' ? what.slice(0, 80) : '', target: target || 1, note: $('cg-note').value.trim().slice(0, 120), by: mine, created: Date.now(), members: [mine], done: {} };
+    msg.textContent = 'Saving…'; await clanEdit('clan_goals', l => l.push(g)); A().toast('Clan goal started.'); renderClanGoals();
+  };
+}
+async function renderClanNews() {
+  const el = $('cnews-body'), G = A().G(), mine = me();
+  const [news, plansRaw] = await Promise.all([load('news'), G.on ? stateGet('clan_plans') : null]);
+  const ev = G.on ? await events() : [], ps = G.on ? people() : [];
+  const profs = {}; for (const p of ps) profs[p] = await memberProfile(p);
+  // 1. Plans
+  const now = Date.now(), plans = (plansRaw || []).filter(p => p.when > now - 3 * HOUR).sort((a, b) => a.when - b.when);
+  const planCard = p => { const going = p.going || [], maybe = p.maybe || [], st = going.includes(mine) ? 'going' : maybe.includes(mine) ? 'maybe' : '';
+    return '<div class="card" style="margin-top:8px"><div style="display:flex;gap:10px;align-items:center">' + iconTag((TOGETHER.find(t => t.n === p.what) || {}).ic || 'Ring of dueling(8)') + '<div style="flex:1"><h3 style="margin:0">' + esc(p.what) + '</h3><small style="color:var(--mut)">' +
+      new Date(p.when).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + (p.when < now ? ' · happening now' : ' · in ' + hrsTxt((p.when - now) / HOUR)) + (p.world ? ' · World ' + esc(p.world) : '') + ' · posted by ' + esc(p.by) + '</small>' + (p.note ? '<p style="margin:4px 0 0;font-size:14px">' + esc(p.note) + '</p>' : '') + '</div></div>' +
+      '<p style="margin:8px 0 0;font-size:14px"><b>Going:</b> ' + (going.map(esc).join(', ') || 'nobody yet') + (maybe.length ? ' · <b>Maybe:</b> ' + maybe.map(esc).join(', ') : '') + '</p>' +
+      (G.on ? '<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><button' + (st === 'going' ? '' : ' class="alt"') + ' data-cprsvp="' + p.id + '|going">I\'m in</button><button' + (st === 'maybe' ? '' : ' class="alt"') + ' data-cprsvp="' + p.id + '|maybe">Maybe</button>' + (st ? '<button class="alt" data-cprsvp="' + p.id + '|out">Can\'t make it</button>' : '') + (p.by === mine ? '<button class="alt" data-cpdel="' + p.id + '">Cancel plan</button>' : '') + '</div>' : '') + '</div>'; };
+  // 2. Things we can do together
+  const togetherRows = TOGETHER.map(t => {
+    const cells = ps.map(p => { const pr = profs[p]; if (!pr.known) return '<span class="tag" title="No levels yet: connect Dink or WikiSync">' + esc(p) + ' ?</span>'; const m = reqMiss(pr, t.req);
+      return '<span class="tag ' + (m.length ? 'L' : 'H') + '" title="' + esc(m.length ? 'Needs ' + m.map(x => x.txt).join(', ') : 'Ready') + '">' + esc(p) + (m.length ? ' ✕' : ' ✓') + '</span>'; }).join(' ');
+    const blocked = ps.map(p => ({ p, m: profs[p].known ? reqMiss(profs[p], t.req) : [] })).filter(x => x.m.length);
+    const first = blocked.length ? blocked[0].m[0] : null;
+    const fix = first ? (first.t === 'q' ? '<button class="alt" data-cgpre="quest|' + esc(first.q) + '|">Clan goal: ' + esc(first.q) + '</button>' : first.t === 'lv' ? '<button class="alt" data-cgpre="level|' + esc(first.s) + '|' + first.l + '">Clan goal: ' + first.l + ' ' + esc(first.s) + '</button>' : '') : '';
+    return '<div class="card" style="margin-top:8px"><div style="display:flex;gap:10px;align-items:center">' + iconTag(t.ic) + '<div style="flex:1"><h3 style="margin:0">' + esc(t.n) + ' <small style="color:var(--mut);font-weight:400">' + esc(t.k) + ' · ' + esc(t.sz) + ' players</small></h3>' +
+      '<small style="color:var(--mut)">' + esc(t.note || (t.req ? 'Needs ' + [...Object.entries(t.req.lv || {}).map(([s, l]) => l + ' ' + s), ...(t.req.q || []), ...(t.req.cb ? ['combat ' + t.req.cb] : [])].join(', ') : 'No requirements')) + '</small></div></div>' +
+      (ps.length ? '<div class="chips" style="margin-top:8px">' + cells + '</div>' : '') +
+      '<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">' + (G.on ? '<button data-cpplan="' + esc(t.n) + '">Plan it</button>' : '') + fix + '</div></div>';
+  });
+  // 3. Game news
+  const GROUPY = /raid|boss|clan|group|league|deadman|event|competition|minigame|wilderness|team|party|holiday|christmas|festive|community/i;
+  const newsCards = (news && news.items || []).slice(0, 8).map(n => { const d = Date.parse(n.d), grp = GROUPY.test(n.t + ' ' + n.x);
+    return '<div class="card" style="margin-top:8px"><h3 style="margin:0"><a href="' + esc(n.u) + '" target="_blank" rel="noopener" style="color:inherit">' + esc(n.t) + '</a>' + (grp ? ' <span class="tag M">Clan worthy</span>' : '') + '</h3><small style="color:var(--mut)">' + (d ? new Date(d).toLocaleDateString() : '') + '</small><p style="margin:6px 0 0;font-size:14px">' + esc(n.x || '') + '</p>' +
+      (G.on && grp ? '<button class="alt" style="margin-top:8px" data-cpplan="' + esc(n.t.slice(0, 80)) + '">Plan this with the clan</button>' : '') + '</div>'; });
+  // 4. Clan activity
+  const feed = ev.filter(e => ['LEVEL', 'QUEST', 'PET', 'COLLECTION', 'LOOT', 'KILL_COUNT'].includes(e.type) && !(e.type === 'LOOT' && lootValue(e) < 100000)).sort((a, b) => b.ts - a.ts).slice(0, 12).map(e => {
+    const w = '<b>' + esc(e.person) + '</b> ';
+    const t = e.type === 'LEVEL' ? w + 'reached ' + Object.entries(e.data.skills || {}).map(([s, l]) => l + ' ' + s).join(', ') : e.type === 'QUEST' ? w + 'finished ' + esc(e.data.quest) : e.type === 'PET' ? w + 'got a pet!' : e.type === 'COLLECTION' ? w + 'logged a new collection log slot' + (e.data.itemName ? ': ' + esc(e.data.itemName) : '') :
+      e.type === 'LOOT' ? w + 'got ' + fmt(lootValue(e)) + ' of loot from ' + esc(e.data.source || 'somewhere') : w + 'killed ' + esc(e.data.boss) + ' (' + (e.data.count || 0).toLocaleString() + ' kc)';
+    return '<p style="margin:6px 0;font-size:15px">' + t + ' <small style="color:var(--mut)">' + ago(e.ts) + '</small></p>'; });
+  el.innerHTML = '<h2>Clan plans<span class="qm" tabindex="0" role="button">?<span class="tipbox">Post a time to raid, boss or play a minigame together. Everyone sees it here and on Home, and can say I\'m in or Maybe. Times show in each person\'s own time zone.</span></span></h2>' +
+    (G.on ? (plans.map(planCard).join('') || '<p>No plans yet. Pick something below and tap <b>Plan it</b>.</p>') +
+      '<details class="card" id="cp-new" style="margin-top:10px"><summary style="cursor:pointer;font-weight:700">Post a plan</summary><div class="f" style="margin-top:10px"><label>What<input id="cp-what" list="cp-list" maxlength="80" placeholder="e.g. Tombs of Amascut"></label><label>When<input id="cp-when" type="datetime-local"></label><label>World (optional)<input id="cp-world" maxlength="4" inputmode="numeric"></label><label>Note (optional)<input id="cp-note" maxlength="140" placeholder="e.g. Bring a DWH"></label></div><datalist id="cp-list">' + TOGETHER.map(t => '<option value="' + esc(t.n) + '">').join('') + '</datalist><div style="display:flex;gap:8px;margin-top:10px"><button id="cp-add">Post plan</button><span id="cp-msg" style="align-self:center;color:var(--mut)"></span></div></details>'
+      : '<p class="warn">Turn on <b>Clan sync</b> at the top to post and join plans.</p>') +
+    '<h2>Things we can do together<span class="qm" tabindex="0" role="button">?<span class="tipbox">Raids, group bosses and minigames, with who can join right now from their levels and quests. ✓ means ready; hover or tap ✕ to see what\'s missing. Turn a missing step into a clan goal so you all get there together.</span></span></h2>' + togetherRows.join('') +
+    '<h2>Game news</h2>' + (newsCards.join('') || '<p>No news loaded yet.</p>') +
+    (G.on ? '<h2>Clan activity</h2><div class="card">' + (feed.join('') || '<p>Nothing yet. Activity shows up once Dink is connected.</p>') + '</div>' : '') +
+    '<p class="ex" style="font-style:normal;font-size:13px">News: Jagex news feed. Requirements: OSRS Wiki (CC BY-NC-SA 3.0).</p>';
+  const add = $('cp-add'); if (add) add.onclick = async () => {
+    const what = $('cp-what').value.trim(), when = Date.parse($('cp-when').value), msg = $('cp-msg');
+    if (!what) return msg.textContent = 'What are we doing?'; if (!(when > Date.now() - HOUR)) return msg.textContent = 'Pick a date and time.';
+    const p = { id: Date.now() + Math.floor(Math.random() * 1000), what: what.slice(0, 80), when, world: $('cp-world').value.replace(/\D/g, '').slice(0, 4), note: $('cp-note').value.trim().slice(0, 140), by: mine, going: [mine], maybe: [] };
+    msg.textContent = 'Posting…'; await clanEdit('clan_plans', l => { l.push(p); l.splice(0, Math.max(0, l.length - 100)); }); A().toast('Plan posted.'); renderClanNews();
+  };
+  const pre = S.get('cp_prefill', ''); if (pre && $('cp-new')) { S.set('cp_prefill', ''); $('cp-what').value = pre; const d = new Date(Date.now() + DAY); d.setHours(19, 0, 0, 0); $('cp-when').value = new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 16); $('cp-new').open = true; $('cp-new').scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+}
+document.addEventListener('click', async e => {
+  const t = e.target.closest('[data-cgjoin],[data-cgtick],[data-cgclose],[data-cgpre],[data-cprsvp],[data-cpdel],[data-cpplan]'); if (!t) return; e.preventDefault();
+  const mine = me(); if (!mine && !t.dataset.cgpre && !t.dataset.cpplan) return A().toast('Pick your name in Home → Get set up first.');
+  t.disabled = true;
+  try {
+    if (t.dataset.cgjoin) { const id = +t.dataset.cgjoin; await clanEdit('clan_goals', l => { const g = l.find(x => x.id === id); if (g) { g.members = g.members || []; const i = g.members.indexOf(mine); i >= 0 ? g.members.splice(i, 1) : g.members.push(mine); } }); renderClanGoals(); }
+    if (t.dataset.cgtick) { const id = +t.dataset.cgtick; await clanEdit('clan_goals', l => { const g = l.find(x => x.id === id); if (g) { g.done = g.done || {}; g.done[mine] = g.done[mine] ? 0 : Date.now(); } }); renderClanGoals(); }
+    if (t.dataset.cgclose) { const id = +t.dataset.cgclose; await clanEdit('clan_goals', l => { const g = l.find(x => x.id === id); if (g) g.closed = g.closed ? 0 : Date.now(); }); renderClanGoals(); }
+    if (t.dataset.cgpre) { const [kind, what, target] = t.dataset.cgpre.split('|'); S.set('cg_prefill', { kind, what, target }); go('cgoals'); }
+    if (t.dataset.cpplan) { S.set('cp_prefill', t.dataset.cpplan); if (CUR === 'cnews') renderClanNews(); else go('cnews'); }
+    if (t.dataset.cprsvp) { const [id, st] = t.dataset.cprsvp.split('|'); await clanEdit('clan_plans', l => { const p = l.find(x => x.id === +id); if (!p) return; p.going = (p.going || []).filter(x => x !== mine); p.maybe = (p.maybe || []).filter(x => x !== mine); if (st === 'going') p.going.push(mine); if (st === 'maybe') p.maybe.push(mine); }); renderClanNews(); }
+    if (t.dataset.cpdel) { const id = +t.dataset.cpdel; await clanEdit('clan_plans', l => { const i = l.findIndex(x => x.id === id && x.by === mine); if (i >= 0) l.splice(i, 1); }); A().toast('Plan cancelled.'); renderClanNews(); }
+  } catch (err) { A().toast('Could not save: ' + err.message); }
+  t.disabled = false;
+}, true);
+async function clanHomeLines() {
+  const G = A().G(); if (!G.on) return [];
+  const [plans, goals] = await Promise.all([stateGet('clan_plans'), stateGet('clan_goals')]), out = [], now = Date.now();
+  for (const p of (plans || []).filter(p => p.when > now - HOUR && p.when < now + 2 * DAY).sort((a, b) => a.when - b.when).slice(0, 2))
+    out.push(['Ring of dueling(8)', '<b>Clan plan: ' + esc(p.what) + '</b> ' + new Date(p.when).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' }) + ' · ' + (p.going || []).length + ' going' + ((p.going || []).includes(me()) ? ' (you\'re in)' : ''), 'cnews']);
+  const open = (goals || []).filter(g => !g.closed); if (open.length) out.push(['Ring of wealth', '<b>' + open.length + ' clan goal' + (open.length > 1 ? 's' : '') + ' in progress.</b> ' + esc(goalTitle(open[open.length - 1])), 'cgoals']);
+  return out;
+}
+
+// =====================================================================================
+// MONEY GUIDE: every Wiki money maker, with your requirements
+// =====================================================================================
+const MM_TYPE = c => /^Combat/.test(c) ? 'Combat' : /^Farming/.test(c) ? 'Farming' : /^Processing/.test(c) ? 'Processing' : /^Collecting/.test(c) ? 'Collecting' : /^(Skilling|Hunter|Cooking)/.test(c) ? 'Skilling' : 'Other';
+let MMC = null;
+async function renderRuns() {
+  const el = $('runs-body'); await profile(); const [mm, qs] = await Promise.all([load('mmg'), load('quests')]);
+  if (!mm) { el.innerHTML = '<p>Money-making data is still building. Check back in a few minutes.</p>'; return; }
+  const QN = new Set(Object.keys(qs || {})), RT = S.get('runs', {});
+  const rows = mm.map(g => {
+    const pr = mmgProfit(g), est = !pr.consistent, gp = est ? g.v : pr.live;
+    const sk = Object.entries(g.sk || {}).map(([s, l]) => ({ s, l, have: lvl(s), ok: lvl(s) >= l }));
+    const qq = (g.q || []).map(q => ({ q, ok: PF.done.has(q), known: QN.has(q) }));
+    const missSk = sk.filter(x => !x.ok), missQ = qq.filter(x => !x.ok && x.known);
+    const miss = missSk.length + missQ.length, gap = missSk.reduce((a, x) => a + x.l - x.have, 0);
+    const st = !miss ? 'ready' : miss <= 2 && missSk.every(x => x.l - x.have <= 10) ? 'almost' : 'locked';
+    return { g, pr, est, gp, sk, qq, miss, gap, st, type: g.rec ? 'Runs' : MM_TYPE(g.cat) };
+  });
+  MMC = rows;
+  const runs = rows.filter(x => x.g.rec && !x.est).sort((a, b) => (a.st !== 'ready') - (b.st !== 'ready') || b.gp - a.gp);
+  const wiki = pg => 'https://oldschool.runescape.wiki/w/Money_making_guide/' + encodeURIComponent(pg.replace(/ /g, '_'));
+  const runRow = x => { const ms = recurMs(x.g.rec), last = RT[x.g.pg], ready = !last || !ms || Date.now() - last >= ms;
+    return '<tr><td><a href="' + wiki(x.g.pg) + '" target="_blank" rel="noopener" style="color:inherit">' + esc(x.g.a || x.g.pg) + '</a>' + (x.st === 'ready' ? '' : '<br><small class="dn">Needs ' + esc([...x.sk.filter(s => !s.ok).map(s => s.l + ' ' + s.s), ...x.qq.filter(q => !q.ok && q.known).map(q => q.q)].slice(0, 3).join(', ')) + '</small>') + '</td><td class="' + (x.gp >= 0 ? 'up' : 'dn') + '">' + sgn(x.gp) + '</td><td>' + (ms ? hrsTxt(ms / HOUR) : esc(x.g.rec)) + '</td><td>' + Math.round(x.g.time) + ' min</td><td>' + (ready ? '<b class="up">Ready</b>' : 'in ' + hrsTxt((last + ms - Date.now()) / HOUR)) + '</td><td><button class="alt" data-rundone="' + esc(x.g.pg) + '" style="min-height:32px;padding:2px 10px;font-size:13px">Did it</button></td></tr>'; };
+  const readyRuns = runs.filter(x => x.st === 'ready');
+  const nReady = rows.filter(x => x.st === 'ready' && !x.g.rec).length, best = rows.filter(x => x.st === 'ready' && !x.g.rec && !x.est).sort((a, b) => b.gp - a.gp)[0];
+  const close = rows.filter(x => x.st === 'almost' && !x.g.rec && !x.est && best && x.gp > best.gp).sort((a, b) => a.gap - b.gap || b.gp - a.gp)[0];
+  el.innerHTML = '<div class="sum" style="margin-top:12px"><div><span>You can do now</span><b>' + nReady + '</b><span>of ' + rows.filter(x => !x.g.rec).length + ' money makers</span></div>' +
+    (best ? '<div><span>Best for you right now</span><b class="up">' + sgn(best.gp) + '/hr</b><span>' + esc(best.g.a || best.g.pg) + '</span></div>' : '') +
+    (close ? '<div><span>Best next unlock</span><b class="up">' + sgn(close.gp) + '/hr</b><span>' + esc(close.g.a || close.g.pg) + ': needs ' + esc([...close.sk.filter(s => !s.ok).map(s => s.l + ' ' + s.s), ...close.qq.filter(q => !q.ok && q.known).map(q => q.q)].join(', ')) + '</span></div>' : '') + '</div>' +
+    '<h2>Your daily and weekly runs<span class="qm" tabindex="0" role="button">?<span class="tipbox">Profit per run at live GE prices (inputs at the instant-buy price, outputs at the instant-sell price after tax). Tap Did it when you finish a run; the timer says when it\'s ready again, and Home reminds you.</span></span></h2>' +
+    tbl(['Run', 'Profit per run', 'Repeats every', 'Takes', 'Status', ''], (readyRuns.length ? readyRuns : runs).slice(0, 15).map(runRow)) +
+    '<h2>Every way to make money<span class="qm" tabindex="0" role="button">?<span class="tipbox">All ' + rows.length + ' OSRS Wiki money-making guides. Tap one to see the skills, quests and items it needs (green = you have it), what goes in and what comes out. Profit is re-priced live when our maths matches the Wiki\'s; otherwise we show the Wiki\'s own figure with ≈.</span></span></h2>' +
+    '<div class="chips" id="mm-st" style="margin-top:8px"></div><div class="f" style="margin-top:8px"><label>Type<select id="mm-type">' + ['All', 'Combat', 'Skilling', 'Processing', 'Collecting', 'Farming', 'Runs', 'Other'].map(t => '<option>' + t + '</option>').join('') + '</select></label>' +
+    '<label>Sort<select id="mm-sort"><option value="gp">Most profit</option><option value="easy">Easiest to unlock</option><option value="short">Shortest</option><option value="az">A to Z</option></select></label><label>Search<input id="mm-q" placeholder="e.g. Vorkath, herb, ores" autocomplete="off"></label>' +
+    '<label style="flex-direction:row;align-items:center;gap:8px;font-weight:400;font-size:14px"><input type="checkbox" id="mmF2p" style="width:18px;height:18px;min-height:0"> Free-to-play only</label></div><div id="mm-list"></div>' +
+    '<p class="ex" style="font-style:normal;font-size:13px">Data: OSRS Wiki money-making guides (CC BY-NC-SA 3.0), re-priced with live GE prices. ≈ = the Wiki\'s own estimate, not re-priced.</p>';
+  const F = Object.assign({ st: 'ready', type: 'All', sort: 'gp', q: '', f2p: S.get('mm_f2p', 0), n: 30 }, S.get('mm_f', {}));
+  $('mm-type').value = F.type; $('mm-sort').value = F.sort; $('mm-q').value = F.q; $('mmF2p').checked = !!F.f2p;
+  const save = () => { S.set('mm_f', { st: F.st, type: F.type, sort: F.sort, q: F.q }); S.set('mm_f2p', F.f2p ? 1 : 0); };
+  $('mm-type').onchange = e => { F.type = e.target.value; F.n = 30; save(); drawMM(F); };
+  $('mm-sort').onchange = e => { F.sort = e.target.value; save(); drawMM(F); };
+  $('mm-q').oninput = e => { F.q = e.target.value; F.n = 30; save(); drawMM(F); };
+  $('mmF2p').onchange = e => { F.f2p = e.target.checked; F.n = 30; save(); drawMM(F); };
+  $('mm-st').onclick = e => { const b = e.target.closest('[data-mmst]'); if (!b) return; F.st = b.dataset.mmst; F.n = 30; save(); drawMM(F); };
+  $('mm-list').onclick = e => { const b = e.target.closest('[data-mmmore]'); if (!b) return; F.n += 30; drawMM(F); };
+  drawMM(F);
+}
+function drawMM(F) {
+  const q = F.q.trim().toLowerCase();
+  const base = MMC.filter(x => (F.type === 'All' || x.type === F.type) && (!F.f2p || !x.g.mem) && (!q || (x.g.a + ' ' + x.g.pg + ' ' + x.g.out.map(o => o[0]).join(' ') + ' ' + x.g.in.map(o => o[0]).join(' ')).toLowerCase().includes(q)));
+  const cnt = s => base.filter(x => s === 'all' || x.st === s).length;
+  $('mm-st').innerHTML = [['ready', 'Ready now'], ['almost', 'Almost there'], ['locked', 'Locked'], ['all', 'Everything']].map(([k, l]) => '<button data-mmst="' + k + '"' + (F.st === k ? ' style="outline:3px solid var(--acc)"' : ' class="alt"') + '>' + l + ' (' + cnt(k) + ')</button>').join('');
+  const list = base.filter(x => F.st === 'all' || x.st === F.st).sort((a, b) => F.sort === 'easy' ? a.miss - b.miss || a.gap - b.gap || b.gp - a.gp : F.sort === 'short' ? a.g.time - b.g.time || b.gp - a.gp : F.sort === 'az' ? (a.g.a || a.g.pg).localeCompare(b.g.a || b.g.pg) : b.gp - a.gp);
+  const chip = (ok, txt, act) => '<span class="tag ' + (ok ? 'H' : 'L') + '">' + (ok ? '✓ ' : '✕ ') + txt + '</span>' + (act || '');
+  const io = arr => arr.map(([n, qn, ph, v]) => { const m = byName(n); return '<div style="display:flex;gap:8px;align-items:center;margin:4px 0">' + (m ? '<img src="' + IMG(m.icon) + '" alt="" style="width:26px;height:26px;object-fit:contain">' : '') + '<span>' + (qn !== 1 ? (+qn).toLocaleString(undefined, { maximumFractionDigits: 2 }) + ' × ' : '') + lk(n) + '</span><small style="color:var(--mut);margin-left:auto">' + (v ? fmt(v * qn) : '') + '</small></div>'; }).join('') || '<p style="margin:4px 0;color:var(--mut)">Nothing</p>';
+  const card = x => { const g = x.g, out0 = (g.out[0] || [])[0], badge = x.st === 'ready' ? '<span class="tag H">Ready</span>' : x.st === 'almost' ? '<span class="tag M">Almost: ' + x.miss + ' to go</span>' : '<span class="tag L">Needs ' + x.miss + '</span>';
+    return '<details class="card" style="margin-top:8px"><summary style="cursor:pointer;list-style:none;display:flex;gap:10px;align-items:center">' + iconTag(out0 || 'Coins') +
+      '<div style="flex:1;min-width:0"><b>' + esc(g.a || g.pg) + '</b><br><small style="color:var(--mut)">' + esc(g.cat || x.type) + (g.mem ? ' · Members' : ' · F2P') + (g.rec ? ' · repeats ' + esc(g.rec) : '') + (g.int ? ' · ' + esc(g.int) + ' effort' : '') + '</small></div>' +
+      '<div style="text-align:right"><b class="' + (x.gp >= 0 ? 'up' : 'dn') + '" title="' + (x.est ? 'The Wiki\'s own estimate; we couldn\'t re-price it exactly' : 'Re-priced at live GE prices') + '">' + (x.est ? '≈' : '') + sgn(x.gp) + (g.rec ? '/run' : '/hr') + '</b><br>' + badge + '</div></summary>' +
+      '<div style="margin-top:10px"><b>What you need</b><div class="chips" style="margin-top:6px;gap:6px">' +
+      (x.sk.map(s => chip(s.ok, s.l + ' ' + esc(s.s) + (s.ok ? '' : ' (you ' + s.have + ')'), s.ok ? '' : '<button class="alt" style="min-height:28px;padding:2px 8px;font-size:12px" data-skgo="' + esc(s.s) + '|' + s.l + '">Train it</button>')).join('') +
+      x.qq.map(q => !q.known ? '<span class="tag">' + esc(q.q) + '</span>' : chip(q.ok, esc(q.q), q.ok ? '' : '<button class="alt" style="min-height:28px;padding:2px 8px;font-size:12px" data-setgoal="' + esc(q.q) + '">Plan quest</button>')).join('') || '<span class="tag H">No skill or quest requirements</span>') + '</div>' +
+      (g.o ? '<p style="margin:8px 0 0;font-size:14px"><b>Also:</b> ' + esc(g.o) + '</p>' : '') + (g.it ? '<p style="margin:6px 0 0;font-size:14px"><b>Bring:</b> ' + esc(g.it) + '</p>' : '') + (g.loc ? '<p style="margin:6px 0 0;font-size:14px"><b>Where:</b> ' + esc(g.loc) + '</p>' : '') +
+      '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:10px"><div><b>Costs you ' + (g.rec ? 'per run' : 'per hour') + '</b>' + io(g.in) + '</div><div><b>You get</b>' + io(g.out) + '</div></div>' +
+      '<p style="margin:8px 0 0;font-size:14px">About ' + Math.round(g.time) + ' min · <a href="https://oldschool.runescape.wiki/w/Money_making_guide/' + encodeURIComponent(g.pg.replace(/ /g, '_')) + '" target="_blank" rel="noopener">Full guide on the Wiki</a></p></div></details>'; };
+  $('mm-list').innerHTML = (list.slice(0, F.n).map(card).join('') || '<p class="card" style="margin-top:8px">Nothing matches. Try Everything or clear the search.</p>') + (list.length > F.n ? '<button class="alt" data-mmmore="1" style="margin-top:10px">Show 30 more (' + (list.length - F.n) + ' left)</button>' : '');
+}
+
 // ---------- Renderers, events, startup ----------
-const RENDER = { bosses: renderBosses, pk: renderPk, overview: renderOverview, quests: renderQuests, alch: renderAlch, feedback: renderFeedback, home: renderHome, edge: renderEdge, runs: renderRuns, skills: renderSkills, goals: renderGoals, slayer: renderSlayer, comp: renderComp, loot: renderLoot, mkt: renderMarketExtras, plan: () => setTimeout(annotateFills, 300), morn: () => setTimeout(annotateFills, 300) };
+const RENDER = { bosses: renderBosses, pk: renderPk, overview: renderOverview, quests: renderQuests, alch: renderAlch, feedback: renderFeedback, home: renderHome, edge: renderEdge, runs: renderRuns, cnews: renderClanNews, cgoals: renderClanGoals, skills: renderSkills, goals: renderGoals, slayer: renderSlayer, comp: renderComp, loot: renderLoot, mkt: renderMarketExtras, plan: () => setTimeout(annotateFills, 300), morn: () => setTimeout(annotateFills, 300) };
 document.addEventListener('click', async e => {
   const t = e.target.closest('[data-go],[data-edgewho],[data-lootwho],[data-rundone],[data-skgo],[data-slgear],[data-bsort],[data-pkplan],[data-gptrain],[data-qf],[data-setgoal]'); if (!t) return;
   if (t.dataset.bsort) { S.set('boss_sort', t.dataset.bsort); if (BOSS_CACHE) drawBosses(BOSS_CACHE.rows); }

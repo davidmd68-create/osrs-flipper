@@ -71,6 +71,23 @@ SCP_HTML = re.compile(r'data-skill="([A-Za-z]+)"[^>]*data-level="(\d+)"')
 LINK = re.compile(r"\[\[([^\]|#]+)")
 
 
+def wiki_text(v, cap=240):
+    """Wiki markup -> plain text: [[a|b]] -> b, {{SCP|Skill|50}} -> 50 Skill, other templates and HTML dropped."""
+    if isinstance(v, (list, tuple)):
+        v = ", ".join(str(x) for x in v)
+    t = str(v or "")
+    t = re.sub(r"\{\{\s*SCP\s*\|\s*([A-Za-z]+)\s*\|\s*(\d+)[^}]*\}\}", lambda m: m.group(2) + " " + m.group(1).capitalize(), t, flags=re.I)
+    t = re.sub(r"\{\{\s*plink[pt]?\s*\|\s*([^|}]+)[^}]*\}\}", r"\1", t, flags=re.I)
+    t = re.sub(r"\{\{[^{}]*\}\}", "", t)
+    t = re.sub(r"\[\[(?:[^\]|]*\|)?([^\]]+)\]\]", r"\1", t)
+    t = re.sub(r"<br\s*/?>", "; ", t)
+    t = re.sub(r"<[^>]+>", "", t)
+    t = re.sub(r"'{2,}", "", t)
+    t = re.sub(r"(^|\n)\s*[*#]+\s*", r"\1", t)
+    t = clean(t.replace("\n", "; ")).strip("; ")
+    return t[:cap]
+
+
 def skills_in(text):
     out = {}
     for rx in (SCP, SCP_HTML):
@@ -107,7 +124,14 @@ def recipes():
 
 def mmg():
     rows = bucket("bucket('money_making_guide').select('page_name','value','recurring','json')")
-    out = []
+    out, keys = [], {}
+    for r in rows:
+        j = js(r.get("json"))
+        if isinstance(j, dict):
+            for k, v in j.items():
+                if v not in (None, "", [], {}):
+                    keys[k] = keys.get(k, 0) + 1
+    print("money-making json keys:", sorted(keys.items(), key=lambda kv: -kv[1]))
     for r in rows:
         j = js(r.get("json"))
         if not isinstance(j, dict):
@@ -116,7 +140,9 @@ def mmg():
         out.append({"pg": clean(r.get("page_name")).replace("Money making guide/", ""), "a": clean(re.sub(r"<[^>]+>", "", re.sub(r"\[\[(?:[^\]|]*\|)?([^\]]+)\]\]", r"\1", j.get("activity", "")))),
                     "cat": clean(j.get("category")), "mem": bool(j.get("members")), "time": num(j.get("time"), 60),
                     "rec": clean(j.get("recurrence")), "in": io("inputs"), "out": io("outputs"), "sk": skills_in(j.get("skill", "")),
-                    "q": [clean(x) for x in LINK.findall(j.get("quest", "") or "")], "v": num(r.get("value"))})
+                    "q": [clean(x) for x in LINK.findall(j.get("quest", "") or "")], "v": num(r.get("value")),
+                    "o": wiki_text(j.get("other")), "it": wiki_text(j.get("item")), "int": wiki_text(j.get("intensity")),
+                    "loc": wiki_text(j.get("location"))})
     print("money-making guides", len(out), "recurring", sum(1 for x in out if x["rec"]))
     return out
 
