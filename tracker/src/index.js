@@ -10,6 +10,8 @@
 // GET  /health                Quick check
 //
 // Secrets (set with `wrangler secret put`): GROUP_CODE  - the code everyone types into the site once
+//                                           VAPID_PRIVATE_JWK - phone alerts key (JSON); DISCORD_WEBHOOK - optional clan feed
+// Cron trigger: every 5 minutes (timers and clan plan reminders)
 //                                           PEOPLE      - JSON {"<personKey>": "Dave", "<personKey2>": "Brett"}
 
 const EVENT_TYPES = ["LOOT", "KILL_COUNT", "COLLECTION", "PET", "SLAYER", "DEATH", "PLAYER_KILL", "CLUE"];
@@ -36,7 +38,7 @@ function cors(req, env) {
   const ok = allowed.includes(origin) || /^http:\/\/localhost(:\d+)?$/.test(origin);
   return ok ? {
     "access-control-allow-origin": origin,
-    "access-control-allow-methods": "GET,PUT,OPTIONS",
+    "access-control-allow-methods": "GET,PUT,POST,OPTIONS",
     "access-control-allow-headers": "content-type,x-group",
     "access-control-max-age": "86400",
     vary: "origin",
@@ -65,8 +67,107 @@ function sameCode(a, b) { // constant-time compare
   return d === 0;
 }
 
+
+// ===================== Phone alerts (Web Push), timers, clan reminders, Discord feed =====================
+// Push is sent with no payload (so no message encryption is needed): the phone wakes up, and the site's
+// service worker fetches the alert text from /api/alerts. Only one secret is needed: VAPID_PRIVATE_JWK.
+let pushReady = false;
+async function ensurePush(env) {
+  if (pushReady) return;
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS push_subs (endpoint TEXT PRIMARY KEY, person TEXT NOT NULL, ts INTEGER NOT NULL)`).run();
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS alerts (id INTEGER PRIMARY KEY AUTOINCREMENT, person TEXT NOT NULL, ts INTEGER NOT NULL,
+    title TEXT NOT NULL, body TEXT NOT NULL, url TEXT, seen INTEGER DEFAULT 0)`).run();
+  await env.DB.prepare(`CREATE INDEX IF NOT EXISTS alerts_person ON alerts (person, ts)`).run();
+  pushReady = true;
+}
+const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const fromB64u = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4)), c => c.charCodeAt(0));
+function vapidJwk(env) { try { const j = JSON.parse(env.VAPID_PRIVATE_JWK || ""); return j.d && j.x && j.y ? j : null; } catch { return null; } }
+function vapidPublic(jwk) { const x = fromB64u(jwk.x), y = fromB64u(jwk.y), out = new Uint8Array(65); out[0] = 4; out.set(x, 1); out.set(y, 33); return b64u(out); }
+async function vapidHeader(env, endpoint) {
+  const jwk = vapidJwk(env); if (!jwk) return null;
+  const key = await crypto.subtle.importKey("jwk", { ...jwk, ext: true }, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
+  const enc = o => b64u(new TextEncoder().encode(JSON.stringify(o)));
+  const unsigned = enc({ typ: "JWT", alg: "ES256" }) + "." + enc({ aud: new URL(endpoint).origin, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: "https://davidmd68-create.github.io/osrs-flipper/" });
+  const sig = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, new TextEncoder().encode(unsigned));
+  return "vapid t=" + unsigned + "." + b64u(sig) + ", k=" + vapidPublic(jwk);
+}
+async function notify(env, person, title, body, url) {
+  await ensurePush(env);
+  await env.DB.prepare(`INSERT INTO alerts (person, ts, title, body, url) VALUES (?1, ?2, ?3, ?4, ?5)`).bind(person, Date.now(), String(title).slice(0, 80), String(body).slice(0, 240), String(url || "").slice(0, 200)).run();
+  const { results } = await env.DB.prepare(`SELECT endpoint FROM push_subs WHERE person = ?1`).bind(person).all();
+  for (const r of results) {
+    try {
+      const auth = await vapidHeader(env, r.endpoint); if (!auth) return;
+      const res = await fetch(r.endpoint, { method: "POST", headers: { Authorization: auth, TTL: "86400", Urgency: "normal", "Content-Length": "0" } });
+      if (res.status === 404 || res.status === 410) await env.DB.prepare(`DELETE FROM push_subs WHERE endpoint = ?1`).bind(r.endpoint).run();
+    } catch { /* one bad device shouldn't stop the rest */ }
+  }
+}
+async function discord(env, content) {
+  if (!env.DISCORD_WEBHOOK || !/^https:\/\/(discord|discordapp)\.com\/api\/webhooks\//.test(env.DISCORD_WEBHOOK)) return;
+  try { await fetch(env.DISCORD_WEBHOOK, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ content: String(content).slice(0, 1900), allowed_mentions: { parse: [] } }) }); } catch { }
+}
+const gp = n => { n = Math.round(n || 0); return n >= 1e9 ? (n / 1e9).toFixed(2) + "B" : n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : n >= 1e3 ? Math.round(n / 1e3) + "K" : String(n); };
+const SITE = "https://davidmd68-create.github.io/osrs-flipper/";
+// Dink events worth sharing with the clan / the player's phone
+async function onDinkEvent(env, person, body) {
+  const x = body.extra || {}, t = body.type;
+  if (t === "LOOT") { const v = (x.items || []).reduce((a, i) => a + (i.priceEach || 0) * (i.quantity || 0), 0), min = Number(env.DISCORD_MIN_LOOT || 1000000);
+    if (v >= min) { const top = (x.items || []).slice().sort((a, b) => b.priceEach * b.quantity - a.priceEach * a.quantity)[0] || {}; await discord(env, "💰 **" + person + "** got " + (top.name || "loot") + " from " + (x.source || "a kill") + " (" + gp(v) + ")"); } }
+  if (t === "PET") await discord(env, "🐾 **" + person + "** got a pet" + (x.petName ? ": " + x.petName : "") + "!");
+  if (t === "COLLECTION" && x.itemName) await discord(env, "📗 **" + person + "** logged a new collection log slot: " + x.itemName);
+  if (t === "LEVEL" && x.levelledSkills) { const big = Object.entries(x.levelledSkills).filter(([, l]) => l >= 90 || l % 10 === 0); if (big.length) await discord(env, "⬆️ **" + person + "** reached " + big.map(([s, l]) => l + " " + s).join(", ") + (big.some(([, l]) => l === 99) ? " 🎉" : "")); }
+  if (t === "QUEST" && x.questName) await discord(env, "📜 **" + person + "** finished " + x.questName);
+}
+async function onGeTrade(env, person, x) {
+  const st = String(x.status || "");
+  if (st === "BOUGHT" || st === "SOLD") {
+    const it = x.item || {};
+    await notify(env, person, st === "BOUGHT" ? "Buy offer filled" : "Sell offer filled", (st === "BOUGHT" ? "Bought " : "Sold ") + (it.quantity || 0).toLocaleString() + " × " + (it.name || "item") + " at " + Number(it.priceEach || 0).toLocaleString() + " gp", SITE + "#morn");
+  }
+}
+// Shared state changes the clan should hear about (diffed against the previous value)
+async function onStatePut(env, name, before, after) {
+  if (name === "clan_plans" && Array.isArray(after)) {
+    const old = new Set((before || []).map(p => p.id));
+    for (const p of after.filter(p => !old.has(p.id))) await discord(env, "📅 **" + p.by + "** posted a clan plan: **" + p.what + "** <t:" + Math.floor(p.when / 1000) + ":F>" + (p.world ? " · World " + p.world : "") + (p.note ? " · " + p.note : "") + "\nRSVP: " + SITE + "#cnews");
+  }
+  if (name === "clan_goals" && Array.isArray(after)) {
+    const old = new Map((before || []).map(g => [g.id, g]));
+    for (const g of after) { const o = old.get(g.id);
+      if (!o) await discord(env, "🎯 **" + g.by + "** started a clan goal: **" + (g.title || g.kind + " " + (g.what || "")) + "**. Join it: " + SITE + "#cgoals");
+      else if (g.doneAt && !o.doneAt) await discord(env, "🏆 Clan goal complete: **" + (g.title || g.what || "goal") + "**. Nice work, everyone!"); }
+  }
+  if (name === "clan_trades" && Array.isArray(after)) {
+    const old = new Set((before || []).map(t => t.id));
+    for (const t of after.filter(t => !old.has(t.id))) await discord(env, "🤝 **" + t.who + "** is " + (t.side === "sell" ? "selling " : "buying ") + t.qty + " × " + t.item + " at " + Number(t.price).toLocaleString() + " gp each (no GE tax). " + SITE + "#ctrade");
+  }
+}
+// Every 5 minutes: timers that are ready, and clan plans starting soon
+async function scheduled(env) {
+  const get = async n => { const r = await env.DB.prepare(`SELECT value FROM state WHERE name = ?1`).bind(n).first(); return r ? JSON.parse(r.value) : null; };
+  const put = async (n, v) => env.DB.prepare(`INSERT INTO state (name, value, ts) VALUES (?1, ?2, ?3) ON CONFLICT(name) DO UPDATE SET value = excluded.value, ts = excluded.ts`).bind(n, JSON.stringify(v), Date.now()).run();
+  const now = Date.now();
+  for (const person of new Set(Object.values(people(env)))) {
+    const key = "timers_" + person.toLowerCase().replace(/[^a-z0-9_-]/g, ""), list = await get(key); if (!Array.isArray(list)) continue;
+    let changed = false;
+    for (const t of list) if (t.due && t.due <= now && !t.sent && t.alert !== false) { await notify(env, person, t.name + " is ready", t.note || "Time for your run.", SITE + "#timers"); t.sent = now; changed = true; }
+    if (changed) await put(key, list);
+  }
+  const plans = await get("clan_plans");
+  if (Array.isArray(plans)) { let changed = false;
+    for (const p of plans) if (!p.remind && p.when > now && p.when - now <= 15 * 60e3) {
+      for (const who of new Set([...(p.going || []), ...(p.maybe || [])])) await notify(env, who, "Starting soon: " + p.what, "In about " + Math.max(1, Math.round((p.when - now) / 60e3)) + " minutes" + (p.world ? ", World " + p.world : "") + ".", SITE + "#cnews");
+      await discord(env, "⏰ **" + p.what + "** starts <t:" + Math.floor(p.when / 1000) + ":R>" + (p.world ? " on World " + p.world : "") + ". Going: " + ((p.going || []).join(", ") || "nobody yet"));
+      p.remind = now; changed = true; }
+    if (changed) await put("clan_plans", plans); }
+}
+
 export default {
-  async fetch(req, env) {
+  async scheduled(event, env, ctx) { ctx.waitUntil(scheduled(env)); },
+  async fetch(req, env, ctx) {
+    const later = p => { if (ctx && ctx.waitUntil) ctx.waitUntil(p.catch(() => {})); };
     const url = new URL(req.url);
     const c = cors(req, env);
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: c });
@@ -82,6 +183,7 @@ export default {
       // Activity events: loot, kill counts, slayer, deaths, PK, pets, clues
       if (body && body.extra && EVENT_TYPES.includes(body.type)) {
         await addEvent(env, person, body.type, body.extra);
+        later(onDinkEvent(env, person, body));
         return json({ ok: true, event: body.type });
       }
       // XP snapshot on login (for weekly group competitions)
@@ -90,6 +192,7 @@ export default {
       }
       if (body && body.type === "LEVEL" && body.extra && body.extra.levelledSkills) await addEvent(env, person, "LEVEL", { skills: body.extra.levelledSkills });
       if (body && body.type === "QUEST" && body.extra && body.extra.questName) await addEvent(env, person, "QUEST", { quest: body.extra.questName });
+      if (body && (body.type === "LEVEL" || body.type === "QUEST")) later(onDinkEvent(env, person, body));
       // Live profile: levels on login and level-ups, quest names on completion
       if (body && body.extra && ["LOGIN", "LEVEL", "QUEST"].includes(body.type)) {
         const key = "profile_" + person.toLowerCase().replace(/[^a-z0-9_-]/g, "");
@@ -129,6 +232,7 @@ export default {
         Number(x.slot) || null, String(x.status || "").slice(0, 24), id, String(it.name || "").slice(0, 80), qty, price,
         Number(x.targetPrice) || null, Number(x.targetQuantity) || null, Number(x.sellerTax) || 0, Number(x.marketPrice) || null
       ).run();
+      later(onGeTrade(env, person, x));
       return json({ ok: true });
     }
 
@@ -167,6 +271,25 @@ export default {
         for (const [k, v] of Object.entries(c)) res.headers.set(k, v);
         return res;
       }
+      // ---- Phone alerts ----
+      const names = new Set(Object.values(people(env)));
+      if (url.pathname === "/api/push/key" && req.method === "GET") { const j = vapidJwk(env); return json({ key: j ? vapidPublic(j) : null }, 200, c); }
+      if (url.pathname === "/api/push/subscribe" && req.method === "POST") {
+        const b = await req.json().catch(() => ({}));
+        if (!names.has(b.person) || !/^https:\/\//.test(b.endpoint || "") || b.endpoint.length > 600) return json({ error: "bad subscription" }, 400, c);
+        await ensurePush(env);
+        await env.DB.prepare(`INSERT INTO push_subs (endpoint, person, ts) VALUES (?1, ?2, ?3) ON CONFLICT(endpoint) DO UPDATE SET person = excluded.person, ts = excluded.ts`).bind(b.endpoint, b.person, Date.now()).run();
+        return json({ ok: true }, 200, c);
+      }
+      if (url.pathname === "/api/push/unsubscribe" && req.method === "POST") { const b = await req.json().catch(() => ({})); await ensurePush(env); await env.DB.prepare(`DELETE FROM push_subs WHERE endpoint = ?1`).bind(String(b.endpoint || "")).run(); return json({ ok: true }, 200, c); }
+      if (url.pathname === "/api/push/test" && req.method === "POST") { const b = await req.json().catch(() => ({})); if (!names.has(b.person)) return json({ error: "who?" }, 400, c); await notify(env, b.person, "Alerts are on", "This device will get alerts for GE offers, timers and clan plans.", SITE); return json({ ok: true, key: !!vapidJwk(env) }, 200, c); }
+      if (url.pathname === "/api/alerts" && req.method === "GET") {
+        const who = url.searchParams.get("person") || ""; if (!names.has(who)) return json({ alerts: [] }, 200, c);
+        await ensurePush(env);
+        const { results } = await env.DB.prepare(`SELECT id, ts, title, body, url FROM alerts WHERE person = ?1 AND seen = 0 AND ts > ?2 ORDER BY ts DESC LIMIT 5`).bind(who, Date.now() - 86400000).all();
+        if (results.length) await env.DB.prepare(`UPDATE alerts SET seen = 1 WHERE person = ?1 AND id <= ?2`).bind(who, results[0].id).run();
+        return json({ alerts: results }, 200, c);
+      }
       if (url.pathname === "/api/people" && req.method === "GET") {
         const { results } = await env.DB.prepare(
           `SELECT person, MAX(ts) AS last, COUNT(*) AS n FROM trades GROUP BY person`
@@ -183,12 +306,15 @@ export default {
         if (req.method === "PUT") {
           const text = await req.text();
           if (text.length > 200000) return json({ error: "too large" }, 413, c);
-          try { JSON.parse(text); } catch { return json({ error: "not JSON" }, 400, c); }
+          let after; try { after = JSON.parse(text); } catch { return json({ error: "not JSON" }, 400, c); }
+          let before = null;
+          if (["clan_plans", "clan_goals", "clan_trades"].includes(sm[1])) { const row = await env.DB.prepare(`SELECT value FROM state WHERE name = ?1`).bind(sm[1]).first(); before = row ? JSON.parse(row.value) : []; }
           const ts = Date.now();
           await env.DB.prepare(
             `INSERT INTO state (name, value, ts) VALUES (?1, ?2, ?3)
              ON CONFLICT(name) DO UPDATE SET value = excluded.value, ts = excluded.ts`
           ).bind(sm[1], text, ts).run();
+          if (before) later(onStatePut(env, sm[1], before, after));
           return json({ ok: true, ts }, 200, c);
         }
       }

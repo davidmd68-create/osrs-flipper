@@ -45,7 +45,7 @@ function combat() { const L = lvl; const base = .25 * (L('Defence') + L('Hitpoin
 
 // ---------- Navigation: Home | Money | Planner | Group | Brett's Corner ----------
 const GROUPS = [
-  ['home', 'Home', 'Home', 'Amulet of glory', [['home', 'Home'], ['tips', 'Did you know']]],
+  ['home', 'Home', 'Home', 'Amulet of glory', [['home', 'Home'], ['timers', 'Timers'], ['tips', 'Did you know']]],
   ['brett', "Brett's Corner", 'Brett', 'Blue partyhat', [['plan', 'Flip plan'], ['morn', 'My trades'], ['mkt', 'Market'], ['hist', 'Results'], ['edge', 'Your edge'], ['brett', "Brett's picks"]]],
   ['combat', 'Combat', 'Combat', 'Rune scimitar', [['gear', 'Gear planner'], ['bosses', 'Bossing'], ['slayer', 'Slayer'], ['pk', 'PK']]],
   ['skills', 'Skills', 'Skills', 'Prayer potion(4)', [['overview', 'All skills'], ['skills', 'Cheapest training']]],
@@ -55,6 +55,7 @@ const GROUPS = [
 const NEW = { home: ['Home', 'Your companion', 'Everything for your account today: progress, money, gear and your group.', 'Amulet of glory'],
   runs: ['Money makers', 'Money guide', 'Every way to make money in the game: what it pays at today\'s prices, and the skills, quests and items you need.', 'Gold ore'],
   cnews: ['Newsboard', 'Clan newsboard', 'What\'s on in the game, what the clan has planned, and what we can all do together right now.', 'Ring of wealth'],
+  timers: ['Timers', 'Timers and alerts', 'Farming, birdhouse and weekly timers, plus phone alerts for timers, GE offers and clan plans.', 'Watch'],
   tips: ['Did you know', 'Did you know?', 'Tips that apply to your account, for new players and veterans alike. Tap any tip for the full story.', 'Book of knowledge'],
   ctrade: ['Trade board', 'Clan trade board', 'Buy and sell with clanmates: no GE tax, no buy limits, fair middle prices. In-game gold only.', 'Coins'],
   csplit: ['Loot splits', 'Loot splits', 'Split group drops fairly at today\'s prices and track who has been paid.', 'Zaryte vambraces'],
@@ -489,6 +490,7 @@ async function renderHome() {
   if (placed) todo.push(['Gold bar', '<b>' + placed + ' offer' + (placed > 1 ? 's' : '') + ' on the GE.</b> Check the sell advice.', 'morn']);
   const tmReady = Object.entries(A().TM()).filter(([, t]) => t + 4 * HOUR <= Date.now()).length; if (tmReady) todo.push(['Gold bar', '<b>' + tmReady + ' buy limit' + (tmReady > 1 ? 's' : '') + ' reset.</b> You can buy again.', 'morn']);
   try { for (const l of await clanHomeLines()) todo.push(l); } catch { }
+  try { const rt = await readyTimers(); if (rt.length) todo.push([rt[0].icon || 'Ranarr seed', '<b>' + (rt.length === 1 ? esc(rt[0].name) + ' is ready.' : rt.length + ' timers are ready: ' + rt.slice(0, 3).map(x => esc(x.name)).join(', ') + '.') + '</b>', 'timers']); } catch { }
   for (const r of runsReady(mm).slice(0, 3)) { const pr = mmgProfit(r.g); todo.push(['Ranarr seed', '<b>' + esc(r.g.a || r.g.pg) + ' is ready.</b> ' + (pr.consistent ? sgn(pr.live) + ' at today\'s prices.' : ''), 'runs']); }
   if (gs && !gs.done) todo.push(['Holy symbol', '<b>' + esc(gs.goal) + ':</b> ' + gs.todo + ' quest' + (gs.todo === 1 ? '' : 's') + ' and ' + gs.short.length + ' level' + (gs.short.length === 1 ? '' : 's') + ' to go' + (gs.short.length ? ' (' + gs.short.slice(0, 3).map(([s, l]) => s + ' ' + l).join(', ') + ')' : '') + '.', 'goals']);
   const p0 = A().plan()[0]; if (p0) todo.push([p0.n, '<b>Top flip:</b> ' + esc(p0.n) + ', buy at ' + p0.b.toLocaleString() + ' gp, likely +' + fmt(p0.exp) + '.', 'plan']);
@@ -602,8 +604,9 @@ function renderAlch() {
 // =====================================================================================
 // TESTING TOOLS: setup guide, feedback, automatic error reports, what's new
 // =====================================================================================
-const VERSION = '2026-12-16c';
-const WHATS_NEW = ['Did you know? A tip banner across the top, one tip a minute. Tap a tip for the full story',
+const VERSION = '2026-12-16d';
+const WHATS_NEW = ['Timers: farming, birdhouses and weekly runs (Home → Timers)', 'Phone alerts for timers, filled GE offers and clan plans, even with the site closed',
+  'Did you know? A tip banner across the top, one tip a minute. Tap a tip for the full story',
   'New look: Gilded Obsidian', 'Clan trade board: buy and sell with clanmates with no GE tax or buy limits', 'Loot splits for group drops, and flip claims so clanmates don\'t bid against each other',
   'Clan: a newsboard with game news, clan plans you can RSVP to, and what you can all do together', 'Clan goals: start a goal, others join, and progress fills in by itself', 'Money guide: every money maker in the game with the skills, quests and items you need', 'Gear planner: Wilderness revenant weapons and quest-unlocked gear',
   'Home dashboard: what to do today, market pulse and your group\'s activity',
@@ -749,6 +752,7 @@ async function renderClanGoals() {
   const cards = [];
   for (const g of open.sort((a, b) => b.created - a.created)) {
     const pr = await goalProgress(g, ev), joined = (g.members || []).includes(mine);
+    if (pr.pct >= 1 && !g.doneAt) clanEdit('clan_goals', l => { const x = l.find(y => y.id === g.id); if (x && !x.doneAt) x.doneAt = Date.now(); }).catch(() => { });
     const fmtV = x => g.kind === 'level' ? x.v + ' / ' + g.target : g.kind === 'quest' || g.kind === 'custom' ? (x.ok ? 'Done' : 'Not yet') : fmt(x.v);
     cards.push('<div class="card" style="margin-top:10px' + (pr.pct >= 1 ? ';border-color:var(--jade,#2fbf71)' : '') + '"><div style="display:flex;gap:10px;align-items:center">' + iconTag(GOAL_KINDS[g.kind] ? GOAL_KINDS[g.kind][1] : 'Papyrus') +
       '<div style="flex:1"><h3 style="margin:0">' + esc(goalTitle(g)) + (pr.pct >= 1 ? ' <span class="tag H">Done together!</span>' : '') + '</h3><small style="color:var(--mut)">' + esc(GOAL_KINDS[g.kind] ? GOAL_KINDS[g.kind][0] : '') + ' · started by ' + esc(g.by) + ' ' + ago(g.created) + (g.note ? ' · ' + esc(g.note) : '') + '</small></div><b style="font-size:20px">' + Math.round(pr.pct * 100) + '%</b></div>' +
@@ -1160,8 +1164,80 @@ document.addEventListener('click', e => {
   const c = e.target.closest('[data-dykclose]'); if (c) { e.preventDefault(); S.set('dyk_open', ''); $('tip-detail').innerHTML = ''; }
 });
 
+// =====================================================================================
+// TIMERS + PHONE ALERTS
+// Growth times are the OSRS Wiki totals (Seeds page, December 2026). Real crops can land up to ~30 minutes either side,
+// because each player's farming ticks are offset, so timers say "ready around".
+// =====================================================================================
+const TIMER_SETS = [
+  ['Runs', [['Herb run', 80, 'Ranarr seed'], ['Birdhouse run', 50, 'Bird nest'], ['Giant seaweed', 40, 'Giant seaweed'], ['Allotments (potato, onion, cabbage, tomato)', 40, 'Potato seed'], ['Sweetcorn or strawberry', 60, 'Sweetcorn seed'], ['Watermelon', 80, 'Watermelon seed'], ['Snape grass', 70, 'Snape grass seed']]],
+  ['Trees', [['Oak tree', 160, 'Acorn'], ['Willow tree', 240, 'Willow seed'], ['Maple tree', 320, 'Maple seed'], ['Yew tree', 400, 'Yew seed'], ['Magic tree', 480, 'Magic seed'], ['Fruit trees', 960, 'Palm tree seed'], ['Calquat', 1280, 'Calquat tree seed'], ['Celastrus', 800, 'Celastrus seed'], ['Crystal tree', 480, 'Crystal acorn'], ['Teak', 4480, 'Teak seed'], ['Mahogany', 5120, 'Mahogany seed'], ['Spirit tree', 3840, 'Spirit seed'], ['Redwood', 6400, 'Redwood tree seed']]],
+  ['Other farming', [['Redberry bush', 100, 'Redberry seed'], ['Cadavaberry bush', 120, 'Cadavaberry seed'], ['Dwellberry bush', 140, 'Dwellberry seed'], ['Jangerberry, whiteberry or poison ivy', 160, 'Whiteberry seed'], ['Cactus', 560, 'Cactus seed'], ['Potato cactus', 70, 'Potato cactus seed'], ['Hespori', 1920, 'Hespori seed']]],
+  ['Weekly and daily', [['Tears of Guthix (weekly)', 7 * 1440, 'Stone bowl'], ['Daily reset (00:00 UTC)', 'utc', 'Battlestaff']]]];
+const tKey = () => 'timers_' + (me() || 'local').toLowerCase().replace(/[^a-z0-9_-]/g, '');
+async function timersGet() { const G = A().G(); if (G.on && me()) { try { return (await stateGet(tKey())) || []; } catch { } } return S.get('timers_local', []); }
+async function timersPut(list) { const G = A().G(); S.set('timers_local', list); if (G.on && me()) await statePut(tKey(), list); }
+const untilUtcMidnight = () => { const d = new Date(); d.setUTCHours(24, 0, 0, 0); return d.getTime(); };
+const minsTxt = m => m >= 1440 ? (Math.round(m / 144) / 10) + ' days' : m >= 60 ? Math.floor(m / 60) + 'h' + (m % 60 ? ' ' + (m % 60) + 'm' : '') : m + 'm';
+async function renderTimers() {
+  const el = $('timers-body'), list = await timersGet(), now = Date.now(), G = A().G();
+  const sub = await pushState();
+  const row = t => { const left = t.due - now, total = t.due - t.start, pct = Math.max(0, Math.min(1, 1 - left / (total || 1)));
+    return '<div class="card" style="margin-top:8px' + (left <= 0 ? ';border-color:#5fd39a88!important' : '') + '"><div style="display:flex;gap:10px;align-items:center">' + iconTag(t.icon || 'Ranarr seed') + '<div style="flex:1"><b>' + esc(t.name) + '</b><br><small style="color:var(--mut)">' + (left <= 0 ? '<b class="up">Ready</b> since ' + ago(t.due) : 'Ready around ' + new Date(t.due).toLocaleString(undefined, { weekday: left > 20 * HOUR ? 'short' : undefined, hour: 'numeric', minute: '2-digit' }) + ' · in ' + hrsTxt(left / HOUR)) + '</small>' + bar(pct) + '</div></div>' +
+      '<div style="display:flex;gap:8px;margin-top:6px;flex-wrap:wrap"><button data-tmrestart="' + t.id + '">' + (left <= 0 ? 'Done, start again' : 'Restart') + '</button><button class="alt" data-tmdel="' + t.id + '">Remove</button></div></div>'; };
+  el.innerHTML = '<div class="card" style="margin-top:12px"><h3 style="margin:0">Phone alerts</h3><p style="margin:6px 0 0;font-size:14px">Get a notification when a timer is ready, a GE offer fills (from Dink), or a clan plan is about to start, even with the site closed.</p>' +
+    '<p id="pa-msg" style="margin:8px 0 0;font-size:14px">' + esc(sub.msg) + '</p><div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">' + (sub.on ? '<button class="alt" id="pa-test">Send a test</button><button class="alt" id="pa-off">Turn off on this device</button>' : sub.can ? '<button id="pa-on">Turn on alerts on this device</button>' : '') + '</div></div>' +
+    '<h2>Your timers<span class="qm" tabindex="0" role="button">?<span class="tipbox">Growth times are the OSRS Wiki totals. Each player\'s farming ticks are offset by up to about 30 minutes, so treat "ready around" as a guide. ' + (G.on ? 'Timers are saved to your account, so alerts reach your phone.' : 'Turn on Clan sync to get timer alerts on your phone.') + '</span></span></h2>' +
+    (list.length ? list.slice().sort((a, b) => a.due - b.due).map(row).join('') : '<p>No timers yet. Start one below when you plant or finish a run.</p>') +
+    '<h2>Start a timer</h2>' + TIMER_SETS.map(([g, items]) => '<p style="margin:10px 0 4px;font-weight:700">' + g + '</p><div class="chips">' + items.map(([n, m, ic]) => '<button class="alt" data-tmadd="' + esc(n) + '|' + m + '|' + esc(ic) + '">' + esc(n) + ' <small style="opacity:.7">' + (m === 'utc' ? 'midnight UTC' : minsTxt(m)) + '</small></button>').join('') + '</div>').join('') +
+    '<details class="card" style="margin-top:12px"><summary style="cursor:pointer;font-weight:700">Custom timer</summary><div class="f" style="margin-top:8px"><label>Name<input id="tm-name" maxlength="40" placeholder="e.g. Contract at the Farming Guild"></label><label>Hours<input id="tm-h" inputmode="numeric" value="0"></label><label>Minutes<input id="tm-m" inputmode="numeric" value="30"></label></div><button id="tm-add" style="margin-top:8px">Start</button></details>' +
+    '<p class="ex" style="font-style:normal;font-size:13px">Growth times: OSRS Wiki (CC BY-NC-SA 3.0).</p>';
+  const on = $('pa-on'); if (on) on.onclick = () => enableAlerts().then(renderTimers);
+  const off = $('pa-off'); if (off) off.onclick = () => disableAlerts().then(renderTimers);
+  const tst = $('pa-test'); if (tst) tst.onclick = async () => { $('pa-msg').textContent = 'Sending…'; try { const r = await A().gFetch('/api/push/test', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ person: me() }) }); $('pa-msg').textContent = r.key ? 'Sent. It should pop up in a few seconds.' : 'Saved, but alerts aren\'t switched on yet: Dave still needs to add the alerts key in Cloudflare.'; } catch (e) { $('pa-msg').textContent = 'Could not send: ' + e.message; } };
+  $('tm-add').onclick = async () => { const n = $('tm-name').value.trim(), m = Math.round((+$('tm-h').value || 0) * 60 + (+$('tm-m').value || 0)); if (!n || !(m > 0)) return A().toast('Add a name and a time.'); await addTimer(n, m, 'Watch'); };
+  clearInterval(renderTimers._iv); renderTimers._iv = setInterval(() => { if (CUR === 'timers') renderTimers(); else clearInterval(renderTimers._iv); }, 60e3);
+}
+async function addTimer(name, mins, icon) {
+  const list = await timersGet(), now = Date.now(), due = mins === 'utc' ? untilUtcMidnight() : now + mins * 60e3;
+  list.push({ id: now + Math.floor(Math.random() * 1000), name, mins, icon, start: now, due, sent: 0 }); await timersPut(list.slice(-40)); A().toast(name + ': timer started.'); renderTimers();
+}
+document.addEventListener('click', async e => {
+  const t = e.target.closest('[data-tmadd],[data-tmrestart],[data-tmdel]'); if (!t) return; e.preventDefault();
+  if (t.dataset.tmadd) { const [n, m, ic] = t.dataset.tmadd.split('|'); return addTimer(n, m === 'utc' ? 'utc' : +m, ic); }
+  const list = await timersGet(), id = +(t.dataset.tmrestart || t.dataset.tmdel), i = list.findIndex(x => x.id === id); if (i < 0) return;
+  if (t.dataset.tmdel) list.splice(i, 1); else { const x = list[i], now = Date.now(); x.start = now; x.due = x.mins === 'utc' ? untilUtcMidnight() : now + x.mins * 60e3; x.sent = 0; }
+  await timersPut(list); renderTimers();
+}, true);
+async function readyTimers() { try { return (await timersGet()).filter(t => t.due <= Date.now()); } catch { return []; } }
+// ----- push subscription -----
+const urlB64 = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), c => c.charCodeAt(0));
+async function saveCfg() { try { const G = A().G(); await (await caches.open('cp-cfg')).put('cfg', new Response(JSON.stringify({ url: G.url, code: G.code, me: me() }))); } catch { } }
+async function pushState() {
+  const G = A().G();
+  if (!('serviceWorker' in navigator) || !('PushManager' in window) || !window.Notification) return { can: false, msg: /iPhone|iPad/.test(navigator.userAgent) ? 'On iPhone: tap Share → Add to Home Screen, open the site from that icon, then come back here to turn alerts on.' : 'This browser can\'t do phone alerts. Try Chrome, Edge or Firefox.' };
+  if (!G.on || !me()) return { can: false, msg: 'Turn on Clan sync and pick your name first (Home → Get set up).' };
+  if (Notification.permission === 'denied') return { can: false, msg: 'Notifications are blocked for this site. Allow them in your browser\'s site settings, then reload.' };
+  const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription();
+  if (sub) { saveCfg(); return { can: true, on: true, msg: 'Alerts are on for this device.' }; }
+  return { can: true, on: false, msg: 'Alerts are off on this device.' };
+}
+async function enableAlerts() {
+  try {
+    const perm = await Notification.requestPermission(); if (perm !== 'granted') return A().toast('Notifications weren\'t allowed.');
+    const { key } = await A().gFetch('/api/push/key'); if (!key) return A().toast('Alerts aren\'t switched on yet: Dave needs to add the alerts key in Cloudflare.');
+    const reg = await navigator.serviceWorker.ready;
+    const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlB64(key) });
+    await A().gFetch('/api/push/subscribe', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ endpoint: sub.endpoint, person: me() }) });
+    await saveCfg(); A().toast('Alerts are on for this device.');
+  } catch (err) { A().toast('Could not turn on alerts: ' + err.message); }
+}
+async function disableAlerts() {
+  try { const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription(); if (sub) { await A().gFetch('/api/push/unsubscribe', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ endpoint: sub.endpoint }) }).catch(() => { }); await sub.unsubscribe(); } A().toast('Alerts are off for this device.'); } catch (err) { A().toast(err.message); }
+}
+
 // ---------- Renderers, events, startup ----------
-const RENDER = { bosses: renderBosses, pk: renderPk, overview: renderOverview, quests: renderQuests, alch: renderAlch, feedback: renderFeedback, home: renderHome, edge: renderEdge, runs: renderRuns, tips: renderTips, cnews: renderClanNews, cgoals: renderClanGoals, ctrade: renderClanTrade, csplit: renderClanSplit, skills: renderSkills, goals: renderGoals, slayer: renderSlayer, comp: renderComp, loot: renderLoot, mkt: renderMarketExtras, plan: () => { setTimeout(annotateFills, 300); setTimeout(() => annotateClaims(), 900); }, morn: () => setTimeout(annotateFills, 300) };
+const RENDER = { bosses: renderBosses, pk: renderPk, overview: renderOverview, quests: renderQuests, alch: renderAlch, feedback: renderFeedback, home: renderHome, edge: renderEdge, runs: renderRuns, tips: renderTips, timers: renderTimers, cnews: renderClanNews, cgoals: renderClanGoals, ctrade: renderClanTrade, csplit: renderClanSplit, skills: renderSkills, goals: renderGoals, slayer: renderSlayer, comp: renderComp, loot: renderLoot, mkt: renderMarketExtras, plan: () => { setTimeout(annotateFills, 300); setTimeout(() => annotateClaims(), 900); }, morn: () => setTimeout(annotateFills, 300) };
 document.addEventListener('click', async e => {
   const t = e.target.closest('[data-go],[data-edgewho],[data-lootwho],[data-rundone],[data-skgo],[data-slgear],[data-bsort],[data-pkplan],[data-gptrain],[data-qf],[data-setgoal]'); if (!t) return;
   if (t.dataset.bsort) { S.set('boss_sort', t.dataset.bsort); if (BOSS_CACHE) drawBosses(BOSS_CACHE.rows); }
@@ -1192,7 +1268,7 @@ async function init() {
   for (let i = 0; i < 100 && !(A() && A().map().length); i++) await new Promise(r => setTimeout(r, 200));   // wait for item data
   buildNav(); observe(); feedbackButton(); await loadRsnMap();
   const want = location.hash.replace('#', ''); go(want && $('t-' + want) ? want : 'home');
-  dykInit();
+  dykInit(); pushState().catch(() => { });
   load('news').then(n => { if (n) newsHtml(n); });   // fills the "In the news" tags
   setInterval(() => { if (RENDER[CUR] && ['home', 'mkt'].includes(CUR)) RENDER[CUR](); }, 120e3);
   setInterval(async () => { if (S.get('dump_alerts', 0) && CUR !== 'mkt') { await fiveMin(); renderMarketExtras(); } }, 120e3);
