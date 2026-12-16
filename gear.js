@@ -314,6 +314,22 @@ function preferSaver(best, lv, done, tgt, ctx) {
   }
   return best;
 }
+// ---------- Upkeep: items that degrade (OSRS Wiki item pages) ----------
+// Barrows: 1,000 points over 15 combat hours, NPC repair 60/90/80/100 gp per point (helm/body/legs/weapon).
+// Moon armour (Blood, Blue, Eclipse helm/chestplate/tassets): 3,000 charges over 45 combat hours, NPC repair 1.5M from broken.
+// Armour-stand repair (POH) costs NPC price × (1 − Smithing/200).
+const BARROWS = /^(ahrim|dharok|guthan|karil|torag|verac)'s /i, MOON_ARM = /^(blood|blue|eclipse) moon (helm|chestplate|tassets)/i;
+function upkeep(it) {
+  if (!it) return null; const smith = (ST.lv && ST.lv.Smithing) || 1, disc = 1 - smith / 200;
+  if (MOON_ARM.test(it.n)) return { hrs: 45, npc: 1500000, stand: Math.round(1500000 * disc) };
+  if (BARROWS.test(it.n)) { const r = { head: 60, body: 90, legs: 80, weapon: 100 }[it.s]; if (r) return { hrs: 15, npc: r * 1000, stand: Math.round(r * 1000 * disc) }; }
+  return null;
+}
+function upkeepNote(it) {
+  if (/blowpipe/i.test(it.n)) return ' · <span class="dn">uses Zulrah\'s scales and darts as it fires (see running cost)</span>';
+  const u = upkeep(it); if (!u) return '';
+  return ' · <span class="dn">degrades: repair ' + fmt(u.stand) + ' every ' + u.hrs + ' combat hours (~' + fmt(u.stand / u.hrs) + '/hour)</span>';
+}
 // Cheaper ammo that still hits nearly as hard (running cost matters more than a point of damage on small budgets)
 function ammoAlts(set, tgt, ctx) {
   const u = ammoUse(set); if (!u || !u.price) return [];
@@ -333,14 +349,18 @@ function ammoAlts(set, tgt, ctx) {
   return all.filter(a => !all.some(b => b !== a && b.dps >= a.dps && b.cost <= a.cost)).sort((a, c) => c.dps - a.dps).slice(0, 2);   // drop options that are both weaker and pricier
 }
 function ammoHtml(set, swapped, tgt, ctx) {
-  const u = ammoUse(set); if (!u || !u.price) return '';
+  const u = ammoUse(set);
+  if (!u || !u.price) { const reps = SLOTS.map(sl => set[sl] && upkeep(set[sl]) ? { it: set[sl], u: upkeep(set[sl]) } : null).filter(Boolean); if (!reps.length) return '';
+    return '<div class="card" style="margin-top:12px"><b>Running cost:</b> about <b>' + fmt(reps.reduce((a, x) => a + x.u.stand / x.u.hrs, 0)) + '/hour</b> in repairs before potions and prayer: ' + reps.map(x => esc(x.it.n) + ' ≈ ' + fmt(x.u.stand / x.u.hrs) + '/hour').join(' · ') + '.</div>'; }
   const n = esc(u.unit.n), per = x => Math.round(x).toLocaleString();
-  let h = '<div class="card" style="margin-top:12px"><b>Ammo per hour:</b> about <b>' + per(u.used) + ' ' + n + 's ≈ ' + fmt(u.ammoCost) + '</b>';
+  const reps = SLOTS.map(sl => set[sl] && upkeep(set[sl]) ? { it: set[sl], u: upkeep(set[sl]) } : null).filter(Boolean), repHr = reps.reduce((a, x) => a + x.u.stand / x.u.hrs, 0);
+  let h = '<div class="card" style="margin-top:12px"><b>Running cost:</b> about <b>' + fmt(u.cost + repHr) + '/hour</b> before potions and prayer.<br><b>Ammo:</b> about <b>' + per(u.used) + ' ' + n + 's ≈ ' + fmt(u.ammoCost) + '</b>';
   if (u.scales) h += ' plus ~' + per(u.scales) + " Zulrah's scales ≈ " + fmt(u.scaleCost);
   h += ' (' + per(u.shots) + ' shots an hour on rapid).';
   if (u.save) h += '<br><small style="color:var(--mut)">' + esc(u.dev.n) + ' returns ' + Math.round(u.save * 100) + '% of your ' + n + 's, saving about <b>' + fmt(u.full - u.ammoCost) + '/hour</b> versus no Ava\'s device.' + (u.dev.id === 10499 && !u.scales ? ' Another 8% drop under the target; pick them up to save more.' : '') + (swapped && swapped.from ? ' Picked over ' + esc(swapped.from.n) + ', which hits about the same but saves no ammo.' : '') + '</small>';
   else if (u.blocked) h += '<br><span class="warn">' + esc(u.dev.n) + ' does not work with a metal body (' + esc(set.body.n) + '). Swap the body to keep the ammo saving.</span>';
   else { const sv = savers(levelsFor(), ST.done)[0]; h += '<br><span class="warn">No Ava\'s device: every ' + n.replace(/s$/, '') + ' fired is used up.' + (sv ? ' ' + esc(sv.n) + ' would save about ' + fmt(u.full * AMMO_SAVE[sv.id]) + '/hour.' : ' Complete Animal Magnetism for Ava\'s accumulator (saves 72%).') + '</span>'; }
+  if (reps.length) h += '<br><b>Repairs:</b> ' + reps.map(x => esc(x.it.n) + ' ≈ ' + fmt(x.u.stand / x.u.hrs) + '/hour').join(' · ') + ' <small style="color:var(--mut)">(armour stand in your house at Smithing ' + ((ST.lv && ST.lv.Smithing) || 1) + '; Bob in Lumbridge charges full price)</small>';
   const alts = tgt ? ammoAlts(set, tgt, ctx) : [];
   if (alts.length) h += '<br><small style="color:var(--mut)">Cheaper to run: ' + alts.map(a => esc(a.it.n) + ' ' + a.dps.toFixed(2) + ' dps (' + Math.round(a.pct * 100) + '%), about ' + fmt(a.cost) + '/hour').join(' · ') + '.</small>';
   return h + '</div>';
@@ -381,7 +401,7 @@ function run() {
     if (!it) return '<div class="gp-slot"><span class="gp-sn">' + SLOT_NAME[s] + '</span><span class="gp-none">Nothing here adds damage, skip it</span></div>';
     const m = A().byId(it.id) || {}, p = priceOf(it), ammo = s === 'ammo';
     return '<div class="gp-slot"><span class="gp-sn">' + SLOT_NAME[s] + '</span>' + (A().IMGD ? A().IMGD(it.n, m.icon || '') : '<img src="' + IMG(m.icon || '') + '" alt="">') + '<div class="gp-it"><a href="#" data-lkgo="' + it.id + '">' + esc(it.n) + '</a><small>' +
-      (owns(it.id) ? 'You own this' : fmt(p * (ammo ? 500 : 1)) + (ammo ? ' for 500' : '')) + (CHG.has(it.id) ? ' · plus charges' : '') + (qBuy(it) ? ' · unlocked by ' + esc(qBuy(it).q) + ', buy from ' + esc(qBuy(it).where) : '') + (it.ru ? ' · <span class="dn">check level requirement</span>' : '') + (it.q ? ' · needs ' + esc(it.q) : '') + '</small></div>' +
+      (owns(it.id) ? 'You own this' : fmt(p * (ammo ? 500 : 1)) + (ammo ? ' for 500' : '')) + (CHG.has(it.id) ? ' · plus charges' : '') + (!owns(it.id) && SWING.has(it.id) ? ' · <span class="dn">price swinging today ' + fmt(SWING.get(it.id)[0]) + '–' + fmt(SWING.get(it.id)[1]) + ', planned at the high end</span>' : '') + upkeepNote(it) + (qBuy(it) ? ' · unlocked by ' + esc(qBuy(it).q) + ', buy from ' + esc(qBuy(it).where) : '') + (it.ru ? ' · <span class="dn">check level requirement</span>' : '') + (it.q ? ' · needs ' + esc(it.q) : '') + '</small></div>' +
       '<div class="gp-btns"><button class="alt" data-gpown="' + it.id + '" title="I already own this (counts as free)">' + (owns(it.id) ? '✓ Owned' : 'Own it') + '</button><button class="alt" data-gpban="' + it.id + '" title="Suggest something else">Swap</button></div></div>';
   }).join('');
   const revW = r.set.weapon && /^(viggora's|ursine|craw's|webweaver|thammaron's|accursed)/i.test(r.set.weapon.n);
@@ -399,7 +419,7 @@ function run() {
     '<div><span>Max hit · accuracy</span><b>' + res.max + ' · ' + Math.round(res.acc * 100) + '%</b><span>vs ' + esc(label) + '</span></div>' +
     '<div><span>Damage per second</span><b class="p">' + res.dps.toFixed(2) + '</b>' + (kill ? '<span>~' + Math.round(kill) + 's per kill</span>' : '<span>' + (top.B.pot || top.B.pr ? 'with ' + [top.B.pot && top.B.pot.n.replace('(4)', ''), top.B.pr && top.B.pr[0]].filter(Boolean).map(esc).join(' + ') : 'no potion or prayer') + '</span>') + '</div></div>' + boostHtml +
     (revW ? '<p class="warn" style="margin-top:10px">' + esc(r.set.weapon.n) + ' is a Wilderness weapon: ' + (/sceptre/i.test(r.set.weapon.n) ? 'its built-in spell works anywhere but gets no Wilderness bonus' : '+50% accuracy and damage applies only in the Wilderness') + '. It needs revenant ether to attack (bought separately), and you risk it if you die there.</p>' : '') + '<div class="gp-grid">' + gearHtml + '</div>' + ammoHtml(r.set, r.swapped, tgt, { style: top.st, stance: stance(), ancients, wild, boost: top.B }) + extra +
-    '<p class="ex" style="font-style:normal;font-size:13px;margin-top:12px">Prices are live GE prices (ammo priced for a stack of 500). Damage uses standard OSRS formulas with the potion and prayer shown above (untick them for base numbers); a few special effects are included (Twisted bow, dragon hunter weapons, Arclight). Untradeable items (fire cape, Barrows gloves, void) are not suggested; if you have them, they will beat some picks.</p>';
+    '<p class="ex" style="font-style:normal;font-size:13px;margin-top:12px">Prices are what you would pay to buy now: the highest of the latest GE trade and the 1-hour and 24-hour average buy prices (ammo priced for a stack of 500). Damage uses standard OSRS formulas with the potion and prayer shown above (untick them for base numbers); a few special effects are included (Twisted bow, dragon hunter weapons, Arclight). Untradeable items (fire cape, Barrows gloves, void) are not suggested; if you have them, they will beat some picks.</p>';
 }
 function trainHtml(set, lv, st) {
   const skill = ST.skill, cur = ST.lv[skill] || 1, xpNow = XP_TABLE[cur], xpNext = XP_TABLE[Math.min(cur + 1, 99)], xp99 = XP_TABLE[99];
@@ -533,10 +553,15 @@ const QUEST_BUYS = {
   10499: { q: 'Animal Magnetism', cost: () => 999 + 75 * (PRICE[886] || PRICE[887] || 30), where: 'Ava in Draynor Manor (999 coins + 75 steel arrows)' },
 };
 const qBuy = it => { const b = QUEST_BUYS[it.id]; return b && ST.done.has(b.q) ? b : null; };
-const CHG = new Set();   // charged items priced from their tradeable uncharged form
+const CHG = new Set(), SWING = new Map();   // SWING: items whose price moved more than 15% today [low, high]   // charged items priced from their tradeable uncharged form
 function refreshPrices() {
   const L = A().LAT(); PRICE = {}; CHG.clear(); const byName = {};
-  for (const id in L) { const v = L[id]; const p = v.high || v.low; if (!p) continue; PRICE[+id] = p; const m = A().byId(+id); if (m) byName[m.name.toLowerCase()] = +id; }
+  const D = (A().D24 && A().D24()) || {}, H = (A().H1 && A().H1()) || {}; SWING.clear();
+  for (const id in L) { const v = L[id], d = D[id] || {}, h = H[id] || {};
+    // what you'll realistically pay to buy now: the highest of the last instant-buy, the 1h and the 24h average buy price
+    const cands = [v.high, h.avgHighPrice, d.avgHighPrice].filter(x => x > 0), p = cands.length ? Math.max(...cands) : v.low; if (!p) continue;
+    PRICE[+id] = p; const lo = Math.min(...cands); if (cands.length > 1 && p / lo > 1.15) SWING.set(+id, [lo, p]);
+    const m = A().byId(+id); if (m) byName[m.name.toLowerCase()] = +id; }
   const special = { 'trident of the swamp': 'uncharged toxic trident', 'trident of the seas': 'uncharged trident', 'toxic staff of the dead': 'toxic staff (uncharged)' };
   for (const it of GEAR || []) {
     if (PRICE[it.id]) continue;
