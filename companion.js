@@ -320,11 +320,17 @@ async function reqCheck(g) {
   const q = (g.q || []).filter(x => QN.has(x) && !PF.done.has(x));
   return { ok: !sk.length && !q.length, miss: [...sk, ...q] };
 }
+// A "charge" is a cost the Wiki names after a weapon (e.g. 200 x Scythe of vitur = 200 charges). If the item's GE price is
+// far above the Wiki's unit value, it's a charge: keep the Wiki's per-charge value instead of pricing a whole weapon.
+const isCharge = (n, v) => { if (!(v > 0)) return false; const p = buyPx(n, null); return p != null && p > v * 20; };
 function mmgProfit(g) {
-  const side = (list, isOut) => { let live = 0, wiki = 0, miss = 0; for (const [n, q, , v] of list) { const p = isOut ? sellPx(n, v) : buyPx(n, v); if (p == null) miss++; live += (p || 0) * q; wiki += (v || 0) * q; } return { live, wiki, miss }; };
+  const side = (list, isOut) => { let live = 0, wiki = 0, miss = 0; for (const [n, q, , v] of list) { const p = isCharge(n, v) ? v : isOut ? sellPx(n, v) : buyPx(n, v); if (p == null) miss++; live += (p || 0) * q; wiki += (v || 0) * q; } return { live, wiki, miss }; };
   const o = side(g.out, true), i = side(g.in, false);
-  const wikiCalc = o.wiki - i.wiki, consistent = Math.abs(wikiCalc - g.v) <= Math.max(2000, Math.abs(g.v) * .03);
-  return { live: o.live - i.live, consistent, miss: o.miss + i.miss };
+  const near = (a, b) => Math.abs(a - b) <= Math.max(2000, Math.abs(b) * .03);
+  if (near(o.wiki - i.wiki, g.v)) return { live: o.live - i.live, consistent: true, miss: o.miss + i.miss };
+  // Boss guides list drops per kill and supplies per hour; the Wiki's own total tells us the kills per hour it assumed.
+  if (g.pk && o.wiki > 0) { const k = (g.v + i.wiki) / o.wiki; if (k >= 0.2 && k <= 3000) return { live: o.live * k - i.live, consistent: true, miss: o.miss + i.miss, kph: k }; }
+  return { live: o.live - i.live, consistent: false, miss: o.miss + i.miss };
 }
 const recurMs = s => { const m = String(s).toLowerCase().match(/([\d.]+)\s*(minute|hour|day|week)/); if (!m) return /daily|day/.test(s) ? DAY : /week/.test(s) ? 7 * DAY : null; return +m[1] * { minute: 6e4, hour: HOUR, day: DAY, week: 7 * DAY }[m[2]]; };
 function runsReady(mm) { const RT = S.get('runs', {}); return (mm || []).filter(g => g.rec && RT[g.pg]).map(g => ({ g, at: RT[g.pg] + (recurMs(g.rec) || 0) })).filter(x => x.at <= Date.now()); }
@@ -893,7 +899,7 @@ function drawMM(F) {
   $('mm-st').innerHTML = [['ready', 'Ready now'], ['almost', 'Almost there'], ['locked', 'Locked'], ['all', 'Everything']].map(([k, l]) => '<button data-mmst="' + k + '"' + (F.st === k ? ' style="outline:3px solid var(--acc)"' : ' class="alt"') + '>' + l + ' (' + cnt(k) + ')</button>').join('');
   const list = base.filter(x => F.st === 'all' || x.st === F.st).sort((a, b) => F.sort === 'easy' ? a.miss - b.miss || a.gap - b.gap || b.gp - a.gp : F.sort === 'short' ? a.g.time - b.g.time || b.gp - a.gp : F.sort === 'az' ? (a.g.a || a.g.pg).localeCompare(b.g.a || b.g.pg) : b.gp - a.gp);
   const chip = (ok, txt, act) => '<span class="tag ' + (ok ? 'H' : 'L') + '">' + (ok ? '✓ ' : '✕ ') + txt + '</span>' + (act || '');
-  const io = arr => arr.map(([n, qn, ph, v]) => { const m = byName(n); return '<div style="display:flex;gap:8px;align-items:center;margin:4px 0">' + (m ? '<img src="' + IMG(m.icon) + '" alt="" style="width:26px;height:26px;object-fit:contain">' : '') + '<span>' + (qn !== 1 ? (+qn).toLocaleString(undefined, { maximumFractionDigits: 2 }) + ' × ' : '') + lk(n) + '</span><small style="color:var(--mut);margin-left:auto">' + (v ? fmt(v * qn) : '') + '</small></div>'; }).join('') || '<p style="margin:4px 0;color:var(--mut)">Nothing</p>';
+  const io = arr => arr.map(([n, qn, ph, v]) => { const m = byName(n); return '<div style="display:flex;gap:8px;align-items:center;margin:4px 0">' + (m ? '<img src="' + IMG(m.icon) + '" alt="" style="width:26px;height:26px;object-fit:contain">' : '') + '<span>' + (isCharge(n, v) ? lk(n) + ' charges' + (qn !== 1 ? ' (' + (+qn).toLocaleString(undefined, { maximumFractionDigits: 1 }) + ')' : '') : (qn !== 1 ? (+qn).toLocaleString(undefined, { maximumFractionDigits: 2 }) + ' × ' : '') + lk(n)) + '</span><small style="color:var(--mut);margin-left:auto">' + (v ? fmt(v * qn) : '') + '</small></div>'; }).join('') || '<p style="margin:4px 0;color:var(--mut)">Nothing</p>';
   const card = x => { const g = x.g, out0 = (g.out[0] || [])[0], badge = x.st === 'ready' ? '<span class="tag H">Ready</span>' : x.st === 'almost' ? '<span class="tag M">Almost: ' + x.miss + ' to go</span>' : '<span class="tag L">Needs ' + x.miss + '</span>';
     return '<details class="card" style="margin-top:8px"><summary style="cursor:pointer;list-style:none;display:flex;gap:10px;align-items:center">' + iconTag(out0 || 'Coins') +
       '<div style="flex:1;min-width:0"><b>' + esc(g.a || g.pg) + '</b><br><small style="color:var(--mut)">' + esc(g.cat || x.type) + (g.mem ? ' · Members' : ' · F2P') + (g.rec ? ' · repeats ' + esc(g.rec) : '') + (g.int ? ' · ' + esc(g.int) + ' effort' : '') + '</small></div>' +
@@ -902,7 +908,7 @@ function drawMM(F) {
       (x.sk.map(s => chip(s.ok, s.l + ' ' + esc(s.s) + (s.ok ? '' : ' (you ' + s.have + ')'), s.ok ? '' : '<button class="alt" style="min-height:28px;padding:2px 8px;font-size:12px" data-skgo="' + esc(s.s) + '|' + s.l + '">Train it</button>')).join('') +
       x.qq.map(q => !q.known ? '<span class="tag">' + esc(q.q) + '</span>' : chip(q.ok, esc(q.q), q.ok ? '' : '<button class="alt" style="min-height:28px;padding:2px 8px;font-size:12px" data-setgoal="' + esc(q.q) + '">Plan quest</button>')).join('') || '<span class="tag H">No skill or quest requirements</span>') + '</div>' +
       (g.o ? '<p style="margin:8px 0 0;font-size:14px"><b>Also:</b> ' + esc(g.o) + '</p>' : '') + (g.it ? '<p style="margin:6px 0 0;font-size:14px"><b>Bring:</b> ' + esc(g.it) + '</p>' : '') + (g.loc ? '<p style="margin:6px 0 0;font-size:14px"><b>Where:</b> ' + esc(g.loc) + '</p>' : '') +
-      '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:10px"><div><b>Costs you ' + (g.rec ? 'per run' : 'per hour') + '</b>' + io(g.in) + '</div><div><b>You get</b>' + io(g.out) + '</div></div>' +
+      '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:10px"><div><b>Costs you ' + (g.rec ? 'per run' : 'per hour') + '</b>' + io(g.in) + '</div><div><b>You get' + (x.pr.kph ? ' per kill (about ' + Math.round(x.pr.kph) + ' kills/hr)' : '') + '</b>' + io(g.out) + '</div></div>' +
       '<p style="margin:8px 0 0;font-size:14px">About ' + Math.round(g.time) + ' min · <a href="https://oldschool.runescape.wiki/w/Money_making_guide/' + encodeURIComponent(g.pg.replace(/ /g, '_')) + '" target="_blank" rel="noopener">Full guide on the Wiki</a></p></div></details>'; };
   $('mm-list').innerHTML = (list.slice(0, F.n).map(card).join('') || '<p class="card" style="margin-top:8px">Nothing matches. Try Everything or clear the search.</p>') + (list.length > F.n ? '<button class="alt" data-mmmore="1" style="margin-top:10px">Show 30 more (' + (list.length - F.n) + ' left)</button>' : '');
 }

@@ -142,7 +142,7 @@ def mmg():
                     "rec": clean(j.get("recurrence")), "in": io("inputs"), "out": io("outputs"), "sk": skills_in(j.get("skill", "")),
                     "q": [clean(x) for x in LINK.findall(j.get("quest", "") or "")], "v": num(r.get("value")),
                     "o": wiki_text(j.get("other")), "it": wiki_text(j.get("item")), "int": wiki_text(j.get("intensity")),
-                    "loc": wiki_text(j.get("location"))})
+                    "loc": wiki_text(j.get("location")), "pk": bool(j.get("isperkill"))})
     print("money-making guides", len(out), "recurring", sum(1 for x in out if x["rec"]))
     return out
 
