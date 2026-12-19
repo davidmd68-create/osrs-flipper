@@ -1686,7 +1686,8 @@ body.no-dyk #dyk{display:none}
 .ptabs{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 10px;position:sticky;top:calc(var(--hdrH,60px) + var(--navH,50px));z-index:40;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(6px);padding:6px 0}
 .ptabs button{min-height:32px!important;padding:2px 14px!important;border-radius:999px!important;background:var(--card2)!important;color:var(--mut)!important;border:1px solid var(--line)!important;font-weight:600;font-size:14px}
 .ptabs button[aria-pressed=true]{color:#1a1405!important;background:linear-gradient(180deg,#f2d77e,#c99a2e)!important;border-color:transparent!important}
-.ptab-hide{display:none!important}
+.ptab-hide,.pg-hide{display:none!important}
+.pgr{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 0 14px;font-size:14px;color:var(--mut)}.pgr button{min-height:30px!important;padding:2px 12px!important;font-size:13px;background:var(--card2)!important;color:var(--ink)!important;border:1px solid var(--line)!important}.pgr button:disabled{opacity:.4}.pgr label{display:flex!important;flex-direction:row!important;align-items:center;gap:6px;margin-left:auto}.pgr select{width:auto;min-height:30px}
 @media(max-width:1100px){header h1 .by{display:none!important}#hdr-st{display:none}}
 @media(max-width:700px){header .w{gap:8px;min-height:54px}header h1{display:none}#pfBtn .nm{display:none}#pfBtn{padding:4px!important}#pf{top:58px}
  #navrow{position:static;padding:0;border:0;margin:0;background:none}#navrow .nv-sep{display:none}#navrow #subnav{position:sticky;top:var(--hdrH,54px);padding:6px 0}
@@ -1743,16 +1744,43 @@ function pfIdentity() {
   const n = document.querySelector('#pfBtn .nm'); if (n) n.textContent = nm || 'Profile';
   if ($('pf-name')) { $('pf-name').textContent = nm || 'Not signed in'; $('pf-sub').textContent = nm ? (rsn ? 'Character: ' + rsn : 'Character not linked yet') + (G.on ? ' · Clan sync on' : '') : 'Connect Clan sync to link your character'; }
 }
+
+// Long tables and long card lists show one page at a time, with a pager, instead of a long scroll.
+function paginate(sec) {
+  if (!sec || !PREF().tabs) return;
+  const lists = [];
+  sec.querySelectorAll('table').forEach(t => { const tb = t.tBodies[0]; if (tb && tb.rows.length > 20 && t.offsetParent) lists.push({ box: tb, items: [...tb.rows], anchor: t.closest('.scroll') || t, per: 15 }); });
+  sec.querySelectorAll('div').forEach(d => {
+    if (!d.offsetParent || d.children.length < 17 || d.closest('table,#ch-res,.ch-grid,.ptabs,#qs,#pf,#navrow,.pgr')) return;
+    const by = {}; for (const c of d.children) { const k = c.tagName + '.' + c.className.replace(/\bpg-hide\b/, '').trim(); by[k] = (by[k] || 0) + 1; }
+    const [k, n] = Object.entries(by).sort((a, b) => b[1] - a[1])[0]; if (n < 17) return;
+    lists.push({ box: d, items: [...d.children].filter(c => c.tagName + '.' + c.className.replace(/\bpg-hide\b/, '').trim() === k), anchor: d, per: 12 });
+  });
+  lists.forEach((L, i) => {
+    const key = 'pg_' + CUR + '_' + i, sig = L.items.length + '|' + (L.items[0] && L.items[0].textContent.slice(0, 40)), next = L.anchor.nextElementSibling;
+    if (next && next.classList.contains('pgr') && next.dataset.sig === sig) return;
+    if (next && next.classList.contains('pgr')) next.remove();
+    const st = S.get(key, { p: 0, n: L.per }), bar = document.createElement('div'); bar.className = 'pgr'; bar.dataset.sig = sig;
+    const draw = () => { const n = st.n || L.items.length, pages = Math.max(1, Math.ceil(L.items.length / n)); st.p = Math.min(st.p, pages - 1);
+      L.items.forEach((it, j) => it.classList.toggle('pg-hide', !(j >= st.p * n && j < (st.p + 1) * n)));
+      bar.innerHTML = '<button type="button" data-pg="-1"' + (st.p ? '' : ' disabled') + '>‹ Prev</button><span>' + (st.p * n + 1) + '–' + Math.min(L.items.length, (st.p + 1) * n) + ' of ' + L.items.length + '</span><button type="button" data-pg="1"' + (st.p < pages - 1 ? '' : ' disabled') + '>Next ›</button><label>Show<select>' + [L.per, L.per * 2, L.per * 4, 0].map(v => '<option value="' + v + '"' + (v === st.n ? ' selected' : '') + '>' + (v || 'All') + '</option>').join('') + '</select></label>';
+      S.set(key, st); };
+    bar.addEventListener('click', e => { const b = e.target.closest('[data-pg]'); if (!b) return; st.p += +b.dataset.pg; draw(); const y = L.anchor.getBoundingClientRect().top + scrollY - 140; if (scrollY > y) scrollTo({ top: y, behavior: 'smooth' }); });
+    bar.addEventListener('change', e => { st.n = +e.target.value; st.p = 0; draw(); });
+    L.anchor.after(bar); draw();
+  });
+}
 // In-page tabs: a view with 2+ big headed sections shows one section at a time.
 let SECT_T = null;
 function sectionize(force) {
   const on = !!PREF().tabs, v = CUR, sec = $('v-' + v); if (!sec || sec.hidden) return;
-  if (!on) { sec.querySelectorAll('.ptab-hide').forEach(e => e.classList.remove('ptab-hide')); sec.querySelectorAll('.ptabs').forEach(e => e.remove()); return; }
+  setTimeout(() => paginate(sec), 0);
+  if (!on) { sec.querySelectorAll('.ptab-hide,.pg-hide').forEach(e => e.classList.remove('ptab-hide', 'pg-hide')); sec.querySelectorAll('.ptabs,.pgr').forEach(e => e.remove()); return; }
   // find the container that holds the most h2 headings directly
-  const hs = [...sec.querySelectorAll('h2')].filter(h => !h.closest('.card,.ptabs,table,#gp-out .card')); if (hs.length < 2) { sec.querySelectorAll('.ptabs').forEach(e => e.remove()); return; }
+  const hs = [...sec.querySelectorAll('h2')].filter(h => !h.closest('.card,.ptabs,table,#gp-out .card,.pg-hide')); if (hs.length < 2) { sec.querySelectorAll('.ptabs').forEach(e => e.remove()); return; }
   const byParent = new Map(); for (const h of hs) { const p = h.parentElement; byParent.set(p, (byParent.get(p) || []).concat(h)); }
   const [parent, heads] = [...byParent.entries()].sort((a, b) => b[1].length - a[1].length)[0]; if (heads.length < 2) return;
-  const titles = heads.map(h => h.textContent.trim().replace(/\s+/g, ' ').slice(0, 40));
+  const titles = heads.map(h => { const c = h.cloneNode(true); c.querySelectorAll('.qm,.tipbox,small,button').forEach(x => x.remove()); return c.textContent.trim().replace(/\s+/g, ' ').slice(0, 40); });
   const key = 'ptab_' + v, existing = parent.querySelector(':scope > .ptabs');
   if (existing && !force && existing.dataset.sig === titles.join('|')) return;   // already split for this content
   if (existing) existing.remove();
@@ -1866,7 +1894,7 @@ function chPanel() {
   if (CH.tab === 'find') {
     const slots = [['all', 'All']].concat(CH_SLOTS);
     p.innerHTML = '<div class="ch-find"><input id="ch-q" placeholder="Search any item, e.g. dragon, bandos, whip" value="' + esc(CH.q) + '" autocomplete="off"><div class="ch-chips">' + slots.map(([k, l]) => '<button data-chf="' + k + '" aria-pressed="' + (CH.slot === k) + '">' + l + '</button>').join('') + '</div></div><div id="ch-res"></div>';
-    chResults(); const q = $('ch-q'); q.oninput = () => { CH.q = q.value; clearTimeout(CH.qt); CH.qt = setTimeout(chResults, 150); };
+    chResults(); const q = $('ch-q'); q.oninput = () => { CH.q = q.value; CH.more = 0; clearTimeout(CH.qt); CH.qt = setTimeout(chResults, 150); };
   } else if (CH.tab === 'look') chLookPanel(p);
   else chBuildsPanel(p);
 }
@@ -1875,12 +1903,13 @@ function chResults() {
   const q = qsNorm(CH.q || ''), words = q.split(' ').filter(Boolean), seen = new Set(), sorter = CH.slot === 'all' ? null : CH.slot;
   const key = it => { const s = it.s; if (s === 'weapon') return Math.max(...it.o) + it.b[0] + it.b[1] + it.b[2] / 10; if (s === 'ammo') return it.b[1]; return it.o.reduce((a, c) => a + c, 0) + it.d.reduce((a, c) => a + c, 0) / 4 + it.b[0] + it.b[1] + it.b[2] / 10 + it.b[3]; };
   const CH_SKIP = /deadman|\((bh|cr|beta|lms|or)\)|\(bh\b|corrupted|perfected|attuned|\(basic\)|wilderness champion amulet|trailblazer|\bleague|\(last man standing\)|\bbeta\b/i;
-  const list = chItems().filter(it => !CH_SKIP.test(it.n + ' ' + (it.v || '')) && !/^(broken|locked|inactive|uncharged|empty|used)/i.test(it.v || '') && (!sorter || it.s === sorter || sorter === 'ammo' && /dart/i.test(it.n) && it.c === 'Thrown' && !/blowpipe/i.test(it.n) && chSet().weapon && /blowpipe/i.test(chSet().weapon.n)) && (!words.length || words.every(w => it.n.toLowerCase().includes(w))))
+  const list0 = chItems().filter(it => !CH_SKIP.test(it.n + ' ' + (it.v || '')) && !/^(broken|locked|inactive|uncharged|empty|used)/i.test(it.v || '') && (!sorter || it.s === sorter || sorter === 'ammo' && /dart/i.test(it.n) && it.c === 'Thrown' && !/blowpipe/i.test(it.n) && chSet().weapon && /blowpipe/i.test(chSet().weapon.n)) && (!words.length || words.every(w => it.n.toLowerCase().includes(w))))
     .filter(it => { const k = it.n + '|' + it.v; if (seen.has(k)) return false; seen.add(k); return true; })
-    .map(it => [it, chReqs(it).length ? 1 : 0]).sort((a, b) => (words.length && a[0].n.toLowerCase().startsWith(q) ? 0 : 1) - (words.length && b[0].n.toLowerCase().startsWith(q) ? 0 : 1) || a[1] - b[1] || key(b[0]) - key(a[0])).map(x => x[0]).slice(0, 60);   // what you can wear first, then the strongest
+    .map(it => [it, chReqs(it).length ? 1 : 0]).sort((a, b) => (words.length && a[0].n.toLowerCase().startsWith(q) ? 0 : 1) - (words.length && b[0].n.toLowerCase().startsWith(q) ? 0 : 1) || a[1] - b[1] || key(b[0]) - key(a[0])).map(x => x[0]); const total = list0.length; const list = list0.slice(0, CH.more ? 90 : 24);   // what you can wear first, then the strongest
   const stat = it => { const s = it.s; if (s === 'weapon') { const i = it.o.indexOf(Math.max(...it.o)); return chSgn(it.o[i]) + ' ' + ['stab', 'slash', 'crush', 'magic', 'ranged'][i] + (it.b[0] ? ' · ' + chSgn(it.b[0]) + ' str' : '') + (it.b[1] ? ' · ' + chSgn(it.b[1]) + ' rng str' : '') + (it.b[2] ? ' · ' + chSgn(it.b[2] / 10) + '% mag dmg' : '') + ' · speed ' + (it.sp || 4); }
     const parts = []; const om = Math.max(...it.o); if (om) parts.push(chSgn(om) + ' ' + ['stab', 'slash', 'crush', 'magic', 'ranged'][it.o.indexOf(om)]); const dm = it.d.reduce((a, c) => a + c, 0); if (dm) parts.push(chSgn(dm) + ' def total'); if (it.b[0]) parts.push(chSgn(it.b[0]) + ' str'); if (it.b[1]) parts.push(chSgn(it.b[1]) + ' rng str'); if (it.b[2]) parts.push(chSgn(it.b[2] / 10) + '% mag dmg'); if (it.b[3]) parts.push(chSgn(it.b[3]) + ' pray'); return parts.join(' · ') || 'No combat bonuses'; };
   box.innerHTML = list.length ? list.map(it => { const miss = chReqs(it), p = chPrice(it); return '<a href="#" class="ch-it" data-cheq="' + it.id + '"><img src="' + chImg(it) + '" alt="" loading="lazy" onerror="this.style.visibility=\'hidden\'"><span class="ch-itx"><b>' + esc(chName(it)) + '</b><small>' + esc(stat(it)) + '</small></span><span class="ch-itr"><span>' + (p ? fmt(p) : 'untradeable') + '</span>' + (miss.length ? '<small class="dn">needs ' + esc(miss.slice(0, 2).join(', ')) + '</small>' : '<small class="up">can wear</small>') + '</span></a>'; }).join('') : '<p class="ch-note">No items match.</p>';
+  if (total > list.length) box.insertAdjacentHTML('beforeend', '<button class="alt ch-more" data-chmore="1" style="grid-column:1/-1">Show more (' + total + ' match)</button>');
 }
 async function chLookPanel(p) {
   const set = chActive(), items = CH_SLOTS.map(([k]) => set[k]).filter(Boolean);
@@ -1931,8 +1960,9 @@ function chStyle() {
   document.head.append(st);
 }
 document.addEventListener('click', async e => {
-  const t = e.target.closest('[data-chmode],[data-chtab],[data-chslot],[data-chdel],[data-chf],[data-cheq],[data-chclear],[data-chcopy],[data-chplanner],[data-chsave],[data-chload],[data-chdelb],[data-chgear]'); if (!t || !t.closest('#v-char')) return;
+  const t = e.target.closest('[data-chmore],[data-chmode],[data-chtab],[data-chslot],[data-chdel],[data-chf],[data-cheq],[data-chclear],[data-chcopy],[data-chplanner],[data-chsave],[data-chload],[data-chdelb],[data-chgear]'); if (!t || !t.closest('#v-char')) return;
   e.preventDefault(); const set = chSet();
+  if (t.dataset.chmore) { CH.more = 1; return chResults(); }
   if (t.dataset.chdel) { e.stopPropagation(); delete set[t.dataset.chdel]; chSave(); return chDraw(); }
   if (t.dataset.chmode) { CH.mode = t.dataset.chmode; if (CH.mode === 'worn') await chWorn(true); return chDraw(); }
   if (t.dataset.chtab) { CH.tab = t.dataset.chtab; return chDraw(); }
