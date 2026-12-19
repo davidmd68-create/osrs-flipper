@@ -1798,7 +1798,7 @@ function sectionize(force) {
   parent.insertBefore(bar, groups[0].h);
   const apply = p => { groups.forEach((g, i) => g.els.forEach(e => e.classList.toggle('ptab-hide', p !== '*' && titles[i] !== p))); bar.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.ptab === p)); };
   apply(pick);
-  bar.addEventListener('click', e => { const b = e.target.closest('[data-ptab]'); if (!b) return; S.set(key, b.dataset.ptab); apply(b.dataset.ptab); const y = bar.getBoundingClientRect().top + scrollY - (parseInt(getComputedStyle(document.documentElement).getPropertyValue('--hdrH')) || 60) - 60; if (scrollY > y) scrollTo({ top: y, behavior: 'smooth' }); });
+  bar.addEventListener('click', e => { const b = e.target.closest('[data-ptab]'); if (!b) return; S.set(key, b.dataset.ptab); apply(b.dataset.ptab); setTimeout(() => paginate(sec), 0); const y = bar.getBoundingClientRect().top + scrollY - (parseInt(getComputedStyle(document.documentElement).getPropertyValue('--hdrH')) || 60) - 60; if (scrollY > y) scrollTo({ top: y, behavior: 'smooth' }); });
 }
 
 // =====================================================================================

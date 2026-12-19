@@ -414,7 +414,7 @@ function run() {
   if (ST.mode === 'boss') extra = bossHtml(tgt, results, kill);
   if (ST.mode === 'pk') extra = pkHtml(r.set);
   if (ST.mode === 'boss' && kill && window.CP) setTimeout(() => fillGpHr(tgt, kill), 0);
-  out.innerHTML =
+  out.innerHTML = '<h2 style="margin-top:8px">Your setup</h2>' +
     '<div class="sum" style="margin-top:12px"><div><span>Gear cost</span><b>' + fmt(cost) + '</b><span>of ' + fmt(budget) + '</span></div>' +
     '<div><span>Style</span><b>' + ({ melee: 'Melee', ranged: 'Ranged', magic: 'Magic' })[top.st] + '</b><span>' + esc(res.style || '') + '</span></div>' +
     '<div><span>Max hit · accuracy</span><b>' + res.max + ' · ' + Math.round(res.acc * 100) + '%</b><span>vs ' + esc(label) + '</span></div>' +
