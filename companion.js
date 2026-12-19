@@ -1611,7 +1611,7 @@ function qsClose() { const b = $('qs-box'); if (b) b.hidden = true; }
 function qsInit() {
   const w = document.querySelector('header .w'); if (!w || $('qs-in')) return;
   const st = document.createElement('style');
-  st.textContent = '#qs{position:relative;margin:14px 0 4px;max-width:760px}#qs-in{width:100%;font-size:16px;padding:12px 14px 12px 40px;border-radius:12px;background:#0f141c url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2718%27 height=%2718%27 fill=%27none%27 stroke=%27%23e2b552%27 stroke-width=%272%27%3E%3Ccircle cx=%278%27 cy=%278%27 r=%276%27/%3E%3Cpath d=%27M12.5 12.5L17 17%27/%3E%3C/svg%3E") no-repeat 13px center}' +
+  st.textContent = '#qs{position:relative;margin:14px 0 4px;max-width:760px}#qs-in{width:100%;font-size:16px;padding:12px 14px 12px 40px;border-radius:12px}#qs-ic{position:absolute;left:13px;top:13px;width:18px;height:18px;pointer-events:none}}' +
     '#qs-box{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:60;background:#141a23;border:1px solid #5a4a26;border-radius:14px;box-shadow:0 18px 40px #000a;max-height:72vh;overflow:auto;padding:8px}' +
     '.qs-h{font:600 12px Outfit,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--gold);margin:8px 8px 4px}.qs-r{display:flex;gap:10px;align-items:center;padding:8px;border-radius:10px;color:#ece5d3;text-decoration:none}' +
     '.qs-r:hover,.qs-r.on{background:#232c3a}.qs-r img,.qs-ph{width:28px;height:28px;object-fit:contain;flex:none}.qs-tx{flex:1;min-width:0}.qs-tx b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.qs-tx small{color:#a59d8a;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
@@ -1619,7 +1619,7 @@ function qsInit() {
     '.qs-wk b{color:#f3e9cf;font-size:16px}.qs-wk p{margin:6px 0 0;font-size:14px;line-height:1.5;color:#d9d0bb}.qs-wk small{color:#a59d8a}.qs-more{padding:4px 8px 8px;font-size:13px;color:#a59d8a}.qs-more a{color:#e9c46a}#qs-wiki{border-bottom:1px solid #2a3240;padding-bottom:6px;margin-bottom:4px}';
   document.head.append(st);
   const d = document.createElement('div'); d.id = 'qs';
-  d.innerHTML = '<input id="qs-in" type="search" autocomplete="off" placeholder="Search everything: items, monsters, quests, pages, or ask, e.g. who sells Ava\'s accumulator" aria-label="Search the site and the OSRS Wiki"><div id="qs-box" hidden></div>';
+  d.innerHTML = '<svg id="qs-ic" viewBox="0 0 18 18" fill="none" stroke="#e2b552" stroke-width="2" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M12.5 12.5L17 17"/></svg><input id="qs-in" type="search" autocomplete="off" placeholder="Search everything: items, monsters, quests, pages, or ask, e.g. who sells Ava\'s accumulator" aria-label="Search the site and the OSRS Wiki"><div id="qs-box" hidden></div>';
   const tl = w.querySelector('.tag-line'); (tl || w.querySelector('.brand')).after(d);
   const inp = $('qs-in');
   inp.addEventListener('input', () => { clearTimeout(QS_T); QS_T = setTimeout(qsRun, 250); });
