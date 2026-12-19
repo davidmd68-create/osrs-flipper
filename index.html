@@ -272,7 +272,7 @@ table.bk tr:hover td{background:#d8b24a08}
 <h2>Brett's picks<span class="qm" tabindex="0" role="button" aria-label="About Brett's picks">?<span class="tipbox">Items Brett recommends. They get a <b>Brett's pick</b> tag everywhere on the site.</span></span></h2>
 <div class="f" style="max-width:820px"><label>Item<input id="bp-item" list="bp-items" placeholder="Start typing an item" autocomplete="off"></label><label>Why (optional)<input id="bp-note" placeholder="e.g. dips every night"></label><label>&nbsp;<button id="bp-add">Post pick</button></label></div><datalist id="bp-items"></datalist><p id="bp-msg" style="font-size:14px"></p>
 <div class="plan" id="bp-list"></div>
-<h2>Brett's results</h2><div class="sum" id="bc-sum" style="margin-top:12px"></div>
+<h2>Brett's results</h2><p class="warn" id="bc-unm" hidden></p><div class="sum" id="bc-sum" style="margin-top:12px"></div>
 <div class="row" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="alt" data-gbrett="hist">See all of Brett's flips</button><button class="alt" data-gbrett="morn">See what Brett is holding</button></div>
 <div hidden><ul class="feed" id="bc-feed"></ul><div class="plan" id="bc-holds"></div></div>
 </div>
@@ -351,8 +351,8 @@ th:first-child,td:first-child{text-align:left}td a{color:inherit;font-weight:600
 
 
 <section id="v-hist" hidden>
-<section id="g-hist" hidden><h2>Group results<span class="qm" tabindex="0" role="button" aria-label="About group results">?<span class="tipbox">Group results only count round trips (bought, then sold). Selling loot you never bought isn't counted. Everyday buys go to <b>Other buys</b> on My trades.</span></span></h2><div class="chips g-filter"></div><div class="sum" id="g-sum"></div>
-<div class="scroll" style="margin-top:12px"><table class="bk"><thead><tr><th>When</th><th>Who</th><th>Item</th><th>Qty</th><th>Bought</th><th>Sold</th><th>Profit</th></tr></thead><tbody id="g-tb"></tbody></table></div></section>
+<section id="g-hist" hidden><h2>Group results<span class="qm" tabindex="0" role="button" aria-label="About group results">?<span class="tipbox">Group results only count round trips (bought, then sold). A sale of something bought before Dink was connected asks once what you paid, then counts. Everyday buys go to <b>Other buys</b> on My trades.</span></span></h2><div class="chips g-filter"></div><div class="sum" id="g-sum"></div>
+<div class="scroll" style="margin-top:12px"><table class="bk"><thead><tr><th>When</th><th>Who</th><th>Item</th><th>Qty</th><th>Bought</th><th>Sold</th><th>Profit</th></tr></thead><tbody id="g-tb"></tbody></table></div><details id="g-unm" class="warn" open hidden style="margin-top:12px"></details></section>
 <details id="ledger-box" open style="margin-top:22px"><summary style="font:700 20px Cinzel,serif">Trades logged on this device<span class="qm" tabindex="0" role="button" aria-label="About the ledger">?<span class="tipbox">To import trades: sign in at runelite.net, open your account's Grand Exchange history, export it, and choose the file above. Matched buys and sells are logged here; items still held go to My trades. Or tap Mark as sold on a My trades card to log a trade here. Profit is after the 2% GE tax. History is saved on this device.</span></span></summary>
 <div class="sum"><div><span>Total profit</span><b id="h-tot" class="p">0</b></div><div><span>Trades sold</span><b id="h-n">0</b></div><div><span>Win rate</span><b id="h-w">–</b></div><div><span>Best trade</span><b id="h-best">–</b></div></div>
 <div class="scroll" style="margin-top:14px"><table class="bk"><thead><tr><th>Date</th><th>Item</th><th>Qty</th><th>Bought</th><th>Sold</th><th>Profit</th><th></th></tr></thead><tbody id="h-tb"></tbody></table></div>
@@ -649,8 +649,8 @@ const TRACKER_DEFAULT='https://ge-flipper-tracker.davidmd68.workers.dev';
 const G={url:S.get('g_url',TRACKER_DEFAULT),code:S.get('g_code',''),me:S.get('g_me',''),on:S.get('g_on',0),trades:[],people:[],who:'All',last:0,err:''};
 const FINAL_BUY=new Set(['BOUGHT','CANCELLED_BUY']),FINAL_SELL=new Set(['SOLD','CANCELLED_SELL']),OPEN=new Set(['BUYING','SELLING']);
 // Pure function (unit-tested): turn raw Dink GE events into completed flips, holdings and open offers.
-function groupDerive(trades,taxf){
- const flips=[],lots={},open={};
+function groupDerive(trades,taxf,basis={},skip={}){
+ const flips=[],lots={},open={},unm=[];
  for(const t of [...trades].sort((a,b)=>a.ts-b.ts)){
   const key=t.person+'|'+t.slot;
   if(OPEN.has(t.status)){open[key]=t;continue}
@@ -661,19 +661,27 @@ function groupDerive(trades,taxf){
   if(!FINAL_SELL.has(t.status))continue;
   let left=t.qty,cost=0,qq=0,bt=0;
   while(left>0&&lots[pk].length){const L=lots[pk][0],u=Math.min(L.q,left);bt=bt||L.ts;cost+=u*L.p;qq+=u;L.q-=u;left-=u;if(!L.q)lots[pk].shift()}
-  if(qq){const taxEach=t.seller_tax&&t.qty?t.seller_tax/t.qty:taxf(t.price_each);flips.push({ts:t.ts,bt,person:t.person,id:t.item_id,n:t.item_name,q:qq,b:Math.round(cost/qq),s:t.price_each,p:Math.round((t.price_each-taxEach)*qq-cost)})}}
+  const taxEach=t.seller_tax&&t.qty?t.seller_tax/t.qty:taxf(t.price_each);
+  if(qq)flips.push({ts:t.ts,bt,person:t.person,id:t.item_id,n:t.item_name,q:qq,b:Math.round(cost/qq),s:t.price_each,p:Math.round((t.price_each-taxEach)*qq-cost)});
+  // Sold, but the buy happened before this person's Dink was connected: count it once they say what they paid
+  if(left>0&&t.status==='SOLD'&&!skip[t.id]){const b=+basis[t.id];if(b>0)flips.push({ts:t.ts,bt:0,person:t.person,id:t.item_id,n:t.item_name,q:left,b,s:t.price_each,p:Math.round((t.price_each-taxEach-b)*left),pre:1});
+   else unm.push({tid:t.id,ts:t.ts,person:t.person,id:t.item_id,n:t.item_name,q:left,s:t.price_each})}}
  const holds=[];for(const pk in lots){const q=lots[pk].reduce((a,L)=>a+L.q,0);if(!q)continue;const [person,id]=pk.split('|');const cost=lots[pk].reduce((a,L)=>a+L.q*L.p,0);holds.push({person,id:+id,q,b:Math.round(cost/q),ts:Math.min(...lots[pk].map(L=>L.ts))})}
- return {flips,holds,open:Object.values(open)}}
-let RULES={notflip:{},slots:{},invest:{}};
+ return {flips,holds,open:Object.values(open),unm}}
+let RULES={notflip:{},slots:{},invest:{},basis:{},skip:{}};
 const DAY=86400000;
 function tradeCounts(t){const nf=RULES.notflip[t.person]||[];if(nf.includes(t.item_id))return false;const sl=RULES.slots[t.person];if(sl&&sl.length&&t.slot!=null&&!sl.includes(t.slot))return false;return true}
-function gData(){const T=G.trades.filter(tradeCounts),X=G.trades.filter(t=>!tradeCounts(t)&&FINAL_BUY.has(t.status)&&t.qty),D=groupDerive(T,tax);
+function gData(){const T=G.trades.filter(tradeCounts),X=G.trades.filter(t=>!tradeCounts(t)&&FINAL_BUY.has(t.status)&&t.qty),D=groupDerive(T,tax,RULES.basis||{},RULES.skip||{});
  const flipped=new Set(D.flips.map(f=>f.person+'|'+f.id)),mineIds=new Set([...plan.map(p=>p.id),...((S.get('lastPlan',null)||{p:[]}).p.map(p=>p.id))]);
  const isInv=h=>BP().has(h.id)||flipped.has(h.person+'|'+h.id)||(RULES.invest[h.person]||[]).includes(h.id)||(h.person===G.me&&mineIds.has(h.id));
  const holds=[],kept=[];for(const h of D.holds){h.inv=isInv(h);(h.inv||Date.now()-h.ts<7*DAY?holds:kept).push(h)}
  return {D,holds,kept,X}}
-async function rulesLoad(){try{const j=await gFetch('/api/state/trade_rules');if(j.value)RULES={notflip:{},slots:{},invest:{},...j.value}}catch{}}
-async function rulesEdit(fn){try{const j=await gFetch('/api/state/trade_rules');RULES={notflip:{},slots:{},invest:{},...(j.value||{})};fn(RULES);await gFetch('/api/state/trade_rules',{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify(RULES)});gRender()}catch(e){toast('Could not save: '+e.message)}}
+async function rulesLoad(){try{const j=await gFetch('/api/state/trade_rules');if(j.value)RULES={notflip:{},slots:{},invest:{},basis:{},skip:{},...j.value}}catch{}}
+async function rulesEdit(fn){try{const j=await gFetch('/api/state/trade_rules');RULES={notflip:{},slots:{},invest:{},basis:{},skip:{},...(j.value||{})};fn(RULES);await gFetch('/api/state/trade_rules',{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify(RULES)});gRender()}catch(e){toast('Could not save: '+e.message)}}
+const gpIn=v=>{const m=String(v).trim().toLowerCase().replace(/[, gp]/g,'').match(/^(\d*\.?\d+)([kmb]?)$/);return m?Math.round(+m[1]*({k:1e3,m:1e6,b:1e9}[m[2]]||1)):0};
+document.addEventListener('click',e=>{const t=e.target;
+ if(t.dataset.basis){const inp=document.querySelector('[data-basisin="'+t.dataset.basis+'"]'),v=gpIn(inp&&inp.value);if(!v){toast('Type what you paid each, like 15.2m or 850k');return}rulesEdit(R=>{R.basis=R.basis||{};R.basis[t.dataset.basis]=v});toast('Counted in your results')}
+ if(t.dataset.unskip){rulesEdit(R=>{R.skip=R.skip||{};R.skip[t.dataset.unskip]=1})}});
 const addTo=(o,k,v)=>{o[k]=[...new Set([...(o[k]||[]),v])]},rmFrom=(o,k,v)=>{o[k]=(o[k]||[]).filter(x=>x!==v)};
 document.addEventListener('click',e=>{const t=e.target;
  if(t.dataset.nf){const [p,id]=t.dataset.nf.split('|');rulesEdit(R=>{addTo(R.notflip,p,+id);rmFrom(R.invest,p,+id)})}
@@ -691,7 +699,10 @@ function gRender(){gLabel();try{bcRender()}catch{};const on=G.on&&G.url&&G.code;
  $('g-open').innerHTML=D.open.filter(mine).map(t=>{const m=BYID[t.item_id]||{name:t.item_name,icon:''};return '<div class="card"><div class="hd"><img src="'+IMG(m.icon)+'" alt=""><div><h3>'+esc(m.name||t.item_name)+'</h3><span class="tag M">'+(t.status==='BUYING'?'Buying':'Selling')+'</span></div></div><div class="kv sm"><span>Who</span><span>'+esc(t.person)+'</span><span>Filled so far</span><span>'+t.qty.toLocaleString()+(t.target_qty?' of '+t.target_qty.toLocaleString():'')+'</span><span>Offer price</span><span>'+(t.target_price||t.price_each).toLocaleString()+'</span><span>Updated</span><span>'+ago(t.ts/1000)+'</span></div></div>'}).join('')||'<p>No open offers reported.</p>';
  const F=D.flips.filter(mine),tot=F.reduce((a,x)=>a+x.p,0),w=F.filter(x=>x.p>0).length,byP={};for(const x of D.flips)byP[x.person]=(byP[x.person]||0)+x.p;
  $('g-sum').innerHTML='<div><span>Profit ('+esc(G.who)+')</span><b class="'+(tot>=0?'up':'dn')+'">'+(tot>=0?'+':'')+fmt(tot)+'</b></div><div><span>Completed flips</span><b>'+F.length+'</b></div><div><span>Win rate</span><b>'+(F.length?Math.round(w/F.length*100)+'%':'–')+'</b></div><div><span>Leaderboard</span>'+Object.entries(byP).sort((a,b)=>b[1]-a[1]).map(([n,v])=>'<div style="font-size:14px">'+esc(n)+': <b class="'+(v>=0?'up':'dn')+'" style="display:inline;font:600 14px Inter">'+(v>=0?'+':'')+fmt(v)+'</b></div>').join('')+'</div>';
- $('g-tb').innerHTML=F.slice().reverse().slice(0,300).map(x=>'<tr><td>'+new Date(x.ts).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})+'</td><td>'+esc(x.person)+'</td><td>'+esc((BYID[x.id]||{}).name||x.n)+'</td><td>'+x.q.toLocaleString()+'</td><td>'+x.b.toLocaleString()+'</td><td>'+x.s.toLocaleString()+'</td><td class="'+(x.p>=0?'up':'dn')+'">'+(x.p>=0?'+':'')+fmt(x.p)+'</td></tr>').join('')||'<tr><td colspan="7">No completed flips yet.</td></tr>'}
+ {const U=D.unm.filter(mine).sort((a,b)=>b.ts-a.ts),el=$('g-unm');el.hidden=!U.length;
+ el.innerHTML='<summary><b>'+U.length+' sale'+(U.length>1?'s':'')+' need a buy price</b> — bought before Dink was connected</summary><p style="font-size:14px;margin:6px 0">The sale was recorded, but not what was paid. Type the buy price once and it counts in the results. Loot or drops you never bought: tap Not a flip.</p><div class="scroll"><table class="bk"><thead><tr><th>Sold</th><th>Who</th><th>Item</th><th>Qty</th><th>Sold at</th><th>Paid each</th><th></th></tr></thead><tbody>'+
+ U.map(u=>{const m=BYID[u.id]||{name:u.n,icon:''};return '<tr><td>'+new Date(u.ts).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})+'</td><td>'+esc(u.person)+'</td><td><img src="'+IMG(m.icon)+'" alt="" style="width:20px;vertical-align:middle"> '+esc(m.name||u.n)+'</td><td>'+u.q.toLocaleString()+'</td><td>'+u.s.toLocaleString()+'</td><td><input data-basisin="'+u.tid+'" placeholder="e.g. 15.2m" style="width:110px"></td><td style="white-space:nowrap"><button data-basis="'+u.tid+'">Save</button> <button class="alt" data-unskip="'+u.tid+'">Not a flip</button></td></tr>'}).join('')+'</tbody></table></div>';if(!U.length)el.open=false}
+ $('g-tb').innerHTML=F.slice().reverse().slice(0,300).map(x=>'<tr><td>'+new Date(x.ts).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})+'</td><td>'+esc(x.person)+'</td><td>'+esc((BYID[x.id]||{}).name||x.n)+'</td><td>'+x.q.toLocaleString()+'</td><td>'+x.b.toLocaleString()+(x.pre?' <span title="Buy price typed in: bought before Dink was connected">✎</span>':'')+'</td><td>'+x.s.toLocaleString()+'</td><td class="'+(x.p>=0?'up':'dn')+'">'+(x.p>=0?'+':'')+fmt(x.p)+'</td></tr>').join('')||'<tr><td colspan="7">No completed flips yet.</td></tr>'}
 async function gConnect(){G.url=$('g-url').value.trim()||G.url;G.code=$('g-code').value.replace(/[\s\u200B-\u200D\u2060\uFEFF]/g,'');$('g-code').value=G.code;if(!G.url){$('g-msg').textContent='The tracker is not set up yet. Ask Dave.';return}
  try{const j=await gFetch('/api/people');G.people=j.people;$('g-me').innerHTML='<option value="">Pick your name</option>'+j.people.map(p=>'<option'+(p.name===G.me?' selected':'')+'>'+esc(p.name)+'</option>').join('');
   G.on=1;S.set('g_on',1);S.set('g_url',G.url);S.set('g_code',G.code);bpLoad();$('g-msg').textContent='Connected. '+j.people.length+' people in the group.';G.trades=[];G.last=0;await gSync()}catch(e){$('g-msg').textContent=e.message==='Wrong group code'?'That group code is not right. Capital letters matter: copy and paste it exactly, or open the join link Dave sent.':'Could not reach the tracker. Check the address.'}}
@@ -716,6 +727,7 @@ function bcRender(){const on=G.on&&G.code;$('bc-off').hidden=!!on;$('bc-on').hid
   '<div class="kv sm"><span>Posted by</span><span>'+esc(p.by||'?')+', '+new Date(p.t).toLocaleDateString()+'</span></div><div class="row"><button class="alt" data-bprm="'+(BPICKS.length-1-k)+'">Remove</button></div></div>'}).join(''):'<p>No picks yet. Brett, post your first one above!</p>';
  const GD=gData(),D=GD.D,bf=D.flips.filter(f=>f.person==='Brett'),tot=bf.reduce((a,f)=>a+f.p,0),w=bf.filter(f=>f.p>0).length,best=bf.reduce((m,f)=>f.p>(m?m.p:-Infinity)?f:m,null);
  $('bc-feed').innerHTML=bf.slice().reverse().slice(0,15).map(f=>{const m=BYID[f.id]||{name:f.n,icon:''};return '<li><img src="'+IMG(m.icon)+'" alt=""><span>'+esc(m.name)+' × '+f.q.toLocaleString()+'</span><span style="margin-left:auto" class="'+(f.p>=0?'up':'dn')+'"><b>'+(f.p>=0?'+':'')+fmt(f.p)+'</b></span><span style="color:var(--mut);font-size:13px;width:90px;text-align:right">'+ago(f.ts/1000)+'</span></li>'}).join('')||'<li>No completed flips from Brett yet. They show up automatically once he connects Dink.</li>';
+ {const n=D.unm.filter(u=>u.person==='Brett').length,el=$('bc-unm');if(el){el.hidden=!n;el.innerHTML=n?'Brett has '+n+' sale'+(n>1?'s':'')+' from before Dink was connected. <button class="alt" data-gbrett="hist">Add the buy price</button>':''}}
  $('bc-sum').innerHTML='<div><span>Brett\'s total profit</span><b class="'+(tot>=0?'up':'dn')+'">'+(tot>=0?'+':'')+fmt(tot)+'</b></div><div><span>Flips</span><b>'+bf.length+'</b></div><div><span>Win rate</span><b>'+(bf.length?Math.round(w/bf.length*100)+'%':'–')+'</b></div><div><span>Best flip</span><b>'+(best?'+'+fmt(best.p):'–')+'</b><span>'+(best?esc((BYID[best.id]||{}).name||best.n):'')+'</span></div>';
  $('bc-holds').innerHTML=GD.holds.filter(h=>h.person==='Brett').map(h=>{const m=BYID[h.id]||{name:'Item '+h.id,icon:''};return '<div class="card"><div class="hd"><img src="'+IMG(m.icon)+'" alt=""><div><h3>'+esc(m.name)+'</h3></div></div><div class="kv sm"><span>Holding</span><span>'+h.q.toLocaleString()+'</span><span>Bought at</span><span>'+h.b.toLocaleString()+'</span><span>Live sell price</span><span>'+(LAT[h.id]&&LAT[h.id].high?LAT[h.id].high.toLocaleString():'–')+'</span></div></div>'}).join('')||'<p>Nothing held right now.</p>'}
 $('bp-add').onclick=async()=>{const name=$('bp-item').value.trim().toLowerCase(),m=map&&map.find(x=>x.name.toLowerCase()===name);if(!m){$('bp-msg').textContent='Pick an item from the list.';return}
