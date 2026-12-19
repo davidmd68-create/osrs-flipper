@@ -394,7 +394,7 @@ function run() {
   const wild = ST.mode === 'pk' || (ST.mode === 'boss' && WILD.has(ST.boss));
   const results = styles.map(st => ({ st, B: boostFor(st, lv), r: optimize(lv, ST.done, tgt, { budget, style: st, stance: stance(), ancients, defCap, wild, boost: boostFor(st, lv) }) })).filter(x => x.r && x.r.dps > 0).sort((a, c) => c.r.dps - a.r.dps);
   if (!results.length) { out.innerHTML = '<p>No gear fits this budget and these settings. Try a bigger budget or turn more slots back on.</p>'; return; }
-  const top = results[0], r = top.r;
+  const top = results[0], r = top.r; LAST_SET = { ...r.set };
   const gearHtml = SLOTS.map(s => {
     const it = r.set[s];
     if (ST.off.has(s)) return '<div class="gp-slot off"><span class="gp-sn">' + SLOT_NAME[s] + '</span><span class="gp-none">Slot turned off</span></div>';
@@ -534,7 +534,7 @@ function wire() {
   $('gp-unv').addEventListener('change', () => { ST.unv = $('gp-unv').checked; save(); run(); });
   $('gp-reset').addEventListener('click', () => { ST.ban.clear(); ST.off.clear(); controls(); save(); run(); });
 }
-let INITED = false;
+let INITED = false, LAST_SET = null;
 async function init() {
   if (INITED) return; INITED = true;
   const sv = S.get('st', null); if (sv) Object.assign(ST, sv, { off: new Set(sv.off || []), ban: new Set(sv.ban || []), own: new Set(sv.own || []) });
@@ -591,5 +591,12 @@ let PENDING_MODE = null;
 let PENDING = null;
 function setTarget(name) { if (!ready) { PENDING = name; return; } if (!MONS.some(m => m.n === name && m.hp > 0)) { $('gp-out').insertAdjacentHTML('afterbegin', '<p class="warn">No combat stats on record for ' + esc(name) + '.</p>'); return; }
   ST.mode = 'boss'; ST.boss = name; $('gp-boss').value = name; controls(); save(); run(); }
-window.GP = { init, setTarget, rankTargets, setMode, bosses: () => BOSSES.slice(), profile: () => ({ lv: ST.lv, done: ST.done }), run: () => { if (ready) { refreshPrices(); run(); } }, _test: { evalSet, hitChance, tbow, poweredBase, bowMax, xbowMax, optimize, XP_TABLE, ST, setData: (g, m, p) => { GEAR = g; MONS = m; PRICE = p; ready = true; } } };
+// Character builder: damage for any hand-picked set against a named monster
+function calc(set, name, opts = {}) {
+  if (!ready || !ST.lv) return null; const t = mon(name); if (!t) return null; refreshPrices();
+  const w = set.weapon, st = !w ? 'melee' : RANGED.has(w.c) ? 'ranged' : MAGIC.has(w.c) ? 'magic' : 'melee', lv = { ...ST.lv };
+  const ctx = { style: st, stance: 'aggressive', ancients: ST.done.has('Desert Treasure I'), wild: WILD.has(name), boost: opts.boost ? boostFor(st, lv) : null };
+  const r = evalSet(set, lv, t, ctx); return { st, ...r, hp: t.hp, kill: r.dps > 0 ? t.hp / r.dps : null, ammo: st === 'ranged' ? ammoUse(set) : null, boostName: ctx.boost ? [ctx.boost.pot && ctx.boost.pot.n.replace('(4)', ''), ctx.boost.pr && ctx.boost.pr[0]].filter(Boolean).join(' + ') : '' };
+}
+window.GP = { init, setTarget, rankTargets, setMode, calc, lastSet: () => LAST_SET ? { ...LAST_SET } : null, gear: () => GEAR, monsters: () => MONS, meets: it => meets(it, ST.lv || {}, ST.done || new Set()), upkeep, worn: () => [...(ST.auto || [])], bosses: () => BOSSES.slice(), profile: () => ({ lv: ST.lv, done: ST.done }), run: () => { if (ready) { refreshPrices(); run(); } }, _test: { evalSet, hitChance, tbow, poweredBase, bowMax, xbowMax, optimize, XP_TABLE, ST, setData: (g, m, p) => { GEAR = g; MONS = m; PRICE = p; ready = true; } } };
 })();

@@ -47,12 +47,13 @@ function combat() { const L = lvl; const base = .25 * (L('Defence') + L('Hitpoin
 const GROUPS = [
   ['home', 'Home', 'Home', 'Amulet of glory', [['home', 'Home'], ['timers', 'Timers'], ['tips', 'Did you know']]],
   ['brett', "Brett's Corner", 'Brett', 'Blue partyhat', [['plan', 'Flip plan'], ['morn', 'My trades'], ['mkt', 'Market'], ['hist', 'Results'], ['edge', 'Your edge'], ['brett', "Brett's picks"]]],
-  ['combat', 'Combat', 'Combat', 'Rune scimitar', [['gear', 'Gear planner'], ['bosses', 'Bossing'], ['mykills', 'My kills'], ['slayer', 'Slayer'], ['pk', 'PK'], ['clues', 'Clues'], ['clog', 'Collection log']]],
+  ['combat', 'Combat', 'Combat', 'Rune scimitar', [['char', 'My character'], ['gear', 'Gear planner'], ['bosses', 'Bossing'], ['mykills', 'My kills'], ['slayer', 'Slayer'], ['pk', 'PK'], ['clues', 'Clues'], ['clog', 'Collection log']]],
   ['skills', 'Skills', 'Skills', 'Prayer potion(4)', [['overview', 'All skills'], ['xp', 'XP tracker'], ['skills', 'Cheapest training']]],
   ['quests', 'Quests', 'Quests', 'Holy symbol', [['goals', 'Goal planner'], ['quests', 'Quest list'], ['diaries', 'Diaries'], ['ca', 'Combat tasks']]],
   ['money', 'Money', 'Money', 'Gold ore', [['runs', 'Money makers'], ['alch', 'High alch']]],
   ['group', 'Clan', 'Clan', 'Ring of wealth', [['cnews', 'Newsboard'], ['cmembers', 'Members'], ['cgoals', 'Clan goals'], ['ctrade', 'Trade board'], ['csplit', 'Loot splits'], ['comp', 'Competition'], ['loot', 'Loot & drops'], ['feedback', 'Feedback']]]];
-const NEW = { home: ['Home', 'Your companion', 'Everything for your account today: progress, money, gear and your group.', 'Amulet of glory'],
+const NEW = { char: ['My character', 'My character', 'What you\'re wearing, and a dressing room to try any gear: full stats, requirements, cost, damage and how it looks, before you buy.', 'Rune full helm'],
+  home: ['Home', 'Your companion', 'Everything for your account today: progress, money, gear and your group.', 'Amulet of glory'],
   runs: ['Money makers', 'Money guide', 'Every way to make money in the game: what it pays at today\'s prices, and the skills, quests and items you need.', 'Gold ore'],
   cnews: ['Newsboard', 'Clan newsboard', 'What\'s on in the game, what the clan has planned, and what we can all do together right now.', 'Ring of wealth'],
   mykills: ['My kills', 'My kills', 'Your real boss results from Dink: kill times, personal bests, GP per hour and dry streaks.', 'Dragon warhammer'],
@@ -90,6 +91,7 @@ function show(v) {
   sub.hidden = G[4].length < 2;
   const sb = $('setbox'); if (sb) sb.style.display = v === 'plan' ? '' : 'none';
   if (RENDER[v]) RENDER[v]();
+  setTimeout(sectionize, 60);
 }
 const go = v => { const b = $('t-' + v); if (b) b.click(); else show(v); };
 function buildNav() {
@@ -1543,7 +1545,7 @@ async function sessionHtml() {
 // QUICK SEARCH (top of every page): site pages, GE items, monsters, quests, tips and the OSRS Wiki.
 // Natural questions ("girl who sells accumulators") are cleaned to their key words before asking the Wiki.
 // =====================================================================================
-const QS_KEYS = { plan: 'flip flipping buy sell margin overnight profit', morn: 'trades offers holdings watchlist timers', mkt: 'price lookup item market report ge grand exchange', hist: 'results ledger profit leaderboard',
+const QS_KEYS = { char: 'character wearing worn equipment dress up try on outfit build stats look fashionscape', plan: 'flip flipping buy sell margin overnight profit', morn: 'trades offers holdings watchlist timers', mkt: 'price lookup item market report ge grand exchange', hist: 'results ledger profit leaderboard',
   edge: 'record win rate', brett: 'picks brett', gear: 'gear setup equipment best in slot bis budget armour weapon train', bosses: 'boss bossing kill gp hour', mykills: 'kills personal best pb kc kill count dry',
   slayer: 'slayer task master', pk: 'pk pvp wilderness player killing deaths', clues: 'clue scroll casket', clog: 'collection log', overview: 'skills levels 99', xp: 'xp experience tracker gains',
   skills: 'training cheapest fastest', goals: 'quest goal plan', quests: 'quest list', diaries: 'achievement diary diaries', ca: 'combat achievements tasks', runs: 'money making makers gp',
@@ -1644,8 +1646,314 @@ function qsInit() {
   });
 }
 
+// =====================================================================================
+// LAYOUT v2: compact full-width top bar, profile menu (top right), one sticky nav row,
+// and in-page section tabs so long pages switch panels instead of scrolling.
+// =====================================================================================
+const PREF = () => S.get('prefs', { start: 'home', dyk: 1, tabs: 1 });
+function layoutInit() {
+  if ($('pf')) return;
+  const hdr = document.querySelector('header'), w = hdr && hdr.querySelector('.w'); if (!w) return;
+  const st = document.createElement('style'); st.id = 'layout-v2';
+  st.textContent = `
+.w{max-width:min(1880px,100%)!important;padding:0 clamp(12px,2vw,32px)!important}
+header{position:sticky;top:0;z-index:70;padding:0!important}
+header .w{display:flex;align-items:center;gap:16px;min-height:60px;flex-wrap:nowrap}
+header .brand{gap:10px!important;flex:none}header .crest{width:34px!important;height:34px!important}
+header h1{font-size:21px!important;white-space:nowrap;line-height:1.1}header h1 .by{display:inline!important;font-size:13px!important;margin:0 0 0 8px!important}
+header .tag-line,header>.w>#st{display:none}
+#qs{flex:1;margin:0!important;max-width:720px}#qs-in{padding:9px 14px 9px 38px!important;font-size:15px!important}#qs-ic{top:11px!important}
+#qs-box{max-height:min(78vh,760px)!important}
+#hdr-right{display:flex;align-items:center;gap:10px;margin-left:auto;flex:none}
+#hdr-st{font-size:12px;color:#9fa7b2;white-space:nowrap;max-width:230px;overflow:hidden;text-overflow:ellipsis}
+#pfBtn{display:flex;align-items:center;gap:8px;background:#ffffff08!important;border:1px solid #4a3f28!important;color:#efe6d0!important;border-radius:999px!important;padding:4px 12px 4px 4px!important;min-height:40px}
+#pfBtn .av{width:32px;height:32px;border-radius:50%;background:linear-gradient(180deg,#f2d77e,#c99a2e);color:#1a1405;display:grid;place-items:center;font:700 15px Cinzel,serif}
+#pf{position:absolute;right:clamp(12px,2vw,32px);top:62px;width:min(420px,94vw);max-height:calc(100vh - 80px);overflow:auto;background:#141a23;border:1px solid #5a4a26;border-radius:16px;box-shadow:0 18px 40px #000b;padding:14px;z-index:80}
+#pf h4{margin:14px 0 6px;font:700 13px Cinzel,serif;color:var(--gold2);letter-spacing:.04em}#pf h4:first-child{margin-top:0}
+#pf .pf-row{display:flex;gap:8px;flex-wrap:wrap}#pf .pf-row button{flex:1;min-width:150px;margin:0!important}
+#pf label{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:6px 0;font-size:14px;color:#d9d0bb}
+#pf select{max-width:200px}#pf #grpBox{max-width:none!important;margin-top:8px!important}
+#pf .pf-id{display:flex;gap:10px;align-items:center}#pf .pf-id .av{width:44px;height:44px;font-size:20px;border-radius:50%;background:linear-gradient(180deg,#f2d77e,#c99a2e);color:#1a1405;display:grid;place-items:center;font-family:Cinzel,serif;font-weight:700}
+#pf .pf-id b{display:block;color:#f3e9cf;font-size:16px}#pf .pf-id small{color:#a59d8a}
+#navrow{position:sticky;top:var(--hdrH,60px);z-index:60;display:flex;align-items:center;gap:10px;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);margin:0 calc(-1 * clamp(12px,2vw,32px));padding:6px clamp(12px,2vw,32px)}
+#navrow #mnav{position:static!important;border:0!important;margin:0!important;padding:0!important;background:none!important;backdrop-filter:none!important;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;flex:none}
+#navrow #mnav button{padding:6px 10px!important;min-height:38px}
+#navrow .nv-sep{width:1px;align-self:stretch;background:var(--line);flex:none;margin:4px 2px}
+#navrow #subnav{margin:0!important;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;flex:1}#navrow #subnav button{min-height:32px!important;padding:2px 12px!important;flex:none;font-size:14px}
+.sec-hero{margin:12px 0 6px!important;padding:8px 12px!important;gap:10px!important}.sec-hero img{width:30px!important;height:30px!important}.sec-hero b{display:inline!important;font-size:17px!important;margin-right:10px}.sec-hero span{font-size:13px!important}
+#dyk .dyk-in{min-height:38px!important;padding:5px clamp(12px,2vw,32px)!important}#dyk .dyk-t{-webkit-line-clamp:1!important;font-size:14px!important}#dyk .dyk-nav button{min-height:26px!important}
+body.no-dyk #dyk{display:none}
+.ptabs{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 10px;position:sticky;top:calc(var(--hdrH,60px) + var(--navH,50px));z-index:40;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(6px);padding:6px 0}
+.ptabs button{min-height:32px!important;padding:2px 14px!important;border-radius:999px!important;background:var(--card2)!important;color:var(--mut)!important;border:1px solid var(--line)!important;font-weight:600;font-size:14px}
+.ptabs button[aria-pressed=true]{color:#1a1405!important;background:linear-gradient(180deg,#f2d77e,#c99a2e)!important;border-color:transparent!important}
+.ptab-hide{display:none!important}
+@media(max-width:1100px){header h1 .by{display:none!important}#hdr-st{display:none}}
+@media(max-width:700px){header .w{gap:8px;min-height:54px}header h1{display:none}#pfBtn .nm{display:none}#pfBtn{padding:4px!important}#pf{top:58px}
+ #navrow{position:static;padding:0;border:0;margin:0;background:none}#navrow .nv-sep{display:none}#navrow #subnav{position:sticky;top:var(--hdrH,54px);padding:6px 0}
+ .ptabs{top:var(--hdrH,54px);flex-wrap:nowrap;overflow-x:auto}.ptabs button{flex:none}}
+`;
+  document.head.append(st);
+  // top bar: brand | search | status + profile
+  const right = document.createElement('div'); right.id = 'hdr-right';
+  right.innerHTML = '<span id="hdr-st"></span><button id="pfBtn" type="button" aria-haspopup="true" aria-expanded="false"><span class="av">?</span><span class="nm">Profile</span></button>';
+  w.append(right);
+  const pf = document.createElement('div'); pf.id = 'pf'; pf.hidden = true; pf.setAttribute('role', 'dialog'); pf.setAttribute('aria-label', 'Profile and settings');
+  pf.innerHTML = '<div class="pf-id"><span class="av">?</span><div><b id="pf-name">Not signed in</b><small id="pf-sub">Connect Clan sync to link your character</small></div></div>' +
+    '<h4>Clan sync</h4><div class="pf-row" id="pf-grp"></div>' +
+    '<h4>Alerts</h4><div class="pf-row" id="pf-alert"></div>' +
+    '<h4>Preferences</h4><label>Start page<select id="pf-start"></select></label><label>Show "Did you know" banner<input type="checkbox" id="pf-dyk"></label><label>Split long pages into tabs<input type="checkbox" id="pf-tabs"></label>' +
+    '<div class="pf-row" style="margin-top:6px"><button class="alt" type="button" data-qsgo="plan" id="pf-flip">Flip settings</button><button class="alt" type="button" id="pf-char">My character</button></div>' +
+    '<h4>Help</h4><div class="pf-row" id="pf-help"></div>' +
+    '<p style="margin:12px 0 0;font-size:12px;color:#8f8775">Fan-made. Not affiliated with Jagex.</p>';
+  hdr.append(pf);
+  const mv = (id, where) => { const el = $(id); if (el) { el.style.marginTop = '0'; where.append(el); } };
+  mv('grpBtn', $('pf-grp')); mv('alertBtn', $('pf-alert')); mv('helpBtn', $('pf-help')); mv('tour', $('pf-help'));
+  const gb = $('grpBox'); if (gb) $('pf-grp').after(gb);
+  // status line mirrors #st
+  const src = $('st'), mirror = () => { const t = (src.textContent || '').replace(/ · refreshes.*$/, ''); $('hdr-st').textContent = t; $('hdr-st').title = src.textContent; };
+  if (src) { mirror(); new MutationObserver(mirror).observe(src, { childList: true, characterData: true, subtree: true }); }
+  // preferences
+  const P = PREF(), views = GROUPS.flatMap(g => g[4].map(([id, l]) => [id, g[1] + ' › ' + l]));
+  $('pf-start').innerHTML = views.map(([id, l]) => '<option value="' + id + '"' + (id === P.start ? ' selected' : '') + '>' + esc(l) + '</option>').join('');
+  $('pf-dyk').checked = !!P.dyk; $('pf-tabs').checked = !!P.tabs; document.body.classList.toggle('no-dyk', !P.dyk);
+  const saveP = () => { const p = { start: $('pf-start').value, dyk: $('pf-dyk').checked ? 1 : 0, tabs: $('pf-tabs').checked ? 1 : 0 }; S.set('prefs', p); document.body.classList.toggle('no-dyk', !p.dyk); sectionize(true); };
+  ['pf-start', 'pf-dyk', 'pf-tabs'].forEach(id => $(id).addEventListener('change', saveP));
+  $('pf-char').onclick = () => { pfClose(); go('char'); };
+  $('pf-flip').onclick = () => { pfClose(); go('plan'); };
+  const pfOpen = () => { pfIdentity(); pf.hidden = false; $('pfBtn').setAttribute('aria-expanded', 'true'); };
+  const pfClose = () => { pf.hidden = true; $('pfBtn').setAttribute('aria-expanded', 'false'); };
+  window.pfClose = pfClose;
+  $('pfBtn').onclick = e => { e.stopPropagation(); pf.hidden ? pfOpen() : pfClose(); };
+  document.addEventListener('click', e => { if (!pf.hidden && !e.target.closest('#pf,#pfBtn')) pfClose(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') pfClose(); });
+  ['helpBtn', 'tour'].forEach(id => { const b = $(id); if (b) b.addEventListener('click', pfClose); });
+  // one sticky nav row: main groups | sub pages
+  const nav = $('mnav'), sub = $('subnav');
+  if (nav && sub) { const row = document.createElement('div'); row.id = 'navrow'; nav.before(row); row.append(nav); const sep = document.createElement('span'); sep.className = 'nv-sep'; row.append(sep, sub); }
+  const setH = () => { document.documentElement.style.setProperty('--hdrH', hdr.offsetHeight + 'px'); const r = $('navrow'); if (r) document.documentElement.style.setProperty('--navH', (getComputedStyle(r).position === 'sticky' ? r.offsetHeight : 0) + 'px'); };
+  setH(); addEventListener('resize', setH); setTimeout(setH, 800);
+  pfIdentity(); setInterval(pfIdentity, 30e3);
+  // re-split pages whenever their content changes
+  const mo = new MutationObserver(() => { clearTimeout(SECT_T); SECT_T = setTimeout(sectionize, 120); });
+  mo.observe(document.querySelector('main'), { childList: true, subtree: true });
+}
+function pfIdentity() {
+  const G = A().G(), nm = G.me || '', rsn = (A().defaultRsn && A().defaultRsn()) || '';
+  document.querySelectorAll('#pfBtn .av,#pf .pf-id .av').forEach(e => e.textContent = (nm || '?')[0].toUpperCase());
+  const n = document.querySelector('#pfBtn .nm'); if (n) n.textContent = nm || 'Profile';
+  if ($('pf-name')) { $('pf-name').textContent = nm || 'Not signed in'; $('pf-sub').textContent = nm ? (rsn ? 'Character: ' + rsn : 'Character not linked yet') + (G.on ? ' · Clan sync on' : '') : 'Connect Clan sync to link your character'; }
+}
+// In-page tabs: a view with 2+ big headed sections shows one section at a time.
+let SECT_T = null;
+function sectionize(force) {
+  const on = !!PREF().tabs, v = CUR, sec = $('v-' + v); if (!sec || sec.hidden) return;
+  if (!on) { sec.querySelectorAll('.ptab-hide').forEach(e => e.classList.remove('ptab-hide')); sec.querySelectorAll('.ptabs').forEach(e => e.remove()); return; }
+  // find the container that holds the most h2 headings directly
+  const hs = [...sec.querySelectorAll('h2')].filter(h => !h.closest('.card,.ptabs,table,#gp-out .card')); if (hs.length < 2) { sec.querySelectorAll('.ptabs').forEach(e => e.remove()); return; }
+  const byParent = new Map(); for (const h of hs) { const p = h.parentElement; byParent.set(p, (byParent.get(p) || []).concat(h)); }
+  const [parent, heads] = [...byParent.entries()].sort((a, b) => b[1].length - a[1].length)[0]; if (heads.length < 2) return;
+  const titles = heads.map(h => h.textContent.trim().replace(/\s+/g, ' ').slice(0, 40));
+  const key = 'ptab_' + v, existing = parent.querySelector(':scope > .ptabs');
+  if (existing && !force && existing.dataset.sig === titles.join('|')) return;   // already split for this content
+  if (existing) existing.remove();
+  // groups: [before first h2] stays visible; each h2 owns the siblings up to the next h2
+  const kids = [...parent.children], groups = []; let cur = null;
+  for (const k of kids) { if (heads.includes(k)) { cur = { h: k, els: [k] }; groups.push(cur); } else if (cur) cur.els.push(k); }
+  const bar = document.createElement('div'); bar.className = 'ptabs'; bar.dataset.sig = titles.join('|'); bar.setAttribute('role', 'tablist');
+  let pick = S.get(key, titles[0]); if (!titles.includes(pick)) pick = titles[0];
+  bar.innerHTML = titles.map(t => '<button type="button" data-ptab="' + esc(t) + '" aria-pressed="' + (t === pick) + '">' + esc(t) + '</button>').join('') + '<button type="button" data-ptab="*" aria-pressed="' + (pick === '*') + '" title="Show every section on one long page">Show all</button>';
+  parent.insertBefore(bar, groups[0].h);
+  const apply = p => { groups.forEach((g, i) => g.els.forEach(e => e.classList.toggle('ptab-hide', p !== '*' && titles[i] !== p))); bar.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.ptab === p)); };
+  apply(pick);
+  bar.addEventListener('click', e => { const b = e.target.closest('[data-ptab]'); if (!b) return; S.set(key, b.dataset.ptab); apply(b.dataset.ptab); const y = bar.getBoundingClientRect().top + scrollY - (parseInt(getComputedStyle(document.documentElement).getPropertyValue('--hdrH')) || 60) - 60; if (scrollY > y) scrollTo({ top: y, behavior: 'smooth' }); });
+}
+
+// =====================================================================================
+// MY CHARACTER: what you're wearing (RuneLite plugin) and a dressing room to try any gear,
+// with in-game-style equipment stats, requirements, cost, damage against any monster and worn previews.
+// =====================================================================================
+const CH_SLOTS = [['head', 'Head'], ['cape', 'Cape'], ['neck', 'Neck'], ['ammo', 'Ammo'], ['weapon', 'Weapon'], ['body', 'Body'], ['shield', 'Shield'], ['legs', 'Legs'], ['hands', 'Hands'], ['feet', 'Feet'], ['ring', 'Ring']];
+const CH_GRID = ['. head .', 'cape neck ammo', 'weapon body shield', '. legs .', 'hands feet ring'];
+const CH = { set: null, slot: 'all', q: '', tab: 'find', target: S.get('ch_target', 'Gemstone Crab'), boost: S.get('ch_boost', 1), worn: null, wornTs: 0, mode: 'build', looks: {} };
+const chItems = () => (window.GP && GP.gear && GP.gear()) || [];
+const chById = id => chItems().find(x => x.id === id);
+const chSaved = () => S.get('ch_set', {});
+function chSet() { if (!CH.set) { const s = chSaved(); CH.set = {}; for (const [k] of CH_SLOTS) if (s[k]) { const it = chById(s[k]); if (it) CH.set[k] = it; } } return CH.set; }
+function chSave() { const o = {}; for (const [k, it] of Object.entries(CH.set || {})) if (it) o[k] = it.id; S.set('ch_set', o); }
+const chImg = it => { const m = A().byId(it.id); return IMG(m ? m.icon : it.n + '.png'); };
+const chPrice = it => { const p = A().LAT()[it.id]; return p ? p.high || p.low || 0 : 0; };
+const chName = it => it.n + (it.v && !/^(normal|charged|worn)$/i.test(it.v) ? ' (' + it.v.toLowerCase() + ')' : '');
+const chSgn = n => (n > 0 ? '+' : '') + n;
+function chTotals(set) {
+  const o = [0, 0, 0, 0, 0], d = [0, 0, 0, 0, 0], b = [0, 0, 0, 0];
+  for (const it of Object.values(set)) if (it) { it.o.forEach((v, i) => o[i] += v); it.d.forEach((v, i) => d[i] += v); it.b.forEach((v, i) => b[i] += v); }
+  return { o, d, b };
+}
+function chReqs(it) {
+  const lv = (window.GP && GP.profile && GP.profile().lv) || {}, done = (window.GP && GP.profile && GP.profile().done) || new Set(), miss = [];
+  for (const [k, v] of Object.entries(it.r || {})) { const K = k[0].toUpperCase() + k.slice(1); if ((lv[K] || 1) < v) miss.push(v + ' ' + K); }
+  if (it.q) { const q = it.q.replace('*', ''); if (!done.has(q)) miss.push(q); }
+  return miss;
+}
+async function chWorn(force) {
+  if (!force && Date.now() - CH.wornTs < 60e3) return CH.worn;
+  CH.wornTs = Date.now(); CH.worn = null;
+  const k = me().toLowerCase().replace(/[^a-z0-9_-]/g, ''); if (!k) return null;
+  const p = await stateGet('plugin_' + k), items = p && p.gear && p.gear.items; if (!items || !items.length) return null;
+  const set = {}; for (const x of items) { const it = chById(x.id); if (it && !set[it.s]) set[it.s] = it; }
+  CH.worn = { set, ts: p.gear.ts }; return CH.worn;
+}
+async function chLooks(set) {
+  const need = Object.values(set).filter(it => it && !(it.n in CH.looks)).map(it => it.n); if (!need.length) return;
+  const titles = need.flatMap(n => ['File:' + n + ' equipped male.png', 'File:' + n + ' equipped.png', 'File:' + n + ' detail.png']);
+  for (let i = 0; i < titles.length; i += 45) {
+    try { const j = await fetch('https://oldschool.runescape.wiki/api.php?action=query&format=json&origin=*&prop=imageinfo&iiprop=url&iiurlwidth=220&titles=' + encodeURIComponent(titles.slice(i, i + 45).join('|'))).then(r => r.json());
+      const norm = {}; for (const x of (j.query.normalized || [])) norm[x.to] = x.from;
+      for (const p of Object.values(j.query.pages || {})) { if (p.missing !== undefined || !p.imageinfo) continue; const t = (norm[p.title] || p.title).replace(/^File:/, ''), m = t.match(/^(.*) (equipped male|equipped|detail)\.png$/); if (!m) continue;
+        const L = CH.looks[m[1]] || (CH.looks[m[1]] = {}); if (m[2] === 'detail') L.det = p.imageinfo[0].thumburl; else if (!L.eq || m[2] === 'equipped male') L.eq = p.imageinfo[0].thumburl; } } catch { }
+  }
+  for (const n of need) if (!CH.looks[n]) CH.looks[n] = {};
+}
+async function renderChar() {
+  const el = $('char-body'); if (!el) return;
+  if (!chItems().length) { el.innerHTML = '<p>Loading item data…</p>'; if (window.GP) await GP.init(); if (!chItems().length) { el.innerHTML = '<p class="warn">Item data did not load. Refresh the page.</p>'; return; } }
+  chSet(); const worn = await chWorn();
+  if (!$('ch-wrap')) {
+    el.innerHTML = '<div id="ch-wrap"><div class="ch-col ch-left"><div class="ch-mode" role="tablist"><button data-chmode="build">Dressing room</button><button data-chmode="worn">Wearing now</button></div><div id="ch-doll"></div><div id="ch-acts"></div></div>' +
+      '<div class="ch-col ch-mid"><div class="ch-tabs" role="tablist"><button data-chtab="find">Find items</button><button data-chtab="look">How it looks</button><button data-chtab="builds">Saved builds</button></div><div id="ch-panel"></div></div>' +
+      '<div class="ch-col ch-right"><div id="ch-stats"></div><div id="ch-dmg"></div></div></div>';
+    chStyle();
+  }
+  chDraw();
+}
+function chActive() { return CH.mode === 'worn' && CH.worn ? CH.worn.set : chSet(); }
+function chDraw() {
+  const set = chActive(), worn = CH.mode === 'worn';
+  document.querySelectorAll('[data-chmode]').forEach(b => b.setAttribute('aria-pressed', b.dataset.chmode === CH.mode));
+  document.querySelectorAll('[data-chtab]').forEach(b => b.setAttribute('aria-pressed', b.dataset.chtab === CH.tab));
+  const th = set.weapon && set.weapon.th;
+  $('ch-doll').innerHTML = (worn && !CH.worn ? '<p class="ch-note">Your worn gear shows here once our RuneLite plugin is installed (it sends what you have on). Until then, use the Dressing room.</p>' : worn ? '<p class="ch-note">Live from RuneLite · ' + ago(CH.worn.ts) + '</p>' : '') +
+    '<div class="ch-grid" style="grid-template-areas:' + CH_GRID.map(r => '\'' + r + '\'').join(' ') + '">' + CH_SLOTS.map(([k, l]) => {
+      const it = set[k], blocked = k === 'shield' && th;
+      return '<button class="ch-slot' + (CH.slot === k ? ' on' : '') + (it ? ' full' : '') + '" style="grid-area:' + k + '" data-chslot="' + k + '" title="' + esc(it ? chName(it) : blocked ? 'Two-handed weapon' : l + ' (empty)') + '">' +
+        (it ? '<img src="' + chImg(it) + '" alt="" onerror="this.style.visibility=\'hidden\'">' + (worn ? '' : '<span class="ch-x" data-chdel="' + k + '" title="Take off">×</span>') : '<span class="ch-empty">' + (blocked ? '2h' : l) + '</span>') + '</button>'; }).join('') + '</div>';
+  const cost = Object.values(set).reduce((a, it) => a + (it ? chPrice(it) * (it.s === 'ammo' ? 500 : 1) : 0), 0), miss = Object.values(set).filter(Boolean).flatMap(it => chReqs(it).map(m => [chName(it), m]));
+  $('ch-acts').innerHTML = '<div class="ch-cost"><span>Build cost at GE prices</span><b>' + fmt(cost) + '</b><small>Ammo priced for 500. Untradeable items show 0.</small></div>' +
+    (miss.length ? '<div class="ch-miss"><b>You can\'t wear all of this yet</b>' + miss.slice(0, 6).map(([n, m]) => '<span>' + esc(n) + ': needs ' + esc(m) + '</span>').join('') + '</div>' : Object.values(set).some(Boolean) ? '<div class="ch-ok">✓ You meet the requirements for every item.</div>' : '') +
+    (worn ? (CH.worn ? '<button class="alt" data-chcopy="1">Copy into the Dressing room</button>' : '') : '<div class="ch-btns"><button class="alt" data-chplanner="1" title="Load the set the Gear planner suggests">Load Gear planner set</button>' + (CH.worn ? '<button class="alt" data-chcopy="1">Start from what I wear</button>' : '') + '<button class="alt" data-chclear="1">Clear</button></div>');
+  chStats(set); chPanel(); chDmg(set);
+}
+function chStats(set) {
+  const { o, d, b } = chTotals(set), w = set.weapon, row = (l, v, cls) => '<div class="ch-st' + (cls ? ' ' + cls : '') + '"><span>' + l + '</span><b class="' + (v > 0 ? 'pos' : v < 0 ? 'neg' : '') + '">' + v + '</b></div>';
+  $('ch-stats').innerHTML = '<h3 class="ch-h">Equipment stats</h3><div class="ch-stgrid"><div><h4>Attack bonus</h4>' + ['Stab', 'Slash', 'Crush', 'Magic', 'Ranged'].map((l, i) => row(l, chSgn(o[i]))).join('') + '</div>' +
+    '<div><h4>Defence bonus</h4>' + ['Stab', 'Slash', 'Crush', 'Magic', 'Ranged'].map((l, i) => row(l, chSgn(d[i]))).join('') + '</div>' +
+    '<div><h4>Other bonuses</h4>' + row('Melee strength', chSgn(b[0])) + row('Ranged strength', chSgn(b[1])) + row('Magic damage', chSgn(b[2] / 10) + '%') + row('Prayer', chSgn(b[3])) + '</div>' +
+    '<div><h4>Weapon</h4>' + (w ? row('Attack speed', (w.sp || 4) + ' ticks (' + ((w.sp || 4) * 0.6).toFixed(1) + 's)') + row('Type', esc(w.c || '—')) + row('Hands', w.th ? 'Two-handed' : 'One-handed') : '<p class="ch-note">No weapon</p>') + '</div></div>';
+}
+async function chDmg(set) {
+  const box = $('ch-dmg'); if (!box) return;
+  const r = window.GP && GP.calc ? GP.calc(set, CH.target, { boost: CH.boost }) : null, mons = (window.GP && GP.monsters && GP.monsters()) || [];
+  box.innerHTML = '<h3 class="ch-h">Against a monster</h3><div class="ch-tgt"><input id="ch-mon" list="ch-mons" value="' + esc(CH.target) + '" autocomplete="off" aria-label="Monster"><datalist id="ch-mons">' + [...new Set(mons.filter(m => m.hp > 0).map(m => m.n))].sort().map(n => '<option value="' + esc(n) + '">').join('') + '</datalist>' +
+    '<label class="ch-chk"><input type="checkbox" id="ch-boost"' + (CH.boost ? ' checked' : '') + '> Best potion and prayer</label></div>' +
+    (!set.weapon ? '<p class="ch-note">Add a weapon to see damage.</p>' : !r ? '<p class="ch-note">No combat stats on record for that monster.</p>' :
+      '<div class="ch-dm"><div><span>Style</span><b>' + esc(({ melee: 'Melee', ranged: 'Ranged', magic: 'Magic' })[r.st]) + '</b><small>' + esc(r.style || '') + '</small></div><div><span>Max hit</span><b>' + r.max + '</b></div><div><span>Accuracy</span><b>' + Math.round(r.acc * 100) + '%</b></div><div><span>Damage / sec</span><b class="p">' + r.dps.toFixed(2) + '</b></div>' +
+      '<div><span>Time to kill</span><b>' + (r.kill ? (r.kill < 90 ? Math.round(r.kill) + 's' : (r.kill / 60).toFixed(1) + ' min') : '—') + '</b><small>' + r.hp + ' hitpoints</small></div></div>' +
+      (r.boostName ? '<p class="ch-note">Includes ' + esc(r.boostName) + '.</p>' : '') + (r.ammo && r.ammo.price ? '<p class="ch-note">Ammo: about ' + fmt(r.ammo.cost) + '/hour' + (r.ammo.save ? ' with ' + esc(r.ammo.dev.n) + ' saving ' + Math.round(r.ammo.save * 100) + '%' : ' (no Ava\'s device)') + '.</p>' : '') +
+      '<button class="alt" data-chgear="1">Compare with the best gear for my budget</button>');
+}
+function chPanel() {
+  const p = $('ch-panel'); if (!p) return;
+  if (CH.tab === 'find') {
+    const slots = [['all', 'All']].concat(CH_SLOTS);
+    p.innerHTML = '<div class="ch-find"><input id="ch-q" placeholder="Search any item, e.g. dragon, bandos, whip" value="' + esc(CH.q) + '" autocomplete="off"><div class="ch-chips">' + slots.map(([k, l]) => '<button data-chf="' + k + '" aria-pressed="' + (CH.slot === k) + '">' + l + '</button>').join('') + '</div></div><div id="ch-res"></div>';
+    chResults(); const q = $('ch-q'); q.oninput = () => { CH.q = q.value; clearTimeout(CH.qt); CH.qt = setTimeout(chResults, 150); };
+  } else if (CH.tab === 'look') chLookPanel(p);
+  else chBuildsPanel(p);
+}
+function chResults() {
+  const box = $('ch-res'); if (!box) return;
+  const q = qsNorm(CH.q || ''), words = q.split(' ').filter(Boolean), seen = new Set(), sorter = CH.slot === 'all' ? null : CH.slot;
+  const key = it => { const s = it.s; if (s === 'weapon') return Math.max(...it.o) + it.b[0] + it.b[1] + it.b[2] / 10; if (s === 'ammo') return it.b[1]; return it.o.reduce((a, c) => a + c, 0) + it.d.reduce((a, c) => a + c, 0) / 4 + it.b[0] + it.b[1] + it.b[2] / 10 + it.b[3]; };
+  const list = chItems().filter(it => !/^(broken|locked|inactive|uncharged|empty)/i.test(it.v || '') && (!sorter || it.s === sorter) && (!words.length || words.every(w => it.n.toLowerCase().includes(w))))
+    .filter(it => { const k = it.n + '|' + it.v; if (seen.has(k)) return false; seen.add(k); return true; })
+    .sort((a, b) => (words.length && a.n.toLowerCase().startsWith(q) ? 0 : 1) - (words.length && b.n.toLowerCase().startsWith(q) ? 0 : 1) || key(b) - key(a)).slice(0, 60);
+  const stat = it => { const s = it.s; if (s === 'weapon') { const i = it.o.indexOf(Math.max(...it.o)); return chSgn(it.o[i]) + ' ' + ['stab', 'slash', 'crush', 'magic', 'ranged'][i] + (it.b[0] ? ' · ' + chSgn(it.b[0]) + ' str' : '') + (it.b[1] ? ' · ' + chSgn(it.b[1]) + ' rng str' : '') + (it.b[2] ? ' · ' + chSgn(it.b[2] / 10) + '% mag dmg' : '') + ' · speed ' + (it.sp || 4); }
+    const parts = []; const om = Math.max(...it.o); if (om) parts.push(chSgn(om) + ' ' + ['stab', 'slash', 'crush', 'magic', 'ranged'][it.o.indexOf(om)]); const dm = it.d.reduce((a, c) => a + c, 0); if (dm) parts.push(chSgn(dm) + ' def total'); if (it.b[0]) parts.push(chSgn(it.b[0]) + ' str'); if (it.b[1]) parts.push(chSgn(it.b[1]) + ' rng str'); if (it.b[2]) parts.push(chSgn(it.b[2] / 10) + '% mag dmg'); if (it.b[3]) parts.push(chSgn(it.b[3]) + ' pray'); return parts.join(' · ') || 'No combat bonuses'; };
+  box.innerHTML = list.length ? list.map(it => { const miss = chReqs(it), p = chPrice(it); return '<a href="#" class="ch-it" data-cheq="' + it.id + '"><img src="' + chImg(it) + '" alt="" loading="lazy" onerror="this.style.visibility=\'hidden\'"><span class="ch-itx"><b>' + esc(chName(it)) + '</b><small>' + esc(stat(it)) + '</small></span><span class="ch-itr"><span>' + (p ? fmt(p) : 'untradeable') + '</span>' + (miss.length ? '<small class="dn">needs ' + esc(miss.slice(0, 2).join(', ')) + '</small>' : '<small class="up">can wear</small>') + '</span></a>'; }).join('') : '<p class="ch-note">No items match.</p>';
+}
+async function chLookPanel(p) {
+  const set = chActive(), items = CH_SLOTS.map(([k]) => set[k]).filter(Boolean);
+  if (!items.length) { p.innerHTML = '<p class="ch-note">Put some gear on to see how it looks.</p>'; return; }
+  p.innerHTML = '<p class="ch-note">Loading pictures from the OSRS Wiki…</p>'; await chLooks(set); if (CH.tab !== 'look') return;
+  p.innerHTML = '<div class="ch-looks">' + items.map(it => { const L = CH.looks[it.n] || {}; return '<figure><div class="ch-pic">' + (L.eq ? '<img src="' + esc(L.eq) + '" alt="">' : L.det ? '<img src="' + esc(L.det) + '" alt="" class="det">' : '<img src="' + chImg(it) + '" alt="" class="ic">') + '</div><figcaption>' + esc(chName(it)) + '<small>' + (L.eq ? 'Worn' : L.det ? 'Item art' : 'Icon') + '</small></figcaption></figure>'; }).join('') + '</div>' +
+    '<p class="ch-note">Each picture shows one item on a standard character (OSRS Wiki renders). To see the whole outfit on your own character, install the free <b>Fashionscape</b> plugin from the RuneLite Plugin Hub: it lets you try items on in game, and only you can see it.</p>';
+}
+function chBuildsPanel(p) {
+  const B = S.get('ch_builds', {}), names = Object.keys(B);
+  p.innerHTML = '<div class="ch-find"><input id="ch-bn" placeholder="Name this build, e.g. Gemstone Crab ranged"><button data-chsave="1">Save current build</button></div>' +
+    (names.length ? names.map(n => { const ids = Object.values(B[n]), cost = ids.reduce((a, id) => { const it = chById(id); return a + (it ? chPrice(it) * (it.s === 'ammo' ? 500 : 1) : 0); }, 0);
+      return '<div class="ch-build"><div class="ch-bimgs">' + ids.slice(0, 11).map(id => { const it = chById(id); return it ? '<img src="' + chImg(it) + '" alt="" title="' + esc(chName(it)) + '">' : ''; }).join('') + '</div><div class="ch-bx"><b>' + esc(n) + '</b><small>' + fmt(cost) + '</small></div><button class="alt" data-chload="' + esc(n) + '">Load</button><button class="alt" data-chdelb="' + esc(n) + '">Delete</button></div>'; }).join('') : '<p class="ch-note">No saved builds yet. Make a set in the Dressing room and save it here.</p>');
+}
+function chStyle() {
+  if ($('ch-css')) return; const st = document.createElement('style'); st.id = 'ch-css';
+  st.textContent = `#ch-wrap{display:grid;grid-template-columns:minmax(260px,300px) minmax(0,1fr) minmax(300px,380px);gap:16px;margin-top:10px;align-items:start}
+.ch-col{background:linear-gradient(180deg,#17151b,#111014);border:1px solid #2c2820;border-radius:16px;padding:14px;min-width:0}
+.ch-left,.ch-right{position:sticky;top:calc(var(--hdrH,60px) + var(--navH,50px) + 10px)}
+.ch-mode,.ch-tabs,.ch-chips{display:flex;gap:6px;flex-wrap:wrap}.ch-mode button,.ch-tabs button,.ch-chips button{min-height:32px!important;padding:2px 12px!important;border-radius:999px!important;background:var(--card2)!important;color:var(--mut)!important;border:1px solid var(--line)!important;font-weight:600;font-size:14px}
+.ch-mode button[aria-pressed=true],.ch-tabs button[aria-pressed=true],.ch-chips button[aria-pressed=true]{color:#1a1405!important;background:linear-gradient(180deg,#f2d77e,#c99a2e)!important;border-color:transparent!important}
+.ch-chips button{min-height:28px!important;padding:1px 10px!important;font-size:13px}
+.ch-grid{display:grid;grid-template-columns:repeat(3,64px);grid-auto-rows:64px;gap:10px 14px;justify-content:center;margin:16px auto 8px;padding:18px 10px;background:radial-gradient(circle at 50% 30%,#3b3124,#1d1812 80%);border:2px solid #4a3d26;border-radius:14px;box-shadow:inset 0 0 18px #000a}
+.ch-slot{position:relative;width:64px;height:64px;padding:0!important;min-height:0!important;border-radius:10px!important;background:radial-gradient(circle at 50% 40%,#5a4b36,#2c2419 75%)!important;border:1px solid #6b5a3f!important;display:grid;place-items:center;cursor:pointer}
+.ch-slot.on{outline:2px solid var(--gold2);outline-offset:2px}.ch-slot img{width:46px;height:46px;object-fit:contain;filter:drop-shadow(0 2px 2px #000a)}
+.ch-empty{font-size:11px;color:#a59071;text-transform:uppercase;letter-spacing:.05em}
+.ch-x{position:absolute;top:-7px;right:-7px;width:20px;height:20px;border-radius:50%;background:#2a1414;border:1px solid #a55;color:#f2bbbb;font-size:14px;line-height:18px;display:none}.ch-slot:hover .ch-x{display:block}
+.ch-note{color:var(--mut);font-size:13px;margin:8px 0}.ch-cost{display:flex;flex-direction:column;margin-top:6px}.ch-cost span{font-size:13px;color:var(--mut)}.ch-cost b{font:600 26px Outfit,sans-serif;color:var(--gold2)}.ch-cost small{color:#8f8775;font-size:12px}
+.ch-miss{margin-top:10px;padding:8px 10px;border:1px solid #6a3a2a;border-radius:10px;background:#2a1712;font-size:13px;display:flex;flex-direction:column;gap:2px}.ch-miss b{color:#ffb4a0}.ch-ok{margin-top:10px;color:var(--jade);font-size:14px}
+.ch-btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.ch-btns button,#ch-acts>button{min-height:32px!important;padding:2px 10px!important;font-size:13px;margin-top:8px}
+.ch-find{display:flex;flex-direction:column;gap:8px;margin-top:10px}.ch-find input{width:100%}
+#ch-res{margin-top:8px;display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:6px}
+.ch-it{display:flex;gap:10px;align-items:center;padding:6px 8px;border-radius:10px;border:1px solid #2a2620;color:var(--ink);text-decoration:none;background:#ffffff05}.ch-it:hover{border-color:#5a4a26;background:#ffffff0a}
+.ch-it img{width:34px;height:34px;object-fit:contain;flex:none;background:radial-gradient(circle at 50% 40%,#5a4b36,#2c2419 75%);border:1px solid #6b5a3f;border-radius:8px;padding:2px}
+.ch-itx{flex:1;min-width:0}.ch-itx b{display:block;font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ch-itx small{display:block;color:var(--mut);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ch-itr{display:flex;flex-direction:column;align-items:flex-end;font-size:13px;flex:none}.ch-itr small{font-size:11px}
+.ch-h{margin:0 0 8px;font:700 15px Cinzel,serif;color:var(--gold2)}.ch-stgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px 16px}.ch-stgrid h4{margin:6px 0 2px;font-size:12px;color:#cdb37a;text-transform:uppercase;letter-spacing:.06em}
+.ch-st{display:flex;justify-content:space-between;font-size:13px;padding:1px 0;border-bottom:1px dashed #2a2620}.ch-st span{color:var(--mut)}.ch-st b{font-variant-numeric:tabular-nums}.ch-st b.pos{color:#8fe3b3}.ch-st b.neg{color:#ff9d8a}
+#ch-dmg{margin-top:14px;padding-top:12px;border-top:1px solid #2a2620}.ch-tgt{display:flex;flex-direction:column;gap:6px}.ch-chk{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--mut)}
+.ch-dm{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:8px;margin-top:10px}.ch-dm div{background:#ffffff06;border:1px solid #2a2620;border-radius:10px;padding:6px 8px}.ch-dm span{display:block;font-size:11px;color:var(--mut)}.ch-dm b{font:600 20px Outfit,sans-serif}.ch-dm b.p{color:var(--acc)}.ch-dm small{display:block;font-size:11px;color:#8f8775}
+#ch-dmg button{min-height:32px!important;padding:2px 10px!important;font-size:13px;margin-top:8px}
+.ch-looks{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin-top:12px}.ch-looks figure{margin:0;text-align:center}
+.ch-pic{height:260px;display:grid;place-items:center;background:radial-gradient(circle at 50% 35%,#3b3124,#141016 80%);border:1px solid #3a311f;border-radius:12px;overflow:hidden}.ch-pic img{max-height:250px;max-width:100%;object-fit:contain}.ch-pic img.det{max-height:150px}.ch-pic img.ic{width:72px}
+.ch-looks figcaption{font-size:13px;margin-top:6px}.ch-looks figcaption small{display:block;color:var(--mut);font-size:11px}
+.ch-build{display:flex;gap:10px;align-items:center;padding:8px;border:1px solid #2a2620;border-radius:12px;margin-top:8px}.ch-bimgs{display:flex;flex-wrap:wrap;gap:2px;width:190px}.ch-bimgs img{width:28px;height:28px;object-fit:contain}.ch-bx{flex:1}.ch-bx b{display:block}.ch-bx small{color:var(--mut)}.ch-build button{min-height:30px!important;padding:2px 10px!important;font-size:13px}
+@media(max-width:1200px){#ch-wrap{grid-template-columns:minmax(250px,290px) minmax(0,1fr)}.ch-right{grid-column:1/-1;position:static}}
+@media(max-width:760px){#ch-wrap{grid-template-columns:1fr}.ch-left{position:static}#ch-res{grid-template-columns:1fr}}`;
+  document.head.append(st);
+}
+document.addEventListener('click', async e => {
+  const t = e.target.closest('[data-chmode],[data-chtab],[data-chslot],[data-chdel],[data-chf],[data-cheq],[data-chclear],[data-chcopy],[data-chplanner],[data-chsave],[data-chload],[data-chdelb],[data-chgear]'); if (!t || !t.closest('#v-char')) return;
+  e.preventDefault(); const set = chSet();
+  if (t.dataset.chdel) { e.stopPropagation(); delete set[t.dataset.chdel]; chSave(); return chDraw(); }
+  if (t.dataset.chmode) { CH.mode = t.dataset.chmode; if (CH.mode === 'worn') await chWorn(true); return chDraw(); }
+  if (t.dataset.chtab) { CH.tab = t.dataset.chtab; return chDraw(); }
+  if (t.dataset.chslot) { CH.slot = CH.slot === t.dataset.chslot ? 'all' : t.dataset.chslot; CH.tab = 'find'; if (CH.mode === 'worn') CH.mode = 'build'; return chDraw(); }
+  if (t.dataset.chf) { CH.slot = t.dataset.chf; return chDraw(); }
+  if (t.dataset.cheq) { const it = chItems().find(x => x.id === +t.dataset.cheq); if (!it) return; CH.mode = 'build'; set[it.s] = it; if (it.s === 'weapon' && it.th) delete set.shield; if (it.s === 'shield' && set.weapon && set.weapon.th) delete set.weapon; chSave(); return chDraw(); }
+  if (t.dataset.chclear) { CH.set = {}; chSave(); return chDraw(); }
+  if (t.dataset.chcopy && CH.worn) { CH.set = { ...CH.worn.set }; CH.mode = 'build'; chSave(); return chDraw(); }
+  if (t.dataset.chplanner) { const r = window.GP && GP.lastSet && GP.lastSet(); if (r) { CH.set = { ...r }; chSave(); chDraw(); } else { toastMsg('Open the Gear planner once so it can pick a set, then load it here.'); } return; }
+  if (t.dataset.chsave) { const n = ($('ch-bn').value || '').trim() || 'Build ' + (Object.keys(S.get('ch_builds', {})).length + 1); const B = S.get('ch_builds', {}), o = {}; for (const [k, it] of Object.entries(set)) if (it) o[k] = it.id; B[n] = o; S.set('ch_builds', B); return chPanel(); }
+  if (t.dataset.chload) { const o = S.get('ch_builds', {})[t.dataset.chload] || {}; CH.set = {}; for (const [k, id] of Object.entries(o)) { const it = chById(id); if (it) CH.set[k] = it; } CH.mode = 'build'; chSave(); return chDraw(); }
+  if (t.dataset.chdelb) { const B = S.get('ch_builds', {}); delete B[t.dataset.chdelb]; S.set('ch_builds', B); return chPanel(); }
+  if (t.dataset.chgear) { go('gear'); setTimeout(() => window.GP && GP.setTarget(CH.target), 50); }
+});
+document.addEventListener('change', e => {
+  if (e.target.id === 'ch-mon') { const v = e.target.value.trim(), m = ((window.GP && GP.monsters()) || []).find(x => x.n.toLowerCase() === v.toLowerCase() && x.hp > 0); if (m) { CH.target = m.n; S.set('ch_target', m.n); chDmg(chActive()); } }
+  if (e.target.id === 'ch-boost') { CH.boost = e.target.checked ? 1 : 0; S.set('ch_boost', CH.boost); chDmg(chActive()); }
+});
+const toastMsg = m => { try { A().toast(m); } catch { alert(m); } };
+
 // ---------- Renderers, events, startup ----------
-const RENDER = { bosses: renderBosses, mykills: renderMyKills, pk: async () => { await renderPk(); const el = $('pk-body'); if (A().G().on && me()) el.insertAdjacentHTML('beforeend', await deathsHtml(me())); }, overview: renderOverview, quests: renderQuests, alch: renderAlch, feedback: renderFeedback, home: renderHome, edge: renderEdge, runs: renderRuns, tips: renderTips, timers: renderTimers, diaries: renderDiaries, ca: renderCombatTasks, xp: renderXp, clues: renderClues, clog: renderClog, cnews: renderClanNews, cmembers: renderMembers, cgoals: renderClanGoals, ctrade: renderClanTrade, csplit: renderClanSplit, skills: renderSkills, goals: renderGoals, slayer: renderSlayer, comp: renderComp, loot: renderLoot, mkt: renderMarketExtras, plan: () => { setTimeout(annotateFills, 300); setTimeout(() => annotateClaims(), 900); }, morn: () => setTimeout(annotateFills, 300) };
+const RENDER = { char: renderChar, bosses: renderBosses, mykills: renderMyKills, pk: async () => { await renderPk(); const el = $('pk-body'); if (A().G().on && me()) el.insertAdjacentHTML('beforeend', await deathsHtml(me())); }, overview: renderOverview, quests: renderQuests, alch: renderAlch, feedback: renderFeedback, home: renderHome, edge: renderEdge, runs: renderRuns, tips: renderTips, timers: renderTimers, diaries: renderDiaries, ca: renderCombatTasks, xp: renderXp, clues: renderClues, clog: renderClog, cnews: renderClanNews, cmembers: renderMembers, cgoals: renderClanGoals, ctrade: renderClanTrade, csplit: renderClanSplit, skills: renderSkills, goals: renderGoals, slayer: renderSlayer, comp: renderComp, loot: renderLoot, mkt: renderMarketExtras, plan: () => { setTimeout(annotateFills, 300); setTimeout(() => annotateClaims(), 900); }, morn: () => setTimeout(annotateFills, 300) };
 document.addEventListener('click', e => { const s = e.target.closest('[data-showsetup]'); if (!s) return; e.preventDefault(); S.set('setup_done', 0); renderHome().then(() => { const x = $('setup'); if (x) x.scrollIntoView({ behavior: 'smooth', block: 'start' }); }); }, true);
 document.addEventListener('click', async e => {
   const t = e.target.closest('[data-go],[data-edgewho],[data-lootwho],[data-rundone],[data-skgo],[data-slgear],[data-bsort],[data-pkplan],[data-gptrain],[data-qf],[data-setgoal]'); if (!t) return;
@@ -1675,8 +1983,8 @@ function applyTheme(t) {
 async function init() {
   delete document.documentElement.dataset.theme; S.set('theme', '');   // one site theme now: Gilded Obsidian
   for (let i = 0; i < 100 && !(A() && A().map().length); i++) await new Promise(r => setTimeout(r, 200));   // wait for item data
-  buildNav(); qsInit(); observe(); feedbackButton(); await loadRsnMap();
-  const want = location.hash.replace('#', ''); go(want && $('t-' + want) ? want : 'home');
+  buildNav(); qsInit(); layoutInit(); observe(); feedbackButton(); await loadRsnMap();
+  const want = location.hash.replace('#', ''), st0 = PREF().start; go(want && $('t-' + want) ? want : ($('t-' + st0) || $('v-' + st0)) ? st0 : 'home');
   dykInit(); pushState().catch(() => { });
   load('news').then(n => { if (n) newsHtml(n); });   // fills the "In the news" tags
   setInterval(() => { if (RENDER[CUR] && ['home', 'mkt'].includes(CUR)) RENDER[CUR](); }, 120e3);
