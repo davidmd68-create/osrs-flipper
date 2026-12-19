@@ -25,6 +25,7 @@ button.alt{background:transparent;color:inherit;border:1px solid var(--line)}
 .tabs{display:flex;gap:6px;margin:18px 0 0;flex-wrap:wrap}
 .tabs button{background:var(--card);color:var(--ink)}
 .tabs button[aria-selected=true]{background:var(--acc);color:#10223a}
+.fill{font-size:14px;margin:6px 0 4px}.fbar{position:relative;height:22px;border-radius:3px;background:#2a2418;border:1px solid #4a3f2a;overflow:hidden;margin-bottom:3px}.fbar i{position:absolute;left:0;top:0;bottom:0;transition:width .6s}.fbar span{position:relative;display:block;text-align:center;font:600 12px/22px Outfit,sans-serif;color:#fff;text-shadow:0 1px 2px #000}
 </style>
 <style id="theme">
 /* ===== Night Market theme: RuneScape-inspired, modern, calm ===== */
@@ -373,7 +374,7 @@ th:first-child,td:first-child{text-align:left}td a{color:inherit;font-weight:600
 </main>
 
 <script src="gear.js?v=25" defer></script>
-<script src="companion.js?v=49" defer></script>
+<script src="companion.js?v=50" defer></script>
 <script>if('serviceWorker' in navigator)window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{});let re=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(re)return;re=true;location.reload()})});</script>
 <footer class="w"><b>Overnight GE flipper</b> · built because Brett asked · prices and game data from the OSRS Wiki (CC BY-NC-SA 3.0) · not affiliated with Jagex</footer>
 <div id="toast" role="status" aria-live="polite" style="position:fixed;left:12px;bottom:12px;max-width:380px;z-index:60;display:flex;flex-direction:column;gap:8px"></div>
@@ -477,9 +478,9 @@ const IMG=ic=>ic?'https://oldschool.runescape.wiki/images/'+encodeURIComponent(i
 const IMGD=(n,ic)=>n?'<img class="det" src="https://oldschool.runescape.wiki/images/'+encodeURIComponent((n+' detail.png').replace(/ /g,'_'))+'" alt="" loading="lazy" onerror="this.onerror=null;this.classList.remove(\'det\');this.src=\''+IMG(ic)+'\'">':'<img src="'+IMG(ic)+'" alt="">';
 const WIKI=n=>'https://oldschool.runescape.wiki/w/'+encodeURIComponent(n.replace(/ /g,'_'));
 const card=p=>{const placed=!!done[p.id];return '<div class="card'+(placed?' done':'')+'"><div class="hd">'+IMGD(p.n,p.ic)+'<div><h3><a href="'+WIKI(p.n)+'" target="_blank" rel="noopener">'+esc(p.n)+'</a></h3><span class="tag '+p.c+'">'+{H:'High',M:'Medium',L:'Low'}[p.c]+' confidence</span>'+(BP().has(p.id)?' <span class="tag H" style="background:var(--gold);color:#1d1606">Brett\'s pick</span>':'')+(window.CP&&CP.cardTag?CP.cardTag(p.id):'')+'</div></div>'+
- '<p class="act">Buy <b>'+p.q.toLocaleString()+'</b> at <b>'+p.b.toLocaleString()+'</b> gp<br>'+(+$('hrs').value>=6?'Sell tomorrow at':'Then sell at')+' <b>'+p.s.toLocaleString()+'</b> gp</p>'+
+ '<p class="act">Buy <b>'+p.q.toLocaleString()+'</b> at <b>'+p.b.toLocaleString()+'</b> gp<br>'+(+$('hrs').value>=6?'Sell tomorrow at':'Then sell at')+' <b>'+p.s.toLocaleString()+'</b> gp</p>'+(liveOn()?(()=>{const f=liveOffers(p.id,Date.now()-12*3600e3);return fillLine(f.b,p.b,'Bought')+fillLine(f.s,p.s,'Sold')})():'')+
  '<div class="kv"><span>Cost</span><span>'+fmt(p.cost)+'</span><span>Margin each (after tax)</span><span>'+p.m.toLocaleString()+' gp ('+(p.r*100).toFixed(1)+'%)</span><span>Total if all '+p.q.toLocaleString()+' sell</span><span>+'+fmt(p.pro)+'</span><span>Likely profit</span><span class="big">+'+fmt(p.exp)+'</span></div>'+
- '<div class="row"><button class="alt" data-cp="'+p.b+'">Copy buy price</button><button data-placed="'+p.id+'"'+(placed?'':' class="alt"')+'>'+(placed?'✓ Offer placed':'I placed this offer')+'</button></div>'+
+ '<div class="row"><button class="alt" data-cp="'+p.b+'">Copy buy price</button><button data-placed="'+p.id+'"'+(placed?'':' class="alt"')+'>'+(placed?'✓ Offer placed':liveOn()?'I placed this offer (Dink marks it too)':'I placed this offer')+'</button></div>'+
  '<details data-st="'+esc(p.n)+'"><summary>Details, history &amp; stats</summary><p class="ex" style="font-style:normal;font-size:13px">'+esc(p.why)+'</p><p class="ex">'+esc(p.ex||'')+'</p>'+
  '<div class="kv sm"><span>Live: buy / sell instantly</span><span>'+(LAT[p.id]?fmt(LAT[p.id].high)+' / '+fmt(LAT[p.id].low):'–')+'</span><span>24h average low – high</span><span>'+fmt(p.lo)+' – '+fmt(p.hi)+'</span><span>24h trades</span><span>'+fmt(p.v)+'</span><span>Buy limit (4h)</span><span>'+(p.l?p.l.toLocaleString():'?')+'</span><span>High alch</span><span>'+p.ha.toLocaleString()+' gp</span></div>'+
  (HIST[p.id]?hline(HIST[p.id]):'')+(SPARK[p.id]?'<div style="font-size:13px;color:var(--mut);margin-top:6px">Last 30 days</div>'+sparkSvg(SPARK[p.id]):'')+'<div class="stats">Loading stats…</div>'+
@@ -498,9 +499,9 @@ function morning(){const lp=S.get('lastPlan',null);if(!lp||!lp.p.length){$('morn
   $('morn').innerHTML=lp.p.map((p,k)=>{const a=advise(p),pr=Math.round((a.px-tax(a.px)-p.fb)*p.fq);
    return '<div class="card"><div class="hd"><img src="'+IMG(p.ic)+'" alt=""><div><h3>'+esc(p.n)+'</h3><span class="tag '+a.c+'">'+a.t+'</span></div></div>'+
    '<p style="margin:0;font:600 18px Outfit,sans-serif">Sell '+p.fq.toLocaleString()+' at '+a.px.toLocaleString()+' gp each</p><div class="kv"><span>Bought at</span><span>'+p.fb.toLocaleString()+'</span><span>Quantity</span><span>'+p.fq.toLocaleString()+'</span><span>Planned target</span><span>'+p.s.toLocaleString()+'</span><span>Live sell price</span><span>'+(LAT[p.id]&&LAT[p.id].high?LAT[p.id].high.toLocaleString():'–')+'</span><span>Sell at</span><span class="big">'+a.px.toLocaleString()+'</span><span>Profit at that price</span><span class="'+(pr>=0?'up':'dn')+'">'+(pr>=0?'+':'')+fmt(pr)+'</span></div>'+
-   '<p class="ex" style="font-style:normal">'+esc(a.why)+'</p><details class="edit"><summary class="editbtn">✎ Edit quantity or price</summary><div class="f" style="margin-top:6px"><label>Quantity bought<input data-mq="'+k+'" value="'+p.fq+'" inputmode="numeric" autocomplete="off"></label><label>Price paid each<input data-mb="'+k+'" value="'+p.fb+'" inputmode="numeric" autocomplete="off"></label></div><p style="font-size:13px;color:var(--mut);margin:4px 0 0">Changed your offer in game? Update it here. Profit and advice recalculate right away.</p></details><div class="row"><button class="alt" data-cp="'+a.px+'">Copy sell price</button><button data-sold="'+k+'">'+(p.sold?'Sold ✓':'Mark as sold')+'</button><button class="alt" data-rm="'+k+'">Remove</button></div></div>'}).join('')+
+   (liveOn()?(()=>{const f=liveOffers(p.id,(p.pt||lp.t-DAY)-2*3600e3);return fillLine(f.b,p.b,'Bought')+fillLine(f.s,p.s,'Sold')})():'')+'<p class="ex" style="font-style:normal">'+esc(a.why)+'</p><details class="edit"><summary class="editbtn">✎ Edit quantity or price</summary><div class="f" style="margin-top:6px"><label>Quantity bought<input data-mq="'+k+'" value="'+p.fq+'" inputmode="numeric" autocomplete="off"></label><label>Price paid each<input data-mb="'+k+'" value="'+p.fb+'" inputmode="numeric" autocomplete="off"></label></div><p style="font-size:13px;color:var(--mut);margin:4px 0 0">Changed your offer in game? Update it here. Profit and advice recalculate right away.</p></details><div class="row"><button class="alt" data-cp="'+a.px+'">Copy sell price</button><button data-sold="'+k+'">'+(p.sold?'Sold ✓':'Mark as sold')+'</button><button class="alt" data-rm="'+k+'">Remove</button></div></div>'}).join('')+
    '<p style="grid-column:1/-1;color:var(--mut);font-size:13px">Last updated '+new Date(lp.t).toLocaleString()+'. Advice updates every 2 minutes with live prices.</p>'}
-document.addEventListener('change',e=>{const t=e.target,k=t.dataset.mb??t.dataset.mq;if(k===undefined)return;const lp=S.get('lastPlan',null);if(!lp)return;const v=parse(t.value);if(!v&&v!==0)return;if(t.dataset.mb!==undefined)lp.p[k].fb=v;else lp.p[k].fq=v;S.set('lastPlan',lp);morning()});
+document.addEventListener('change',e=>{const t=e.target,k=t.dataset.mb??t.dataset.mq;if(k===undefined)return;const lp=S.get('lastPlan',null);if(!lp)return;const v=parse(t.value);if(!v&&v!==0)return;lp.p[k].man=1;if(t.dataset.mb!==undefined)lp.p[k].fb=v;else lp.p[k].fq=v;S.set('lastPlan',lp);morning()});
 let lf='A';
 function mkt(){const q=$('q').value.toLowerCase();
   const inPlan=new Set(plan.map(p=>p.id)),rows=ALL.filter(i=>(!q||i.n.toLowerCase().includes(q))&&(lf==='A'||i.c===lf));
@@ -640,7 +641,7 @@ function alertLabel(){$('alertBtn').textContent=ALERTS?'Alerts on (tap to turn o
 $('alertBtn').onclick=async()=>{ALERTS=ALERTS?0:1;S.set('alerts',ALERTS);if(ALERTS){beep();try{if(window.Notification&&Notification.permission==='default')await Notification.requestPermission()}catch{}toast('Alerts are on. Keep this page open (a tab in the background is fine) to get a sound and notification when a held item hits its target, drops below what you paid, or a buy limit resets.')}alertLabel()};
 alertLabel();
 function setPlaced(id,on){done[id]=on;S.set('done',done);const p=plan.find(x=>x.id===id),lp=S.get('lastPlan',null)||{t:Date.now(),p:[]};
- lp.p=lp.p.filter(x=>x.id!==id||x.sold);if(on&&p)lp.p.push({id:p.id,n:p.n,ic:p.ic,b:p.b,s:p.s,q:p.q,fq:p.q,fb:p.b});lp.t=Date.now();
+ lp.p=lp.p.filter(x=>x.id!==id||x.sold);if(on&&p)lp.p.push({id:p.id,n:p.n,ic:p.ic,b:p.b,s:p.s,q:p.q,fq:p.q,fb:p.b,pt:Date.now()});lp.t=Date.now();
  if(lp.p.length)S.set('lastPlan',lp);else try{localStorage.removeItem('ofl_lastPlan')}catch{}banner();morning()}
 document.addEventListener('click',e=>{const t=e.target.closest('[data-placed]');if(!t)return;const id=+t.dataset.placed,on=!done[id];setPlaced(id,on);
  t.textContent=on?'✓ Offer placed':'I placed this offer';t.classList.toggle('alt',!on);t.closest('.card').classList.toggle('done',on)});
@@ -668,6 +669,29 @@ function groupDerive(trades,taxf,basis={},skip={}){
    else unm.push({tid:t.id,ts:t.ts,person:t.person,id:t.item_id,n:t.item_name,q:left,s:t.price_each})}}
  const holds=[];for(const pk in lots){const q=lots[pk].reduce((a,L)=>a+L.q,0);if(!q)continue;const [person,id]=pk.split('|');const cost=lots[pk].reduce((a,L)=>a+L.q*L.p,0);holds.push({person,id:+id,q,b:Math.round(cost/q),ts:Math.min(...lots[pk].map(L=>L.ts))})}
  return {flips,holds,open:Object.values(open),unm}}
+// ---------- Live fills: what Dink says actually happened in game, per item ----------
+// Each GE slot sends cumulative progress (BUYING/SELLING) and a final event (BOUGHT/SOLD/CANCELLED_*).
+function liveOffers(id,since){const by=G.me,cur={},offers=[];
+ for(const t of G.trades.filter(t=>t.person===by&&t.item_id===id&&t.ts>=since).sort((a,b)=>a.ts-b.ts)){
+  const side=/BUY|BOUGHT/.test(t.status)?'B':'S',k=t.slot==null?'x'+t.id:t.slot;let o=cur[k];
+  if(!o||o.fin||o.side!==side||t.qty<o.q){o={side,q:0,t0:t.ts};offers.push(o);cur[k]=o}
+  Object.assign(o,{q:t.qty,p:t.price_each,tq:t.target_qty||t.qty,tp:t.target_price||t.price_each,ts:t.ts,fin:FINAL_BUY.has(t.status)||FINAL_SELL.has(t.status),cx:/CANCEL/.test(t.status)})}
+ const agg=side=>{const L=offers.filter(o=>o.side===side&&(o.q||!o.fin));if(!L.length)return null;const q=L.reduce((a,o)=>a+o.q,0),tq=L.reduce((a,o)=>a+(o.cx?o.q:o.tq),0);
+  return {q,tq,p:q?Math.round(L.reduce((a,o)=>a+o.q*o.p,0)/q):0,tp:L[L.length-1].tp,done:L.every(o=>o.fin),cx:L.some(o=>o.cx),ts:Math.max(...L.map(o=>o.ts)),first:Math.min(...L.map(o=>o.t0))}};
+ const b=agg('B'),sl=agg('S');return {b,s:b&&sl&&sl.first>=b.first?sl:(!b?sl:null)}}
+const liveOn=()=>G.on&&G.me&&G.trades.length;
+// GE-style meter: orange while filling, green when complete, red when cancelled
+function fillLine(f,plan,word){if(!f)return'';const d=f.p-plan,pct=plan?d/plan*100:0,good=word==='Bought'?d<=0:d>=0,w=f.tq?Math.min(100,f.q/f.tq*100):0,col=f.cx?'#9b2c22':f.done?'#1f7a35':'#c27b12';
+ return '<div class="fill"><div class="fbar"><i style="width:'+w.toFixed(1)+'%;background:'+col+'"></i><span>'+word+' '+f.q.toLocaleString()+' / '+f.tq.toLocaleString()+(f.cx?' · cancelled':f.done?' · complete':'')+'</span></div>'+
+ (f.q?'<div>'+(word==='Bought'?'Paid':'Sold at')+' <b>'+f.p.toLocaleString()+'</b> each <span class="'+(good?'up':'dn')+'">('+(d>0?'+':'')+d.toLocaleString()+' vs plan '+plan.toLocaleString()+(Math.abs(pct)>=.1?', '+(pct>0?'+':'')+pct.toFixed(1)+'%':'')+')</span>'+(word==='Sold'?' · <b>'+fmt(f.q*(f.p-tax(f.p)))+'</b> after tax':'')+'</div>':'<div style="color:var(--mut)">Offer is up. Waiting for the first fill.</div>')+'</div>'}
+// Auto-mark: a buy in game marks the plan card placed; fills update My trades; a finished sale marks it sold.
+function liveSync(){if(!liveOn())return;let ch=false;const lp=S.get('lastPlan',null)||{t:Date.now(),p:[]};
+ for(const p of plan){if(done[p.id])continue;const f=liveOffers(p.id,Date.now()-12*3600e3);if(f.b){done[p.id]=true;ch=true;
+   if(!lp.p.some(x=>x.id===p.id&&!x.sold))lp.p.push({id:p.id,n:p.n,ic:p.ic,b:p.b,s:p.s,q:p.q,fq:f.b.q||p.q,fb:f.b.p||p.b,pt:f.b.first,auto:1});toast('Dink: '+p.n+' buy offer seen. Marked as placed.')}}
+ for(const p of lp.p){if(p.sold)continue;const f=liveOffers(p.id,(p.pt||lp.t-DAY)-2*3600e3);
+  if(f.b&&f.b.q&&!p.man&&(p.fq!==f.b.q||p.fb!==f.b.p)){p.fq=f.b.q;p.fb=f.b.p;p.pt=p.pt||f.b.first;ch=true}
+  if(f.s&&f.s.done&&!f.s.cx&&f.s.q&&f.s.q>=p.fq){p.sold=1;p.sp=f.s.p;ch=true;const h=HS.get();h.push({t:f.s.ts,id:p.id,n:p.n,q:f.s.q,b:p.fb,s:f.s.p,p:Math.round((f.s.p-tax(f.s.p)-p.fb)*f.s.q),dink:1});HS.set(h);toast('Dink: '+p.n+' sold. Marked as sold.')}}
+ if(ch){S.set('done',done);S.set('lastPlan',lp);banner();hist()}}
 let RULES={notflip:{},slots:{},invest:{},basis:{},skip:{}};
 const DAY=86400000;
 function tradeCounts(t){const nf=RULES.notflip[t.person]||[];if(nf.includes(t.item_id))return false;const sl=RULES.slots[t.person];if(sl&&sl.length&&t.slot!=null&&!sl.includes(t.slot))return false;return true}
@@ -688,7 +712,7 @@ document.addEventListener('click',e=>{const t=e.target;
  if(t.dataset.nf){const [p,id]=t.dataset.nf.split('|');rulesEdit(R=>{addTo(R.notflip,p,+id);rmFrom(R.invest,p,+id)})}
  if(t.dataset.isflip){const [p,id]=t.dataset.isflip.split('|');rulesEdit(R=>{rmFrom(R.notflip,p,+id);addTo(R.invest,p,+id)})}});
 async function gFetch(path,opt={}){const r=await fetch(G.url.replace(/\/$/,'')+path,{...opt,headers:{'x-group':G.code,...(opt.headers||{})}});if(r.status===401)throw new Error('Wrong group code');if(!r.ok)throw new Error('Tracker error '+r.status);return r.json()}
-async function gSync(){if(!G.on||!G.url||!G.code)return;try{const j=await gFetch('/api/trades?since='+G.last);if(j.trades.length){const seen=new Set(G.trades.map(t=>t.id));for(const t of j.trades)if(!seen.has(t.id))G.trades.push(t);G.last=Math.max(...G.trades.map(t=>t.ts))}G.err='';gRender()}catch(e){G.err=e.message;gLabel()}}
+async function gSync(){if(!G.on||!G.url||!G.code)return;try{const j=await gFetch('/api/trades?since='+G.last);const fresh=j.trades.length;if(fresh){const seen=new Set(G.trades.map(t=>t.id));for(const t of j.trades)if(!seen.has(t.id))G.trades.push(t);G.last=Math.max(...G.trades.map(t=>t.ts))}G.err='';if(fresh||!G.synced){G.synced=1;try{liveSync()}catch(e){console.log(e)}if(plan.length)$('plan').innerHTML=plan.map(card).join('');morning()}gRender()}catch(e){G.err=e.message;gLabel()}}
 function gLabel(){$('grpBtn').textContent=G.on?(G.err?'Clan sync: problem':'Clan sync: on'+(G.me?' ('+G.me+')':'')):'Clan sync: off'}
 function gFilterChips(){const names=['All',...new Set([...G.people.map(p=>p.name),...G.trades.map(t=>t.person)])];document.querySelectorAll('.g-filter').forEach(el=>el.innerHTML=names.map(n=>'<button data-gwho="'+esc(n)+'"'+(G.who===n?' style="outline:3px solid var(--acc)"':'')+'>'+esc(n)+'</button>').join(''))}
 function gRender(){gLabel();try{bcRender()}catch{};const on=G.on&&G.url&&G.code;$('g-morn').hidden=!on;$('g-hist').hidden=!on;if($('ledger-box'))$('ledger-box').open=!on;if(!on)return;gFilterChips();
@@ -782,6 +806,6 @@ function tour(i){document.querySelectorAll('.hl').forEach(e=>e.classList.remove(
  $('tv-h').textContent=h;$('tv-p').textContent=p;$('tv-n').textContent=(i+1)+' of '+TOUR.length;$('tv-b').disabled=i===0;$('tv-f').textContent=i===TOUR.length-1?'Done':'Next';$('tv').hidden=false}
 $('tour').onclick=()=>{$('setbox').open=true;tour(0)};$('tv-f').onclick=()=>tour(ti+1);$('tv-b').onclick=()=>tour(ti-1);$('tv-x').onclick=()=>tour(-1);
 document.addEventListener('keydown',e=>{if($('tv').hidden)return;if(e.key==='Escape')tour(-1);if(e.key==='ArrowRight')tour(ti+1);if(e.key==='ArrowLeft')tour(ti-1)});
-hist();banner();load().then(()=>{if(!S.get('toured',0))tour(0)});setInterval(load,120000);
+hist();banner();load().then(()=>{if(!S.get('toured',0))tour(0)});setInterval(load,120000);setInterval(()=>{if(G.on&&!document.hidden)gSync()},30000);
 }
 </script></body></html>
