@@ -1539,6 +1539,111 @@ async function sessionHtml() {
   return parts.length ? '<h2>Today\'s session</h2><div class="sum">' + parts.join('') + '</div>' : '';
 }
 
+// =====================================================================================
+// QUICK SEARCH (top of every page): site pages, GE items, monsters, quests, tips and the OSRS Wiki.
+// Natural questions ("girl who sells accumulators") are cleaned to their key words before asking the Wiki.
+// =====================================================================================
+const QS_KEYS = { plan: 'flip flipping buy sell margin overnight profit', morn: 'trades offers holdings watchlist timers', mkt: 'price lookup item market report ge grand exchange', hist: 'results ledger profit leaderboard',
+  edge: 'record win rate', brett: 'picks brett', gear: 'gear setup equipment best in slot bis budget armour weapon train', bosses: 'boss bossing kill gp hour', mykills: 'kills personal best pb kc kill count dry',
+  slayer: 'slayer task master', pk: 'pk pvp wilderness player killing deaths', clues: 'clue scroll casket', clog: 'collection log', overview: 'skills levels 99', xp: 'xp experience tracker gains',
+  skills: 'training cheapest fastest', goals: 'quest goal plan', quests: 'quest list', diaries: 'achievement diary diaries', ca: 'combat achievements tasks', runs: 'money making makers gp',
+  alch: 'high alch alchemy nature rune', timers: 'timer farming herb run birdhouse alerts', tips: 'did you know tips', home: 'home today session', cnews: 'news events plans rsvp', cmembers: 'members friends progress',
+  cgoals: 'clan goals', ctrade: 'trade board buy sell clanmates', csplit: 'loot split share', comp: 'competition leaderboard', loot: 'loot drops pets', feedback: 'feedback bug problem idea' };
+const QS_STOP = /\b(who|whom|what|whats|where|wheres|when|why|how|which|is|are|was|the|a|an|to|do|does|did|i|can|could|you|me|my|find|get|gets|getting|buy|buys|sell|sells|selling|sold|seller|shop|store|npc|girl|guy|man|woman|lady|person|dude|of|for|in|on|at|from|with|about|there|place|located|location)\b/gi;
+let QS = { mons: null, wikiSeq: 0, sel: -1 };
+const qsNorm = s => s.toLowerCase().replace(/[^a-z0-9' ]+/g, ' ').replace(/\s+/g, ' ').trim();
+const qsHit = (text, words) => { const t = qsNorm(text); return words.every(w => t.includes(w)); };
+async function qsLocal(q) {
+  const words = qsNorm(q).split(' ').filter(Boolean); if (!words.length) return [];
+  const key = qsNorm(q.replace(QS_STOP, ' ')).split(' ').filter(w => w.length > 1), kw = key.length ? key : words;
+  const sing = kw.map(w => w.length > 4 && /[^s]s$/.test(w) ? w.slice(0, -1) : w);
+  const match = n => qsHit(n, kw) || qsHit(n, sing), rank = n => (qsNorm(n).startsWith(kw.join(' ')) ? 0 : 1) + qsNorm(n).length / 100;
+  const out = [];
+  // pages
+  for (const g of GROUPS) for (const [id, l] of g[4]) { const N = NEW[id] || []; if (match(l + ' ' + g[1] + ' ' + (N[1] || '') + ' ' + (QS_KEYS[id] || ''))) out.push({ k: 'Page', t: l, s: N[2] || g[1], a: 'data-qsgo="' + id + '"', icon: N[3] || g[3] }); }
+  // GE items
+  const map = (window.APP && APP.map()) || [];
+  out.push(...map.filter(m => match(m.name)).sort((a, b) => rank(a.name) - rank(b.name)).slice(0, 6).map(m => { const p = APP.LAT()[m.id]; return { k: 'Item', t: m.name, s: p && p.high ? 'GE ' + fmt(p.high) + ' · tap for price, history and flip check' : 'Price lookup', a: 'data-qsitem="' + m.id + '"', img: m.icon }; }));
+  // monsters and bosses
+  if (!QS.mons) QS.mons = load('monsters').then(m => [...new Set((m || []).filter(x => x.hp > 0).map(x => x.n))]);
+  const mons = await QS.mons, bosses = new Set((window.GP && GP.bosses()) || []);
+  out.push(...mons.filter(match).sort((a, b) => (bosses.has(b) - bosses.has(a)) || rank(a) - rank(b)).slice(0, 4).map(n => ({ k: bosses.has(n) ? 'Boss' : 'Monster', t: n, s: 'Best gear for your budget, kill time and GP/hour', a: 'data-qsmon="' + esc(n) + '"', icon: 'Rune scimitar' })));
+  // quests
+  const qs = await load('quests');
+  out.push(...Object.keys(qs || {}).filter(match).sort((a, b) => rank(a) - rank(b)).slice(0, 4).map(n => ({ k: 'Quest', t: n, s: 'Plan it: every quest and level still in the way', a: 'data-setgoal="' + esc(n) + '"', icon: 'Holy symbol' })));
+  // tips
+  if (!DYK.all) { try { await dykBuild(); } catch { } }
+  out.push(...(DYK.all || []).filter(t => match(t.t + ' ' + (t.c || ''))).slice(0, 3).map(t => ({ k: 'Tip', t: t.t, s: t.c, a: 'data-qstip="' + esc(t.id) + '"', icon: 'Book of knowledge' })));
+  return out;
+}
+async function qsWiki(q) {
+  const clean = qsNorm(q.replace(QS_STOP, ' ')), sing = clean.split(' ').map(w => w.length > 4 && /[^s]s$/.test(w) ? w.slice(0, -1) : w).join(' ');
+  const ask = s => s ? fetch('https://oldschool.runescape.wiki/api.php?action=query&format=json&origin=*&list=search&srlimit=6&srprop=snippet&srsearch=' + encodeURIComponent(s)).then(r => r.json()).then(j => j.query.search).catch(() => []) : Promise.resolve([]);
+  const lists = await Promise.all([ask(sing), ask(clean !== sing ? clean : ''), ask(qsNorm(q) !== clean ? q : '')]), seen = new Set(), out = [];
+  for (const l of lists) for (const x of l) if (!seen.has(x.title) && !/League\/|\/Strategies$|Ultimate Ironman Guide/.test(x.title)) { seen.add(x.title); out.push(x); }
+  return out.slice(0, 6);
+}
+function qsRow(r, i) {
+  const ic = r.img ? IMG(r.img) : r.icon ? IMG((APP.map().find(m => m.name === r.icon) || {}).icon || '') : '';
+  return '<a href="#" class="qs-r" data-qsi="' + i + '" ' + r.a + '>' + (ic ? '<img src="' + ic + '" alt="">' : '<span class="qs-ph"></span>') + '<span class="qs-tx"><b>' + esc(r.t) + '</b><small>' + esc(r.s || '') + '</small></span><span class="qs-k">' + r.k + '</span></a>';
+}
+async function qsWikiCard(title, el) {
+  el.innerHTML = '<p class="qs-load">Loading from the OSRS Wiki…</p>';
+  const s = await wikiSummary(title.replace(/ /g, '_'));
+  el.innerHTML = s ? '<div class="qs-wk">' + (s.img ? '<img src="' + esc(s.img) + '" alt="">' : '') + '<div><b>' + esc(s.title) + '</b>' + s.text.split(/\n+/).filter(Boolean).slice(0, 3).map(p => '<p>' + esc(p) + '</p>').join('') +
+    '<p><a href="' + esc(s.url) + '" target="_blank" rel="noopener">Read the full page on the OSRS Wiki</a> <small>· OSRS Wiki, CC BY-NC-SA 3.0</small></p></div></div>' : '<p>No summary found. <a href="https://oldschool.runescape.wiki/w/' + encodeURIComponent(title.replace(/ /g, '_')) + '" target="_blank" rel="noopener">Open it on the Wiki</a></p>';
+}
+let QS_T = null;
+async function qsRun() {
+  const inp = $('qs-in'), box = $('qs-box'), q = inp.value.trim(); QS.sel = -1;
+  if (q.length < 2) { box.hidden = true; return; }
+  box.hidden = false; const seq = ++QS.wikiSeq;
+  const loc = await qsLocal(q); if (seq !== QS.wikiSeq) return;
+  QS.rows = loc;
+  box.innerHTML = '<div id="qs-wiki"><div class="qs-h">From the OSRS Wiki</div><div id="qs-ans"><p class="qs-load">Searching the Wiki…</p></div><div id="qs-wl"></div></div>' +
+    (loc.length ? '<div class="qs-h">On this site</div>' + loc.map(qsRow).join('') : '<p class="qs-load">Nothing on this site matches. The Wiki results are above.</p>');
+  const wk = await qsWiki(q); if (seq !== QS.wikiSeq) return;
+  if (!wk.length) { $('qs-ans').innerHTML = '<p class="qs-load">The Wiki has no match. Try fewer words, e.g. an item or NPC name.</p>'; return; }
+  qsWikiCard(wk[0].title, $('qs-ans'));
+  $('qs-wl').innerHTML = wk.slice(1).length ? '<div class="qs-more">Also on the Wiki: ' + wk.slice(1).map(x => '<a href="#" data-qswk="' + esc(x.title) + '">' + esc(x.title) + '</a>').join(' · ') + '</div>' : '';
+}
+function qsClose() { const b = $('qs-box'); if (b) b.hidden = true; }
+function qsInit() {
+  const w = document.querySelector('header .w'); if (!w || $('qs-in')) return;
+  const st = document.createElement('style');
+  st.textContent = '#qs{position:relative;margin:14px 0 4px;max-width:760px}#qs-in{width:100%;font-size:16px;padding:12px 14px 12px 40px;border-radius:12px;background:#0f141c url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2718%27 height=%2718%27 fill=%27none%27 stroke=%27%23e2b552%27 stroke-width=%272%27%3E%3Ccircle cx=%278%27 cy=%278%27 r=%276%27/%3E%3Cpath d=%27M12.5 12.5L17 17%27/%3E%3C/svg%3E") no-repeat 13px center}' +
+    '#qs-box{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:60;background:#141a23;border:1px solid #5a4a26;border-radius:14px;box-shadow:0 18px 40px #000a;max-height:72vh;overflow:auto;padding:8px}' +
+    '.qs-h{font:600 12px Outfit,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--gold);margin:8px 8px 4px}.qs-r{display:flex;gap:10px;align-items:center;padding:8px;border-radius:10px;color:#ece5d3;text-decoration:none}' +
+    '.qs-r:hover,.qs-r.on{background:#232c3a}.qs-r img,.qs-ph{width:28px;height:28px;object-fit:contain;flex:none}.qs-tx{flex:1;min-width:0}.qs-tx b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.qs-tx small{color:#a59d8a;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+    '.qs-k{font-size:11px;color:#cdb37a;border:1px solid #5a4a26;border-radius:999px;padding:1px 8px;flex:none}.qs-load{color:#a59d8a;margin:6px 8px}.qs-wk{display:flex;gap:12px;padding:6px 8px;align-items:flex-start}.qs-wk img{width:72px;height:72px;object-fit:contain;flex:none;background:radial-gradient(circle at 50% 40%,#5a4b36,#2c2419 75%);border:1px solid #6b5a3f;border-radius:10px;padding:4px}' +
+    '.qs-wk b{color:#f3e9cf;font-size:16px}.qs-wk p{margin:6px 0 0;font-size:14px;line-height:1.5;color:#d9d0bb}.qs-wk small{color:#a59d8a}.qs-more{padding:4px 8px 8px;font-size:13px;color:#a59d8a}.qs-more a{color:#e9c46a}#qs-wiki{border-bottom:1px solid #2a3240;padding-bottom:6px;margin-bottom:4px}';
+  document.head.append(st);
+  const d = document.createElement('div'); d.id = 'qs';
+  d.innerHTML = '<input id="qs-in" type="search" autocomplete="off" placeholder="Search everything: items, monsters, quests, pages, or ask, e.g. who sells Ava\'s accumulator" aria-label="Search the site and the OSRS Wiki"><div id="qs-box" hidden></div>';
+  const tl = w.querySelector('.tag-line'); (tl || w.querySelector('.brand')).after(d);
+  const inp = $('qs-in');
+  inp.addEventListener('input', () => { clearTimeout(QS_T); QS_T = setTimeout(qsRun, 250); });
+  inp.addEventListener('focus', () => { if (inp.value.trim().length > 1 && $('qs-box').innerHTML) $('qs-box').hidden = false; });
+  inp.addEventListener('keydown', e => {
+    const rs = [...document.querySelectorAll('#qs-box .qs-r')];
+    if (e.key === 'Escape') { qsClose(); inp.blur(); return; }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (!rs.length) return; QS.sel = (QS.sel + (e.key === 'ArrowDown' ? 1 : -1) + rs.length) % rs.length; rs.forEach((r, i) => r.classList.toggle('on', i === QS.sel)); rs[QS.sel].scrollIntoView({ block: 'nearest' }); }
+    if (e.key === 'Enter') { e.preventDefault(); clearTimeout(QS_T); if (QS.sel >= 0 && rs[QS.sel]) rs[QS.sel].click(); else qsRun(); }
+  });
+  document.addEventListener('keydown', e => { if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { e.preventDefault(); inp.focus(); } });
+  document.addEventListener('click', e => {
+    if (!e.target.closest('#qs')) { qsClose(); return; }
+    const a = e.target.closest('[data-qsgo],[data-qsmon],[data-qstip],[data-qswk],[data-qsitem],[data-setgoal]'); if (!a) return;
+    if (a.dataset.qswk) { e.preventDefault(); qsWikiCard(a.dataset.qswk, $('qs-ans')); return; }
+    e.preventDefault(); qsClose();
+    if (a.dataset.qsgo) go(a.dataset.qsgo);
+    if (a.dataset.qsitem) { const x = document.createElement('a'); x.dataset.lkgo = a.dataset.qsitem; x.hidden = true; document.body.append(x); x.click(); x.remove(); return; }   // opens the Market item lookup
+    if (a.dataset.qsmon) { go('gear'); setTimeout(() => window.GP && GP.setTarget(a.dataset.qsmon), 50); }
+    if (a.dataset.qstip) { go('tips'); setTimeout(() => { const t = (DYK.all || []).find(x => x.id === a.dataset.qstip); if (t && $('tip-detail')) { tipDetail(t); $('tip-detail').scrollIntoView({ behavior: 'smooth', block: 'start' }); } }, 400); }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+}
+
 // ---------- Renderers, events, startup ----------
 const RENDER = { bosses: renderBosses, mykills: renderMyKills, pk: async () => { await renderPk(); const el = $('pk-body'); if (A().G().on && me()) el.insertAdjacentHTML('beforeend', await deathsHtml(me())); }, overview: renderOverview, quests: renderQuests, alch: renderAlch, feedback: renderFeedback, home: renderHome, edge: renderEdge, runs: renderRuns, tips: renderTips, timers: renderTimers, diaries: renderDiaries, ca: renderCombatTasks, xp: renderXp, clues: renderClues, clog: renderClog, cnews: renderClanNews, cmembers: renderMembers, cgoals: renderClanGoals, ctrade: renderClanTrade, csplit: renderClanSplit, skills: renderSkills, goals: renderGoals, slayer: renderSlayer, comp: renderComp, loot: renderLoot, mkt: renderMarketExtras, plan: () => { setTimeout(annotateFills, 300); setTimeout(() => annotateClaims(), 900); }, morn: () => setTimeout(annotateFills, 300) };
 document.addEventListener('click', e => { const s = e.target.closest('[data-showsetup]'); if (!s) return; e.preventDefault(); S.set('setup_done', 0); renderHome().then(() => { const x = $('setup'); if (x) x.scrollIntoView({ behavior: 'smooth', block: 'start' }); }); }, true);
@@ -1570,7 +1675,7 @@ function applyTheme(t) {
 async function init() {
   delete document.documentElement.dataset.theme; S.set('theme', '');   // one site theme now: Gilded Obsidian
   for (let i = 0; i < 100 && !(A() && A().map().length); i++) await new Promise(r => setTimeout(r, 200));   // wait for item data
-  buildNav(); observe(); feedbackButton(); await loadRsnMap();
+  buildNav(); qsInit(); observe(); feedbackButton(); await loadRsnMap();
   const want = location.hash.replace('#', ''); go(want && $('t-' + want) ? want : 'home');
   dykInit(); pushState().catch(() => { });
   load('news').then(n => { if (n) newsHtml(n); });   // fills the "In the news" tags
