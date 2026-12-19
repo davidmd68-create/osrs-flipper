@@ -1728,6 +1728,8 @@ body.no-dyk #dyk{display:none}
   document.addEventListener('click', e => { if (!pf.hidden && !e.target.closest('#pf,#pfBtn')) pfClose(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') pfClose(); });
   ['helpBtn', 'tour'].forEach(id => { const b = $(id); if (b) b.addEventListener('click', pfClose); });
+  // the Flip plan gets a heading so it can sit in its own tab next to All flips
+  const sbx = $('setbox'); if (sbx && !$('plan-h')) { const h = document.createElement('h2'); h.id = 'plan-h'; h.textContent = 'Your plan'; sbx.before(h); }
   // one sticky nav row: main groups | sub pages
   const nav = $('mnav'), sub = $('subnav');
   if (nav && sub) { const row = document.createElement('div'); row.id = 'navrow'; nav.before(row); row.append(nav); const sep = document.createElement('span'); sep.className = 'nv-sep'; row.append(sep, sub); }
@@ -1776,11 +1778,14 @@ function sectionize(force) {
   const on = !!PREF().tabs, v = CUR, sec = $('v-' + v); if (!sec || sec.hidden) return;
   setTimeout(() => paginate(sec), 0);
   if (!on) { sec.querySelectorAll('.ptab-hide,.pg-hide').forEach(e => e.classList.remove('ptab-hide', 'pg-hide')); sec.querySelectorAll('.ptabs,.pgr').forEach(e => e.remove()); return; }
-  // find the container that holds the most h2 headings directly
-  const hs = [...sec.querySelectorAll('h2')].filter(h => !h.closest('.card,.ptabs,table,#gp-out .card,.pg-hide')); if (hs.length < 2) { sec.querySelectorAll('.ptabs').forEach(e => e.remove()); return; }
-  const byParent = new Map(); for (const h of hs) { const p = h.parentElement; byParent.set(p, (byParent.get(p) || []).concat(h)); }
-  const [parent, heads] = [...byParent.entries()].sort((a, b) => b[1].length - a[1].length)[0]; if (heads.length < 2) return;
-  const titles = heads.map(h => { const c = h.cloneNode(true); c.querySelectorAll('.qm,.tipbox,small,button').forEach(x => x.remove()); return c.textContent.trim().replace(/\s+/g, ' ').slice(0, 40); });
+  // find the container whose children hold the most headed blocks (an h2, or a box with an h2 inside)
+  const okH = h => !h.closest('.card,table,.ptabs,#ch-wrap');
+  const isHead = c => !c.hidden && !c.classList.contains('ptabs') && !c.classList.contains('pgr') && c.tagName !== 'STYLE' && (c.tagName === 'H2' ? okH(c) : [...c.querySelectorAll('h2')].some(okH));
+  let parent = null, heads = [];
+  for (const E of [sec, ...sec.querySelectorAll('div,section')]) { if (E.closest('.card,#ch-wrap,#qs,.ptabs')) continue; const hh = [...E.children].filter(isHead); if (hh.length > heads.length) { parent = E; heads = hh; } }
+  if (heads.length < 2) { sec.querySelectorAll('.ptabs').forEach(e => e.remove()); sec.querySelectorAll('.ptab-hide').forEach(e => e.classList.remove('ptab-hide')); return; }
+  const titles = heads.map(h0 => { const h = h0.tagName === 'H2' ? h0 : [...h0.querySelectorAll('h2')].find(okH); const c = h.cloneNode(true); c.querySelectorAll('.qm,.tipbox,small,button').forEach(x => x.remove()); return c.textContent.trim().replace(/\s+/g, ' ').slice(0, 40); });
+  sec.querySelectorAll('.ptabs').forEach(b => { if (b.parentElement !== parent) { b.remove(); sec.querySelectorAll('.ptab-hide').forEach(e => e.classList.remove('ptab-hide')); } });
   const key = 'ptab_' + v, existing = parent.querySelector(':scope > .ptabs');
   if (existing && !force && existing.dataset.sig === titles.join('|')) return;   // already split for this content
   if (existing) existing.remove();
@@ -1788,7 +1793,7 @@ function sectionize(force) {
   const kids = [...parent.children], groups = []; let cur = null;
   for (const k of kids) { if (heads.includes(k)) { cur = { h: k, els: [k] }; groups.push(cur); } else if (cur) cur.els.push(k); }
   const bar = document.createElement('div'); bar.className = 'ptabs'; bar.dataset.sig = titles.join('|'); bar.setAttribute('role', 'tablist');
-  let pick = S.get(key, titles[0]); if (!titles.includes(pick)) pick = titles[0];
+  const DEF = { mkt: 'Look up any item' }; let pick = S.get(key, titles.includes(DEF[v]) ? DEF[v] : titles[0]); if (!titles.includes(pick) && pick !== '*') pick = titles.includes(DEF[v]) ? DEF[v] : titles[0];
   bar.innerHTML = titles.map(t => '<button type="button" data-ptab="' + esc(t) + '" aria-pressed="' + (t === pick) + '">' + esc(t) + '</button>').join('') + '<button type="button" data-ptab="*" aria-pressed="' + (pick === '*') + '" title="Show every section on one long page">Show all</button>';
   parent.insertBefore(bar, groups[0].h);
   const apply = p => { groups.forEach((g, i) => g.els.forEach(e => e.classList.toggle('ptab-hide', p !== '*' && titles[i] !== p))); bar.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.ptab === p)); };
