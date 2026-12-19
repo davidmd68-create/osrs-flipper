@@ -1691,7 +1691,7 @@ body.no-dyk #dyk{display:none}
 @media(max-width:1100px){header h1 .by{display:none!important}#hdr-st{display:none}}
 @media(max-width:700px){#navrow #mnav{position:fixed!important;left:0;right:0;bottom:0;top:auto;display:grid!important;grid-template-columns:repeat(7,minmax(0,1fr));gap:0;background:var(--card)!important;border-top:1px solid var(--line)!important;padding:4px 2px calc(4px + env(safe-area-inset-bottom))!important;z-index:60;overflow:visible}#navrow #mnav button{min-width:0;padding:4px 0!important;min-height:52px}
  header .w{gap:8px;min-height:54px}header h1{display:none}#pfBtn .nm{display:none}#pfBtn{padding:4px!important}#pf{top:58px}
- #navrow{position:static;padding:0;border:0;margin:0;background:none}#navrow .nv-sep{display:none}#navrow #subnav{position:sticky;top:var(--hdrH,54px);padding:6px 0}
+ #navrow{position:static;padding:0;border:0;margin:0;background:none;backdrop-filter:none!important}#navrow .nv-sep{display:none}#navrow #subnav{position:sticky;top:var(--hdrH,54px);padding:6px 0}
  .ptabs{top:var(--hdrH,54px);flex-wrap:nowrap;overflow-x:auto}.ptabs button{flex:none}}
 `;
   document.head.append(st);
