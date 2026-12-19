@@ -1782,7 +1782,7 @@ function chSet() { if (!CH.set) { const s = chSaved(); CH.set = {}; for (const [
 function chSave() { const o = {}; for (const [k, it] of Object.entries(CH.set || {})) if (it) o[k] = it.id; S.set('ch_set', o); }
 const chImg = it => { const m = A().byId(it.id); return IMG(m ? m.icon : it.n + '.png'); };
 const chPrice = it => { const p = A().LAT()[it.id]; return p ? p.high || p.low || 0 : 0; };
-const chName = it => it.n + (it.v && !/^(normal|charged|worn)$/i.test(it.v) ? ' (' + it.v.toLowerCase() + ')' : '');
+const chName = it => it.n + (it.v && !/^(normal|charged|worn|new)$/i.test(it.v) ? ' (' + it.v.toLowerCase() + ')' : '');
 const chSgn = n => (n > 0 ? '+' : '') + n;
 function chTotals(set) {
   const o = [0, 0, 0, 0, 0], d = [0, 0, 0, 0, 0], b = [0, 0, 0, 0];
@@ -1855,7 +1855,7 @@ async function chDmg(set) {
   const r = window.GP && GP.calc ? GP.calc(set, CH.target, { boost: CH.boost }) : null, mons = (window.GP && GP.monsters && GP.monsters()) || [];
   box.innerHTML = '<h3 class="ch-h">Against a monster</h3><div class="ch-tgt"><input id="ch-mon" list="ch-mons" value="' + esc(CH.target) + '" autocomplete="off" aria-label="Monster"><datalist id="ch-mons">' + [...new Set(mons.filter(m => m.hp > 0).map(m => m.n))].sort().map(n => '<option value="' + esc(n) + '">').join('') + '</datalist>' +
     '<label class="ch-chk"><input type="checkbox" id="ch-boost"' + (CH.boost ? ' checked' : '') + '> Best potion and prayer</label></div>' +
-    (!set.weapon ? '<p class="ch-note">Add a weapon to see damage.</p>' : !r ? '<p class="ch-note">No combat stats on record for that monster.</p>' :
+    (!set.weapon ? '<p class="ch-note">Add a weapon to see damage.</p>' : !r ? '<p class="ch-note">No combat stats on record for that monster.</p>' : r.need ? '<p class="ch-miss" style="display:block">This weapon needs ' + esc(r.need) + ' in the Ammo slot. Click the Ammo slot to pick some.</p>' :
       '<div class="ch-dm"><div><span>Style</span><b>' + esc(({ melee: 'Melee', ranged: 'Ranged', magic: 'Magic' })[r.st]) + '</b><small>' + esc(r.style || '') + '</small></div><div><span>Max hit</span><b>' + r.max + '</b></div><div><span>Accuracy</span><b>' + Math.round(r.acc * 100) + '%</b></div><div><span>Damage / sec</span><b class="p">' + r.dps.toFixed(2) + '</b></div>' +
       '<div><span>Time to kill</span><b>' + (r.kill ? (r.kill < 90 ? Math.round(r.kill) + 's' : (r.kill / 60).toFixed(1) + ' min') : '—') + '</b><small>' + r.hp + ' hitpoints</small></div></div>' +
       (r.boostName ? '<p class="ch-note">Includes ' + esc(r.boostName) + '.</p>' : '') + (r.ammo && r.ammo.price ? '<p class="ch-note">Ammo: about ' + fmt(r.ammo.cost) + '/hour' + (r.ammo.save ? ' with ' + esc(r.ammo.dev.n) + ' saving ' + Math.round(r.ammo.save * 100) + '%' : ' (no Ava\'s device)') + '.</p>' : '') +
@@ -1875,7 +1875,7 @@ function chResults() {
   const q = qsNorm(CH.q || ''), words = q.split(' ').filter(Boolean), seen = new Set(), sorter = CH.slot === 'all' ? null : CH.slot;
   const key = it => { const s = it.s; if (s === 'weapon') return Math.max(...it.o) + it.b[0] + it.b[1] + it.b[2] / 10; if (s === 'ammo') return it.b[1]; return it.o.reduce((a, c) => a + c, 0) + it.d.reduce((a, c) => a + c, 0) / 4 + it.b[0] + it.b[1] + it.b[2] / 10 + it.b[3]; };
   const CH_SKIP = /deadman|\((bh|cr|beta|lms|or)\)|\(bh\b|corrupted|perfected|attuned|\(basic\)|wilderness champion amulet|trailblazer|\bleague|\(last man standing\)|\bbeta\b/i;
-  const list = chItems().filter(it => !CH_SKIP.test(it.n + ' ' + (it.v || '')) && !/^(broken|locked|inactive|uncharged|empty)/i.test(it.v || '') && (!sorter || it.s === sorter) && (!words.length || words.every(w => it.n.toLowerCase().includes(w))))
+  const list = chItems().filter(it => !CH_SKIP.test(it.n + ' ' + (it.v || '')) && !/^(broken|locked|inactive|uncharged|empty|used)/i.test(it.v || '') && (!sorter || it.s === sorter || sorter === 'ammo' && /dart/i.test(it.n) && it.c === 'Thrown' && !/blowpipe/i.test(it.n) && chSet().weapon && /blowpipe/i.test(chSet().weapon.n)) && (!words.length || words.every(w => it.n.toLowerCase().includes(w))))
     .filter(it => { const k = it.n + '|' + it.v; if (seen.has(k)) return false; seen.add(k); return true; })
     .map(it => [it, chReqs(it).length ? 1 : 0]).sort((a, b) => (words.length && a[0].n.toLowerCase().startsWith(q) ? 0 : 1) - (words.length && b[0].n.toLowerCase().startsWith(q) ? 0 : 1) || a[1] - b[1] || key(b[0]) - key(a[0])).map(x => x[0]).slice(0, 60);   // what you can wear first, then the strongest
   const stat = it => { const s = it.s; if (s === 'weapon') { const i = it.o.indexOf(Math.max(...it.o)); return chSgn(it.o[i]) + ' ' + ['stab', 'slash', 'crush', 'magic', 'ranged'][i] + (it.b[0] ? ' · ' + chSgn(it.b[0]) + ' str' : '') + (it.b[1] ? ' · ' + chSgn(it.b[1]) + ' rng str' : '') + (it.b[2] ? ' · ' + chSgn(it.b[2] / 10) + '% mag dmg' : '') + ' · speed ' + (it.sp || 4); }
@@ -1938,7 +1938,9 @@ document.addEventListener('click', async e => {
   if (t.dataset.chtab) { CH.tab = t.dataset.chtab; return chDraw(); }
   if (t.dataset.chslot) { CH.slot = CH.slot === t.dataset.chslot ? 'all' : t.dataset.chslot; CH.tab = 'find'; if (CH.mode === 'worn') CH.mode = 'build'; return chDraw(); }
   if (t.dataset.chf) { CH.slot = t.dataset.chf; return chDraw(); }
-  if (t.dataset.cheq) { const it = chItems().find(x => x.id === +t.dataset.cheq); if (!it) return; CH.mode = 'build'; set[it.s] = it; if (it.s === 'weapon' && it.th) delete set.shield; if (it.s === 'shield' && set.weapon && set.weapon.th) delete set.weapon; chSave(); return chDraw(); }
+  if (t.dataset.cheq) { const it = chItems().find(x => x.id === +t.dataset.cheq); if (!it) return; CH.mode = 'build'; const bp = set.weapon && /blowpipe/i.test(set.weapon.n), dart = / dart( \(p\+*\))?$/i.test(it.n) || /dart/i.test(it.n) && it.c === 'Thrown' && !/blowpipe/i.test(it.n);
+    // blowpipe darts go in the ammo slot, like the game
+    if (dart && bp && (CH.slot === 'ammo' || CH.slot === 'all')) set.ammo = it; else { set[it.s] = it; if (it.s === 'weapon' && it.th) delete set.shield; } if (it.s === 'shield' && set.weapon && set.weapon.th) delete set.weapon; chSave(); return chDraw(); }
   if (t.dataset.chclear) { CH.set = {}; chSave(); return chDraw(); }
   if (t.dataset.chcopy && CH.worn) { CH.set = { ...CH.worn.set }; CH.mode = 'build'; chSave(); return chDraw(); }
   if (t.dataset.chplanner) { const r = window.GP && GP.lastSet && GP.lastSet(); if (r) { CH.set = { ...r }; chSave(); chDraw(); } else { toastMsg('Open the Gear planner once so it can pick a set, then load it here.'); } return; }
